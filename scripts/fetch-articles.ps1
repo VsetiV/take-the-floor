@@ -81,6 +81,15 @@ $Evaluator = [Text.RegularExpressions.MatchEvaluator] {
   }
   return '<' + $close + $tag + '>'
 }
+function Fix-Spaces([string]$h) {
+  $h = [regex]::Replace($h, '(<(?:a|em|i|strong|b)\b[^>]*>) +', ' $1', $RX)
+  $h = [regex]::Replace($h, ' +(</(?:a|em|i|strong|b)>)', '$1 ', $RX)
+  $h = [regex]::Replace($h, ' {2,}', ' ')
+  $h = [regex]::Replace($h, ' +([.,;:!?)\]\u201D\u00BB])', '$1')
+  $h = [regex]::Replace($h, '([(\[\u201C\u00AB]) +', '$1')
+  return $h
+}
+
 function Clean-Html([string]$h) {
   foreach ($t in @('script', 'style', 'figure', 'iframe', 'noscript', 'video', 'audio', 'picture', 'svg', 'form', 'button', 'object', 'table', 'aside')) {
     $h = [regex]::Replace($h, "<$t\b.*?</$t\s*>", ' ', $RX)
@@ -92,6 +101,8 @@ function Clean-Html([string]$h) {
   $h = [regex]::Replace($h, '<a>(.*?)</a>', '$1', $RX)
   $h = [regex]::Replace($h, '&nbsp;', ' ')
   $h = [regex]::Replace($h, '\s+', ' ')
+  # typography only: spaces just inside links and emphasis move outside them, no space before closing punctuation
+  $h = Fix-Spaces $h
   $h = [regex]::Replace($h, '<(p|li|h2|h3|h4|blockquote|em|i|strong|b)>\s*(?:<br>\s*)*</\1>', '', $RX)
   $h = [regex]::Replace($h, '\s*(</?(?:p|h2|h3|h4|blockquote|ul|ol|li)>)\s*', '$1')
   $h = [regex]::Replace($h, '(</(?:p|h2|h3|h4|blockquote|ul|ol)>)', "`$1`n")
