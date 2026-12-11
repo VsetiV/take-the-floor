@@ -24,10 +24,23 @@ T.fmtTime = sec => { sec = Math.max(0, Math.round(sec)); return Math.floor(sec /
 T.words = s => (String(s || '').match(/[A-Za-zÀ-ÿ0-9]+(?:['’-][A-Za-z0-9]+)*/g) || []).length;
 const CONTR = { "don't": 'do not', "doesn't": 'does not', "didn't": 'did not', "isn't": 'is not', "aren't": 'are not', "wasn't": 'was not', "weren't": 'were not', "haven't": 'have not', "hasn't": 'has not', "hadn't": 'had not', "won't": 'will not', "wouldn't": 'would not', "can't": 'cannot', "couldn't": 'could not', "shouldn't": 'should not', "needn't": 'need not', "mustn't": 'must not', "it's": 'it is', "that's": 'that is', "there's": 'there is', "i'm": 'i am', "i've": 'i have', "i'd": 'i would', "we've": 'we have', "we're": 'we are', "they're": 'they are', "they've": 'they have', "you're": 'you are', "he's": 'he is', "she's": 'she is', "let's": 'let us', "what's": 'what is', "'ve": 'have', "i'll": 'i will', "you'll": 'you will', "he'll": 'he will', "she'll": 'she will', "it'll": 'it will', "we'll": 'we will', "they'll": 'they will', "that'll": 'that will', "you've": 'you have', "shan't": 'shall not', "'ll": 'will', "'re": 'are', "'m": 'am', "who's": 'who is', "where's": 'where is', "here's": 'here is', "how's": 'how is', "we'd": 'we would', "you'd": 'you would', "they'd": 'they would', "he'd": 'he would', "she'd": 'she would' };
 T.norm = s => String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[—–]/g, ' ').replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
-T.canon = s => T.norm(s).split(' ').map(w => CONTR[w] || w).join(' ')
+/* American and British spellings count as the same word: color/colour, center/centre, traveled/travelled, analyze/analyse */
+const SPELL = [
+  [/\b(colo|favo|flavo|labo|neighbo|behavio|hono|harbo|humo|rumo|vigo|endeavo|armo|odo|parlo|valo|savo)r(s|ed|ing|ful|able|ably|ite|ites|hood|hoods|less)?\b/g, '$1ur$2'],
+  [/\b(cent|theat|lit|fib|calib|spect|somb|meag)er(s)?\b/g, '$1re$2'],
+  [/\b(dialo|catalo|analo|monolo|prolo|epilo)g(s)?\b/g, '$1gue$2'],
+  [/\b(analy|paraly|cataly)z(e|es|ed|ing|er|ers)\b/g, '$1s$2'],
+  [/\b(travel|cancel|model|label|fuel|signal|channel|level|marshal|total|counsel|dial|duel|equal|jewel|quarrel|rival|tunnel|panel)(ed|ing|er|ers)\b/g, '$1l$2'],
+  [/\bprogram(s)?\b/g, 'programme$1'], [/\b(offen|licen|preten)se\b/g, '$1ce'], [/\bpractis(e|es|ed|ing)\b/g, 'practic$1'],
+  [/\b(fulfil|enrol)(s|ment|ments)?\b/g, '$1l$2'], [/\bskilful(ly)?\b/g, 'skillful$1'], [/\b(judg|acknowledg)ement(s)?\b/g, '$1ment$2'],
+  [/\bgray\b/g, 'grey'], [/\bmom(s)?\b/g, 'mum$1'], [/\bmath\b/g, 'maths'], [/\bjewelry\b/g, 'jewellery'], [/\bskeptic/g, 'sceptic'], [/\bageing\b/g, 'aging'],
+  [/\b(learn|dream|burn|spoil|leap)t\b/g, '$1ed'], [/\b(spel|smel|spil|dwel)t\b/g, '$1led'], [/\bgotten\b/g, 'got'],
+  [/\b(toward|afterward|backward|forward|upward|downward)s\b/g, '$1'], [/\b(among|while|amid)st\b/g, '$1']
+];
+T.canon = s => SPELL.reduce((t, r) => t.replace(r[0], r[1]), T.norm(s).split(' ').map(w => CONTR[w] || w).join(' ')
   .replace(/\bcan not\b/g, 'cannot').replace(/\bdefense\b/g, 'defence').replace(/\bcanceled\b/g, 'cancelled')
   .replace(/\bpercent\b/g, 'per cent').replace(/\b10\b/g, 'ten').replace(/iz(e|es|ed|ing|ation|ations)\b/g, 'is$1')
-  .replace(/\bthe us\b/g, 'the united states').replace(/\bus\b/g, 'united states').replace(/\s+/g, ' ').trim();
+  .replace(/\bthe us\b/g, 'the united states').replace(/\bus\b/g, 'united states')).replace(/\s+/g, ' ').trim();
 T.same = (a, b) => T.canon(a) === T.canon(b);
 
 function tok(s) { return (String(s || '').match(/[^\s]+/g) || []); }
@@ -136,8 +149,150 @@ function compareTok(U, A) {
   return mu.length && ma.length && mu.join('') === ma.join('') ? [[mu.join(' '), ma.join(' ')]] : null;
 }
 const CKEYS = Object.keys(CONTR).filter(k => k.charAt(0) !== "'");
-/* -> {ok, exact, typo, fixes: [[typed, correct]], ans, score}; ok is true when the answer matches one accepted answer up to typos */
-T.check = function (user, answers) {
+
+/* ---------- synonyms (data/synonyms.js): a word or phrase with the same meaning counts, a simpler one too ----------
+   Every word still has to line up with the model answer: an extra or missing word, another article or
+   preposition, a wrong form (has began) is still a mistake. Synonyms keep their form: began = started,
+   has begun = has started, rose = increased, bigger = larger, more powerful = stronger. */
+let SYN = null;
+function synIndex() {
+  if (SYN) return SYN;
+  const lex = new Map(), irrV = new Map(), irrN = new Map(), irrA = new Map(), fixed = new Set();
+  const add = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+  String(T.irregularVerbs || '').split('|').forEach(r => { const p = r.split(' '); if (p.length < 3) return; p[1].split('/').forEach(f => add(irrV, f, [p[0], 'past'])); p[2].split('/').forEach(f => add(irrV, f, [p[0], 'pp'])); });
+  String(T.irregularNouns || '').split('|').forEach(r => { const p = r.split(' '); if (p[1]) add(irrN, p[1], [p[0], 'pl']); });
+  String(T.irregularAdj || '').split('|').forEach(r => { const p = r.split(' '); if (p.length < 3) return; p[1].split('/').forEach(f => add(irrA, f, [p[0], 'cmp'])); p[2].split('/').forEach(f => add(irrA, f, [p[0], 'sup'])); });
+  (T.synonyms || []).forEach((g, gi) => {
+    const pos = g.charAt(0);
+    g.slice(2).split('|').forEach(it => {
+      const fix = it.charAt(0) === '=', k = pos + ':' + T.canon(fix ? it.slice(1) : it);
+      if (k.length < 3) return;
+      if (!lex.has(k)) lex.set(k, []);
+      if (lex.get(k).indexOf(gi) < 0) lex.get(k).push(gi);
+      if (fix) fixed.add(k);
+    });
+  });
+  SYN = { lex, irrV, irrN, irrA, fixed, mem: new Map() };
+  return SYN;
+}
+function vForms(w, S) {
+  const out = [[w, 'base']].concat(S.irrV.get(w) || []), L = w.length, d = L > 4 && w[L - 3] === w[L - 4];
+  if (/ies$/.test(w)) out.push([w.slice(0, -3) + 'y', 's']);
+  if (/es$/.test(w)) out.push([w.slice(0, -2), 's']);
+  if (/[^s]s$/.test(w)) out.push([w.slice(0, -1), 's']);
+  if (/ied$/.test(w)) out.push([w.slice(0, -3) + 'y', 'past'], [w.slice(0, -3) + 'y', 'pp']);
+  else if (/ed$/.test(w)) [w.slice(0, -2), w.slice(0, -1)].concat(d ? [w.slice(0, -3)] : []).forEach(b => out.push([b, 'past'], [b, 'pp']));
+  if (/ying$/.test(w)) out.push([w.slice(0, -4) + 'ie', 'ing']);
+  if (/ing$/.test(w)) [w.slice(0, -3), w.slice(0, -3) + 'e'].concat(L > 5 && w[L - 4] === w[L - 5] ? [w.slice(0, -4)] : []).forEach(b => out.push([b, 'ing']));
+  return out;
+}
+function nForms(w, S) {
+  const out = [[w, 'sg']].concat(S.irrN.get(w) || []);
+  if (/ies$/.test(w)) out.push([w.slice(0, -3) + 'y', 'pl']);
+  if (/ves$/.test(w)) out.push([w.slice(0, -3) + 'f', 'pl'], [w.slice(0, -3) + 'fe', 'pl']);
+  if (/es$/.test(w)) out.push([w.slice(0, -2), 'pl']);
+  if (/[^s]s$/.test(w)) out.push([w.slice(0, -1), 'pl']);
+  return out;
+}
+function aForms(w, S) {
+  const out = [[w, 'pos']].concat(S.irrA.get(w) || []);
+  [['er', 'cmp'], ['est', 'sup']].forEach(e => {
+    if (!w.endsWith(e[0]) || w.length < e[0].length + 3) return;
+    const b = w.slice(0, -e[0].length);
+    out.push([b, e[1]], [b + 'e', e[1]]);
+    if (b.endsWith('i')) out.push([b.slice(0, -1) + 'y', e[1]]);
+    if (b[b.length - 1] === b[b.length - 2]) out.push([b.slice(0, -1), e[1]]);
+  });
+  return out;
+}
+const BASE_SLOT = { v: 'base', n: 'sg', a: 'pos' };
+const MODAL = new Set(['would', 'will', 'can', 'could', 'should', 'must', 'may', 'might']);
+/* the dictionary entries a span of words can be, with their forms: Map key -> Set of slots */
+function spanForms(toks, pos, S) {
+  const id = pos + '|' + toks.join(' ');
+  if (S.mem.has(id)) return S.mem.get(id);
+  const raw = [];
+  if (pos === 'v' && MODAL.has(toks[0])) raw.push([toks.join(' '), 'base'], [toks.join(' '), 's']); /* would like = want(s) */
+  else if (pos === 'v') vForms(toks[0], S).forEach(f => raw.push([[f[0]].concat(toks.slice(1)).join(' '), f[1]]));
+  else if (pos === 'n') {
+    nForms(toks[toks.length - 1], S).forEach(f => raw.push([toks.slice(0, -1).concat(f[0]).join(' '), f[1]]));
+    if (toks.length > 1) nForms(toks[0], S).forEach(f => { if (f[1] !== 'sg') raw.push([[f[0]].concat(toks.slice(1)).join(' '), f[1]]); });
+  } else if (pos === 'a') {
+    if (toks.length === 1) aForms(toks[0], S).forEach(f => raw.push(f));
+    else if (toks.length === 2 && (toks[0] === 'more' || toks[0] === 'most')) raw.push([toks[1], toks[0] === 'more' ? 'cmp' : 'sup']);
+    else raw.push([toks.join(' '), 'pos']);
+  } else raw.push([toks.join(' '), 'any']);
+  const out = new Map();
+  raw.forEach(f => {
+    const k = pos + ':' + f[0];
+    if (!S.lex.has(k) || (S.fixed.has(k) && f[1] !== BASE_SLOT[pos])) return;
+    if (!out.has(f[0])) out.set(f[0], new Set());
+    out.get(f[0]).add(f[1]);
+  });
+  S.mem.set(id, out);
+  return out;
+}
+const HAVEBE = new Set('have has had having is are was were be been being am get gets got getting'.split(' '));
+const NUMW = /^(\d[\d.,]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|hundreds|thousand|thousands|million|millions|billion|billions|half|dozen|dozens)$/;
+const COMPW = new Set(('more less fewer better worse further farther bigger cheaper closer colder deeper easier faster greater harder higher hotter larger longer lower newer older poorer richer ' +
+  'safer shorter slower smaller stronger tougher warmer weaker wider younger broader clearer quicker nicer later earlier heavier busier happier riskier wealthier healthier').split(' '));
+/* us, ts: the learner's words and the model's words at the same place; prev and next: the model's neighbours */
+function synPair(us, ts, prev, next, S) {
+  for (const pos of ['v', 'n', 'a', 'r', 'N', 'C']) {
+    if (pos === 'N' && !NUMW.test(next)) continue;
+    if (pos === 'C' && !COMPW.has(next)) continue;
+    const fu = spanForms(us, pos, S); if (!fu.size) continue;
+    const ft = spanForms(ts, pos, S); if (!ft.size) continue;
+    for (const [ku, su] of fu) for (const [kt, st0] of ft) {
+      if (ku === kt) continue; /* the same word in another form is a mistake, not a synonym */
+      const gu = S.lex.get(pos + ':' + ku), gt = S.lex.get(pos + ':' + kt);
+      if (!gu.some(g => gt.indexOf(g) >= 0)) continue;
+      const st = pos === 'v' && st0.has('past') && st0.has('pp') && HAVEBE.has(prev) ? new Set(['pp']) : st0;
+      for (const x of su) if (st.has(x)) return true;
+    }
+  }
+  return false;
+}
+const ART = new Set(['a', 'an']);
+const anWord = w => /^(hour|honest|honour|heir)/.test(w) || (/^[aeiou]/.test(w) && !/^(uni|use|usu|uti|ura|uro|eu|ewe|one|once)/.test(w));
+/* aligns the learner's words with the model's: same words, typos, synonyms; null if any word is left over */
+function synAlign(U, A) {
+  const n = U.length, m = A.length, S = synIndex();
+  if (!n || !m || n > 60 || m > 60) return null;
+  const memo = new Map();
+  function go(i, j) {
+    if (i === n && j === m) return { c: 0, f: [], s: [] };
+    if (i === n || j === m) return null;
+    const key = i * 64 + j;
+    if (memo.has(key)) return memo.get(key);
+    memo.set(key, null);
+    let best = null;
+    const take = (r, c, f, s) => { if (r && (!best || r.c + c < best.c)) best = { c: r.c + c, f: f ? [f].concat(r.f) : r.f, s: s ? [s].concat(r.s) : r.s }; };
+    const u = U[i], a = A[j];
+    if (ART.has(u) && ART.has(a)) {
+      /* a key role / an important role: the article follows the learner's next word */
+      if (i + 1 < n && j + 1 < m && U[i + 1] !== A[j + 1]) { if ((u === 'an') === anWord(U[i + 1])) take(go(i + 1, j + 1), 0); }
+      else if (u === a) take(go(i + 1, j + 1), 0);
+    } else if (u === a) take(go(i + 1, j + 1), 0);
+    else if (T.isTypo(u, a)) take(go(i + 1, j + 1), 1, [u, a]);
+    for (let k = 1; k <= 4 && i + k <= n; k++) for (let l = 1; l <= 4 && j + l <= m; l++) {
+      if (k === 1 && l === 1 && u === a) continue;
+      const us = U.slice(i, i + k), ts = A.slice(j, j + l);
+      if (us.join(' ') === ts.join(' ')) continue;
+      if (synPair(us, ts, A[j - 1] || '', A[j + l] || '', S)) take(go(i + k, j + l), 1, null, [us.join(' '), ts.join(' ')]);
+    }
+    memo.set(key, best);
+    return best;
+  }
+  const r = go(0, 0);
+  return r && r.s.length ? r : null;
+}
+T.synAlign = (user, model) => synAlign(T.canon(user).split(' ').filter(Boolean), T.canon(model).split(' ').filter(Boolean));
+T.synHTML = s => s && s.length ? '<p class="typo"><b>Засчитано: ' + (s.length > 1 ? 'синонимы' : 'синоним') + '</b> — ' + s.slice(0, 5).map(x => '<ins>' + T.esc(x[0]) + '</ins> вместо <i>' + T.esc(x[1]) + '</i>').join(', ') + '</p>' : '';
+
+/* -> {ok, exact, typo, fixes: [[typed, correct]], syn: [[said, model]], ans, score}; ok is true when the answer matches one accepted answer
+   up to typos, and with opts.syn also up to synonyms */
+T.check = function (user, answers, opts) {
   const ans = (Array.isArray(answers) ? answers : String(answers || '').split('|')).map(a => String(a == null ? '' : a)).filter(a => a.trim());
   const L = T.lexicon(), pre = [];
   const words = T.norm(user).split(' ').filter(Boolean).map(w => {
@@ -153,14 +308,22 @@ T.check = function (user, answers) {
     if (f && (!best || f.length < best.fixes.length)) best = { ans: a, fixes: f };
     if (best && !best.fixes.length) break;
   }
-  if (best) { const fixes = pre.concat(best.fixes); return { ok: true, exact: !fixes.length, typo: fixes.length > 0, fixes, ans: best.ans, score: 1 }; }
+  if (best) { const fixes = pre.concat(best.fixes); return { ok: true, exact: !fixes.length, typo: fixes.length > 0, fixes, syn: [], ans: best.ans, score: 1 }; }
+  if (opts && opts.syn && U.length) {
+    let sb = null;
+    for (const a of ans) {
+      const r = synAlign(U, T.canon(a).split(' ').filter(Boolean));
+      if (r && (!sb || r.c < sb.r.c)) sb = { a, r };
+    }
+    if (sb) { const fixes = pre.concat(sb.r.f); return { ok: true, exact: false, typo: fixes.length > 0, fixes, syn: sb.r.s, ans: sb.a, score: 1 }; }
+  }
   const bm = T.bestMatch(user, ans.length ? ans : ['']);
   return { ok: false, exact: false, typo: false, fixes: [], ans: bm.ans, score: Math.min(bm.score, 0.99) };
 };
 T.typoHTML = f => f && f.length ? '<p class="typo"><b>' + (f.length > 1 ? 'Опечатки' : 'Опечатка') + '</b>, это не ошибка: ' + f.slice(0, 6).map(x => '<s>' + T.esc(x[0]) + '</s> → <ins>' + T.esc(x[1]) + '</ins>').join(', ') + '</p>' : '';
 T.cleanTypos = a => (Array.isArray(a) ? a : []).map(x => Array.isArray(x) ? x : x && typeof x === 'object' ? [x.wrong || x.typed, x.right || x.correct] : null)
   .filter(x => x && x[0] && x[1] && String(x[0]) !== String(x[1])).slice(0, 6).map(x => [String(x[0]).slice(0, 60), String(x[1]).slice(0, 60)]);
-T.TYPO_RULE = 'Spelling slips that do not make another real word (goverment, teh, recieve, dont) are typos, not mistakes: they never lower the verdict and are not listed as mistakes; list them in "typos" as [["typed", "correct"]]. A different real word (then/than, lose/loose, their/there), a wrong form of a word (go/went, live/lived), a missing or extra word, a wrong article or preposition are mistakes, not typos.';
+T.TYPO_RULE = 'Spelling slips that do not make another real word (goverment, teh, recieve, dont) are typos, not mistakes: they never lower the verdict and are not listed as mistakes; list them in "typos" as [["typed", "correct"]]. A different real word (then/than, lose/loose, their/there), a wrong form of a word (go/went, live/lived), a missing or extra word, a wrong article or preposition are mistakes, not typos. Synonyms and simpler words that keep the meaning are correct, not mistakes (start for commence, use for utilise, big for considerable, began for started): never lower the verdict for them; at most mention the stronger word as a tip.';
 
 /* ---------- events ---------- */
 const handlers = {};
@@ -172,7 +335,7 @@ T.off = (e, f) => { const a = handlers[e]; if (!a) return; const i = a.indexOf(f
 const KEY = 'take-the-floor.v1';
 const DEFAULTS = { minutes: 25, goal: 'uni', explain: 'ru', newPerDay: 8, rate: 0.95, voice: '', accent: 'en-GB', autoCheck: true, autoSpeak: true, onboarded: false, model: 'haiku', aiLimit: 30, theme: '', focus: 'pol', domain: '', hideKeyNote: false };
 T.DEFAULTS = DEFAULTS;
-function fresh() { return { v: 1, profile: { created: Date.now(), upd: 0, settings: Object.assign({}, DEFAULTS) }, cards: {}, days: {}, attempts: {}, gram: {} }; }
+function fresh() { return { v: 1, profile: { created: Date.now(), upd: 0, settings: Object.assign({}, DEFAULTS) }, cards: {}, days: {}, attempts: {}, gram: {}, wk: {} }; }
 let store = null;
 try { store = window.localStorage; store.setItem('ttf-probe', '1'); store.removeItem('ttf-probe'); } catch (e) { store = null; }
 T.persistent = !!store;
@@ -182,7 +345,7 @@ function load() {
 }
 T.S = load() || fresh();
 T.S.profile.settings = Object.assign({}, DEFAULTS, T.S.profile.settings || {});
-['cards', 'days', 'attempts', 'gram'].forEach(k => { if (!T.S[k] || typeof T.S[k] !== 'object') T.S[k] = {}; });
+['cards', 'days', 'attempts', 'gram', 'wk'].forEach(k => { if (!T.S[k] || typeof T.S[k] !== 'object') T.S[k] = {}; });
 T.set = () => T.S.profile.settings;
 
 let saveTimer = null;
@@ -204,6 +367,7 @@ T.touch = function (kind, id) {
   const now = Date.now();
   if (kind === 'profile') T.S.profile.upd = now;
   else if (kind === 'gram') { /* whole gram doc */ T.S.gramUpd = now; }
+  else if (kind === 'wk') { /* words you already know: one document */ T.S.wkUpd = now; }
   else { const coll = T.S[kind]; if (coll && coll[id]) coll[id].upd = now; }
   T.save();
   T.sync.queue(kind, id);
@@ -266,6 +430,7 @@ T.grade = function (id, g) {
 };
 T.due = (deck) => Object.values(T.S.cards).filter(c => !c.off && c.due <= T.todayNum() && (!deck || c.deck === deck));
 T.known = c => c && c.reps >= 2 && c.ivl >= 7;
+T.removeCard = id => { if (!T.S.cards[id]) return; delete T.S.cards[id]; T.touch('cards', id); };
 
 /* curated order of new words: several streams interleaved, so every day mixes
    discussion phrases, everyday English, media language, political terms and general words.
@@ -324,10 +489,21 @@ T.newLeftToday = () => Math.max(0, (+T.set().newPerDay || 8) - (T.day().intro ||
 
 /* user-made cards: mistakes and saved phrases */
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
-T.addMistake = function (wrong, right, why, type, ctx) {
+/* Mistakes: one card per mistake (wrong -> right). Where it was made, how many times, first and last time.
+   The same mistake again comes back to review today, so it does not settle in. */
+T.addMistake = function (wrong, right, why, type, ctx, src) {
   if (!wrong || !right || T.check(wrong, [right]).ok) return null; /* same text, or typos only: not a mistake */
-  const id = 'mi:' + hash(T.canon(wrong) + '>' + T.canon(right));
-  return T.ensureCard(id, 'mistake', { wrong: String(wrong).slice(0, 400), right: String(right).slice(0, 400), why: String(why || '').slice(0, 300), type: String(type || 'other').slice(0, 30), ctx: String(ctx || '').slice(0, 300) });
+  const id = 'mi:' + hash(T.canon(wrong) + '>' + T.canon(right)), now = Date.now(), had = !!T.S.cards[id];
+  src = String(src || (location.hash || '').replace(/^#/, '').split(/[?/]/)[0] || '').slice(0, 20);
+  const c = T.ensureCard(id, 'mistake', { wrong: String(wrong).slice(0, 400), right: String(right).slice(0, 400), why: String(why || '').slice(0, 300), type: String(type || 'other').slice(0, 30), ctx: String(ctx || '').slice(0, 300), src, n: 1, first: now, last: now });
+  if (had) {
+    const d = c.data = Object.assign({}, c.data);
+    d.n = (d.n || 1) + 1; d.last = now; if (why) d.why = String(why).slice(0, 300); if (src && !d.src) d.src = src;
+    if (c.reps || c.due > T.todayNum()) c.lapses = (c.lapses || 0) + 1;
+    c.due = T.todayNum(); c.ivl = 0; c.reps = 0; c.off = false;
+    T.touch('cards', id);
+  }
+  return c;
 };
 T.addPhrase = function (en, ru) {
   if (!en) return null;
@@ -392,7 +568,7 @@ T.ask = async function (input, opts) {
 T.aiError = function (e) {
   const code = (e && e.code) || 'upstream_error';
   return ({
-    daily_limit: 'Дневной лимит запросов к Claude исчерпан: ' + T.aiLimit() + ' в день. Он обновится завтра, а изменить его можно в Preferences.',
+    daily_limit: 'Дневной лимит запросов к Claude исчерпан: ' + T.aiLimit() + ' в день. Он обновится завтра, а изменить его можно на странице Claude (меню ☰ → Claude).',
     not_granted: 'Вы не разрешили приложению обращаться к Claude. Разрешение можно включить в меню артефакта (Permissions).',
     sampling_disabled: 'Claude недоступен для этого аккаунта.',
     rate_limited: (e && e.reason === 'usage_limit') ? 'Достигнут лимит использования Claude. Попробуйте позже.' : 'Слишком много запросов подряд. Подождите немного и повторите.',
@@ -403,10 +579,10 @@ T.aiError = function (e) {
     prompt_too_large: 'Слишком длинный текст. Сократите его.',
     cancelled: 'Остановлено.',
     unavailable: 'Проверка через Claude здесь недоступна: откройте приложение в Claude (claude.ai или приложение Claude).',
-    no_key: 'Claude в установленном приложении работает по вашему ключу API: добавьте его в Preferences → Claude.',
-    bad_key: 'Ключ API не подошёл. Проверьте его в Preferences → Claude.',
+    no_key: 'Claude в установленном приложении работает по вашему ключу API: подключите его на странице Claude (меню ☰ → Claude), это займёт минут пять.',
+    bad_key: 'Ключ API не подошёл. Скопируйте его из Claude Console заново и целиком: он начинается с sk-ant-.',
     forbidden: 'Ключ API не даёт доступа к этой модели. Проверьте настройки ключа в Claude Console.',
-    model_unavailable: 'Модель недоступна для этого ключа. Выберите другую в Preferences → Claude.',
+    model_unavailable: 'Модель недоступна для этого ключа. Выберите Haiku 5.5 на странице Claude.',
     billing: 'На счёте Claude API закончились средства. Пополните баланс в Claude Console (Billing).',
     spend_limit: 'Достигнут месячный лимит расходов Claude API. Его можно изменить в Claude Console или дождаться следующего месяца.',
     api_rate_limited: 'Слишком много запросов к API подряд. Подождите минуту и повторите.',
@@ -471,8 +647,9 @@ function setupDict(d) {
     d.onFinal(e => { if (dictTarget && dictTarget.final) dictTarget.final(e.text || ''); });
     d.onState(e => {
       T.dict.state = e.state;
-      if (e.reason === 'not_granted') T.dict.denied = true;
-      if (e.reason === 'unavailable') T.dict.unavailable = true;
+      /* inside Claude a refusal is final for the session; the app's own engine can always try again */
+      if (T.inClaude && e.reason === 'not_granted') T.dict.denied = true;
+      if (T.inClaude && e.reason === 'unavailable') T.dict.unavailable = true;
       if (dictTarget && dictTarget.state) dictTarget.state(e.state, e.reason);
       T.emit('dict', e);
     });
@@ -482,16 +659,21 @@ T.canDictate = () => !!T.cap.dictation && !T.dict.denied && !T.dict.unavailable;
 /* must be called straight from a click */
 T.dictToggle = function (target) {
   const d = T.cap.dictation; if (!d) return;
-  if (d.active() && dictTarget === target) { d.stop().catch(() => {}); return; }
+  if (d.active()) {
+    if (dictTarget === target) { d.stop().catch(() => {}); return; }
+    /* the app's own engine: another field is still listening, so finish it first; the next tap starts here */
+    if (!T.inClaude) { d.stop().catch(() => {}); return; }
+  }
   T.stopSpeak();
   const prev = dictTarget; dictTarget = target;
   if (prev && prev !== target && prev.state) prev.state('idle', 'switched');
   d.start({ language: 'en' }).catch(e => {
     const c = e && e.code;
-    if (c === 'not_granted') T.dict.denied = true;
-    if (c === 'unavailable') T.dict.unavailable = true;
+    if (T.inClaude && c === 'not_granted') T.dict.denied = true;
+    if (T.inClaude && c === 'unavailable') T.dict.unavailable = true;
     if (target.error) target.error(c);
     T.emit('dict', { state: 'idle', reason: c });
+    if (c === 'need_model' && T.sttSetup) T.sttSetup();
   });
 };
 T.dictStop = function () { const d = T.cap.dictation; if (d && d.active()) return d.stop().catch(() => {}); return Promise.resolve(); };
@@ -501,15 +683,17 @@ T.dictActiveFor = t => !!T.cap.dictation && T.cap.dictation.active() && dictTarg
 T.sync = (function () {
   const S = { state: 'off', ready: false, base: '', note: '' };
   let db = null, refs = null; const q = new Map(); let busy = false;
-  const docPath = (kind, id) => kind === 'profile' ? 'profile' : kind === 'gram' ? 'gram' : kind + '/' + id;
+  const docPath = (kind, id) => kind === 'profile' ? 'profile' : kind === 'gram' ? 'gram' : kind === 'wk' ? 'known' : kind + '/' + id;
   function refFor(kind, id) {
     if (kind === 'profile') return refs.profile;
     if (kind === 'gram') return refs.gram;
+    if (kind === 'wk') return refs.known;
     return refs.root.collection(kind).doc(String(id).replace(/[^A-Za-z0-9_.~:@+-]/g, '-'));
   }
   function bodyFor(kind, id) {
     if (kind === 'profile') return { settings: T.S.profile.settings, created: T.S.profile.created, upd: T.S.profile.upd || 0 };
     if (kind === 'gram') return { topics: T.S.gram, upd: T.S.gramUpd || 0 };
+    if (kind === 'wk') return { words: Object.keys(T.S.wk || {}), upd: T.S.wkUpd || 0 };
     const x = T.S[kind] && T.S[kind][id]; return x ? JSON.parse(JSON.stringify(x)) : null;
   }
   S.queue = function (kind, id) { if (!S.ready) return; q.set(docPath(kind, id), { kind, id }); pump(); };
@@ -531,13 +715,16 @@ T.sync = (function () {
   }
   const newer = (a, b) => (a && a.upd || 0) > (b && b.upd || 0);
   async function pull(first) {
-    const [p, g, cs, ds, as] = await Promise.all([refs.profile.get(), refs.gram.get(), refs.root.collection('cards').get(), refs.root.collection('days').get(), refs.root.collection('attempts').orderBy('created', 'desc').limit(120).get()]);
+    const [p, g, cs, ds, as, kw] = await Promise.all([refs.profile.get(), refs.gram.get(), refs.root.collection('cards').get(), refs.root.collection('days').get(), refs.root.collection('attempts').orderBy('created', 'desc').limit(120).get(), refs.known.get()]);
     const cached = [p, g, cs, ds, as].some(x => x.metadata && x.metadata.fromCache);
     const push = [];
     if (p.exists) { const r = p.data(); if (newer(r, T.S.profile)) { T.S.profile.settings = Object.assign({}, DEFAULTS, r.settings || {}); T.S.profile.upd = r.upd; if (r.created) T.S.profile.created = Math.min(r.created, T.S.profile.created || r.created); } else if (newer(T.S.profile, r)) push.push(['profile']); }
     else if (T.S.profile.upd) push.push(['profile']);
     if (g.exists) { const r = g.data(); if ((r.upd || 0) > (T.S.gramUpd || 0)) { T.S.gram = JSON.parse(JSON.stringify(r.topics || {})); T.S.gramUpd = r.upd; } else if ((T.S.gramUpd || 0) > (r.upd || 0)) push.push(['gram']); }
     else if (T.S.gramUpd) push.push(['gram']);
+    /* known words only grow on each device, so both sides are joined */
+    if (kw.exists) { const r = kw.data() || {}; const loc = T.S.wk || (T.S.wk = {}); let extra = false; (r.words || []).forEach(w => { loc[w] = 1; }); const rs = new Set(r.words || []); Object.keys(loc).forEach(w => { if (!rs.has(w)) extra = true; }); T.S.wkUpd = Math.max(T.S.wkUpd || 0, r.upd || 0); if (extra) push.push(['wk']); }
+    else if (Object.keys(T.S.wk || {}).length) push.push(['wk']);
     const mergeColl = (snap, kind, combine) => {
       const seen = {};
       snap.docs.forEach(d => { const r = d.data(); if (!r || !r.id) return; seen[r.id] = 1; const l = T.S[kind][r.id];
@@ -567,7 +754,7 @@ T.sync = (function () {
     S.base = 'data/users/' + uid; S.state = 'connecting'; T.emit('sync');
     try {
       const root = db.doc(S.base + '/profile');
-      refs = { profile: root, root, gram: db.doc(S.base + '/gram') };
+      refs = { profile: root, root, gram: db.doc(S.base + '/gram'), known: db.doc(S.base + '/known') };
       let res = await pull(true);
       for (let i = 0; res.cached && i < 3; i++) { await new Promise(r => setTimeout(r, 2500)); res = await pull(false); }
       S.ready = true; S.state = 'on'; S.last = Date.now();
@@ -590,10 +777,10 @@ T.importData = function (txt) {
   const s = JSON.parse(txt); if (!s || s.v !== 1 || !s.cards) throw new Error('bad');
   const now = Date.now();
   T.S = s; T.S.profile.settings = Object.assign({}, DEFAULTS, s.profile.settings || {});
-  T.S.profile.upd = now; T.S.gramUpd = now;
+  T.S.profile.upd = now; T.S.gramUpd = now; T.S.wk = T.S.wk || {}; T.S.wkUpd = now;
   ['cards', 'days', 'attempts'].forEach(k => Object.values(T.S[k] || {}).forEach(x => { x.upd = now; }));
   T.save();
-  if (T.sync.ready) { T.sync.queue('profile'); T.sync.queue('gram'); ['cards', 'days', 'attempts'].forEach(k => Object.keys(T.S[k]).forEach(id => T.sync.queue(k, id))); }
+  if (T.sync.ready) { T.sync.queue('profile'); T.sync.queue('gram'); T.sync.queue('wk'); ['cards', 'days', 'attempts'].forEach(k => Object.keys(T.S[k]).forEach(id => T.sync.queue(k, id))); }
   T.emit('state');
 };
 /* merge a copy from another device item by item: the newer card wins, day counters take the maximum,
@@ -621,6 +808,7 @@ T.mergeData = function (txt) {
   if (s.profile && newer(s.profile, T.S.profile)) { T.S.profile.settings = Object.assign({}, DEFAULTS, s.profile.settings || {}); T.S.profile.upd = s.profile.upd; T.sync.queue('profile'); }
   if (s.profile && s.profile.created) T.S.profile.created = Math.min(T.S.profile.created || s.profile.created, s.profile.created);
   if ((s.gramUpd || 0) > (T.S.gramUpd || 0)) { T.S.gram = s.gram || {}; T.S.gramUpd = s.gramUpd; T.sync.queue('gram'); }
+  if (s.wk) { const loc = T.S.wk || (T.S.wk = {}); let add = 0; Object.keys(s.wk).forEach(w => { if (!loc[w]) { loc[w] = 1; add++; } }); if (add) { n += add; T.S.wkUpd = Date.now(); T.sync.queue('wk'); } }
   trimAttempts(80); T.save(); T.emit('state');
   return n;
 };

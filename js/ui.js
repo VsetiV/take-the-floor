@@ -3,21 +3,31 @@
 'use strict';
 const T = window.TTF, esc = T.esc;
 
+/* [id, name, Russian description, group]; the icon has the same name as the section (js/icons.js) */
 T.navItems = [
-  ['today', 'Today', 'r', 'План на сегодня'],
-  ['speak', 'Take the floor', 'r', 'Говорение с разбором'],
-  ['interpret', 'Interpret', 'b', 'Перевод с русского вслух'],
-  ['shadow', 'Shadowing', 'y', 'Повтор за диктором'],
-  ['talk', 'Conversation', 'b', 'Ролевые разговоры'],
-  ['tutor', 'Ask Claude', 'r', 'Чат с Claude'],
-  ['write', 'Writing', 'y', 'Письмо с разбором'],
-  ['grammar', 'Grammar', 'r', 'Грамматика'],
-  ['drills', 'Drills', 'y', 'Грамматические тренажёры'],
-  ['review', 'Review', 'b', 'Повторение'],
-  ['phrasebook', 'Phrasebook', 'y', 'Фразы и лексика'],
-  ['progress', 'Progress', '', 'Статистика'],
-  ['prefs', 'Preferences', '', 'Настройки']
+  ['today', 'Today', 'План на сегодня', 'learn'],
+  ['cards', 'Cards', 'Новые слова: карточки', 'learn'],
+  ['words', 'Dictionary', 'Мой словарь', 'learn'],
+  ['texts', 'Texts', 'Статья дня и тексты', 'learn'],
+  ['review', 'Review', 'Повторение', 'learn'],
+  ['mistakes', 'Mistakes', 'Работа над ошибками', 'learn'],
+  ['speak', 'Take the floor', 'Говорение с разбором', 'speak'],
+  ['interpret', 'Interpret', 'Перевод с русского вслух', 'speak'],
+  ['shadow', 'Shadowing', 'Повтор за диктором', 'speak'],
+  ['talk', 'Conversation', 'Ролевые разговоры', 'speak'],
+  ['tutor', 'Ask Claude', 'Чат с Claude', 'speak'],
+  ['grammar', 'Grammar', 'Грамматика', 'gram'],
+  ['drills', 'Drills', 'Грамматические тренажёры', 'gram'],
+  ['write', 'Writing', 'Письмо с разбором', 'gram'],
+  ['phrasebook', 'Phrasebook', 'Фразы и лексика', 'more'],
+  ['level', 'Level test', 'Тест уровня A1–C2', 'more'],
+  ['progress', 'Progress', 'Статистика', 'more'],
+  ['claude', 'Claude', 'Подключение Claude', 'more'],
+  ['prefs', 'Preferences', 'Настройки', 'more']
 ];
+T.navGroups = { learn: 'Учить', speak: 'Говорить', gram: 'Грамматика и письмо', more: 'Ещё' };
+/* the bottom bar on phones: five sections, the rest is in the menu */
+T.tabItems = [['today', 'Сегодня'], ['grammar', 'Грамматика'], ['words', 'Словарь'], ['cards', 'Карточки'], ['texts', 'Тексты']];
 T.views = {};
 
 /* ---------- icons ---------- */
@@ -25,8 +35,8 @@ T.icon = {
   mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>',
   stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" fill="currentColor"/></svg>',
   play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>',
-  menu: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.6"/></svg>',
-  close: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.6"/></svg>'
+  menu: T.ico('menu', 26),
+  close: T.ico('close', 26)
 };
 T.logo = function (s) {
   s = s || 40;
@@ -93,6 +103,37 @@ T.pic = {
   },
   prefs() {
     return SV('<rect class="pk" x="40" y="90" width="420" height="10"/><circle class="pr" cx="320" cy="95" r="40"/><rect class="pk" x="40" y="200" width="420" height="10"/><circle class="pb" cx="150" cy="205" r="40"/><rect class="pk" x="40" y="310" width="420" height="10"/><circle class="py" cx="400" cy="315" r="40"/>', 'Settings');
+  },
+  cards(n, label) {
+    return SV('<rect class="po" x="170" y="56" width="220" height="290" transform="rotate(10 280 200)"/><rect class="pb" x="150" y="60" width="220" height="290" transform="rotate(-4 260 205)"/>' +
+      '<rect class="pr pop" x="120" y="64" width="220" height="290"/>' + TX(230, 170, 46, 'EN', 'tp') + '<rect class="pp" x="160" y="210" width="140" height="8"/>' + TX(230, 270, 62, String(n), 'tp') +
+      '<rect class="py" x="0" y="300" width="96" height="100"/><rect class="pk" x="400" y="0" width="22" height="400"/>', n + ' ' + (label || 'new words'));
+  },
+  words(n) {
+    let b = '';
+    ['A', 'B', 'C', 'D', 'E', 'F'].forEach((l, i) => { const x = 40 + (i % 3) * 72, y = 60 + Math.floor(i / 3) * 72; b += '<rect class="' + (['pk', 'pb', 'py', 'pb', 'pk', 'pr'][i]) + '" x="' + x + '" y="' + y + '" width="60" height="60"/>' + TX(x + 30, y + 31, 30, l, i === 2 ? 'tk' : 'tp'); });
+    return SV(b + '<rect class="pk" x="40" y="226" width="420" height="12"/><circle class="pr pop" cx="360" cy="130" r="96"/>' + TX(360, 120, 52, String(n), 'tp') + TX(360, 168, 16, 'WORDS', 'tp') +
+      '<rect class="py" x="300" y="290" width="200" height="110"/>', n + ' words in your dictionary');
+  },
+  texts(n) {
+    let l = ''; for (let i = 0; i < 7; i++) l += '<rect class="pk" x="40" y="' + (150 + i * 30) + '" width="' + (i === 6 ? 120 : 190) + '" height="10"/>';
+    return SV('<rect class="pk" x="40" y="40" width="420" height="70"/>' + TX(250, 76, 34, 'THE DAILY', 'tp') + l + '<rect class="pb" x="260" y="150" width="200" height="140"/><circle class="pr pop" cx="400" cy="320" r="64"/>' +
+      TX(400, 320, 40, String(n), 'tp') + '<rect class="py" x="0" y="370" width="230" height="30"/>', n + ' texts and articles');
+  },
+  mistakes(n, fixed) {
+    return SV('<rect class="pk" x="40" y="90" width="300" height="12"/><rect class="pk" x="40" y="160" width="380" height="12"/><rect class="pr" x="30" y="150" width="400" height="32" style="opacity:.85"/>' +
+      '<rect class="pk" x="40" y="230" width="260" height="12"/><circle class="pb pop" cx="380" cy="290" r="90"/>' + TX(380, 278, 50, String(n), 'tp') + TX(380, 324, 15, fixed != null ? fixed + ' FIXED' : 'MISTAKES', 'tp') +
+      '<rect class="py" x="0" y="330" width="170" height="70"/>', n + ' mistakes' + (fixed != null ? ', ' + fixed + ' fixed' : ''));
+  },
+  level(lbl) {
+    const H = [40, 80, 120, 170, 220, 270]; let b = '';
+    H.forEach((h, i) => { b += '<rect class="' + (i === 5 ? 'pr' : i % 2 ? 'pb' : 'pk') + '" x="' + (40 + i * 52) + '" y="' + (340 - h) + '" width="40" height="' + h + '"/>'; });
+    return SV(b + '<rect class="pk" x="30" y="344" width="440" height="10"/><circle class="py pop" cx="410" cy="110" r="78"/>' + TX(410, 112, lbl && lbl.length > 2 ? 34 : 50, lbl || 'A1–C2', 'tk'), 'Level ' + (lbl || 'test'));
+  },
+  claude(on) {
+    return SV('<rect class="pk" x="60" y="180" width="170" height="40"/><rect class="pk" x="110" y="120" width="14" height="60"/><rect class="pk" x="166" y="120" width="14" height="60"/>' +
+      '<rect class="' + (on ? 'pb' : 'po') + '" x="230" y="150" width="70" height="100"/><circle class="' + (on ? 'pr' : 'po') + ' pop" cx="380" cy="200" r="90"/>' + TX(380, 200, 40, on ? 'ON' : 'OFF', on ? 'tp' : 'ti') +
+      '<rect class="py" x="0" y="320" width="220" height="80"/>', on ? 'Claude connected' : 'Claude not connected');
   }
 };
 
@@ -137,42 +178,64 @@ T.copyText = async function (text) {
   catch (e) { T.modal('<h2 class="disp">Copy</h2><p>Выделите текст и скопируйте вручную:</p><textarea readonly class="big">' + esc(text) + '</textarea><div class="row end" style="margin-top:12px"><button class="btn" data-close>Закрыть</button></div>'); return false; }
 };
 
-/* Speaking box: microphone (Claude dictation) or the keyboard's own dictation, timer, live transcript. */
+/* what the microphone is doing, in words */
+const micSay = s => s === 'starting' ? 'Включаю микрофон…' : s === 'listening' ? 'Говорите по-английски. Нажмите ещё раз, чтобы закончить.' : s === 'finishing' ? 'Распознаю последние слова…' : '';
+const sttErr = c => (T.sttError ? T.sttError(c) : 'Не удалось включить микрофон.');
+const quietReason = r => !r || r === 'switched' || r === 'stopped';
+
+/* Speaking box: microphone (speech recognition in the app, or Claude's dictation), timer, live transcript,
+   and the recording to listen to afterwards. */
 T.speakBox = function (host, opts) {
   opts = opts || {};
   const el = document.createElement('div'); el.className = 'speakbox';
-  el.innerHTML = '<div class="microw"><button class="mic" type="button" aria-label="Start speaking">' + T.icon.mic + '</button><div><div class="tm" aria-live="off">0:00</div><div class="hint st"></div></div></div>' +
-    '<div class="partial" aria-live="polite"></div><textarea class="' + (opts.big ? 'big' : '') + '" placeholder="' + esc(opts.placeholder || 'Your answer appears here. You can also type or correct it.') + '" aria-label="Your answer"></textarea><p class="hint kb"></p>';
+  el.innerHTML = '<div class="microw"><button class="mic" type="button" aria-label="Start speaking">' + T.icon.mic + '</button><div><div class="tm" aria-live="off">0:00</div><div class="hint st" role="status"></div></div></div>' +
+    '<div class="partial" aria-live="polite"></div><textarea class="' + (opts.big ? 'big' : '') + '" placeholder="' + esc(opts.placeholder || 'Your answer appears here. You can also type or correct it.') + '" aria-label="Your answer"></textarea>' +
+    '<div class="row"><button class="btn ghost sm" type="button" data-me hidden>' + T.icon.play + ' Послушать себя</button></div><p class="hint kb"></p>';
   host.appendChild(el);
-  const mic = T.$('.mic', el), tm = T.$('.tm', el), st = T.$('.st', el), ta = T.$('textarea', el), part = T.$('.partial', el), kb = T.$('.kb', el);
-  let sec = 0, timer = null, started = 0, typedAt = 0, limit = opts.limit || 0;
+  const mic = T.$('.mic', el), tm = T.$('.tm', el), st = T.$('.st', el), ta = T.$('textarea', el), part = T.$('.partial', el), kb = T.$('.kb', el), me = T.$('[data-me]', el);
+  let sec = 0, timer = null, started = 0, typedAt = 0, limit = opts.limit || 0, on = null, audio = null;
   const tick = () => { sec = (Date.now() - started) / 1000 + base; tm.textContent = T.fmtTime(sec) + (limit ? ' / ' + T.fmtTime(limit) : ''); if (limit && sec >= limit) { stopTimer(); if (T.dictActiveFor(target)) T.dictStop(); if (opts.onLimit) opts.onLimit(); } };
   let base = 0;
   function startTimer() { if (timer) return; started = Date.now(); timer = setInterval(tick, 250); }
   function stopTimer() { if (!timer) return; clearInterval(timer); timer = null; base = sec; }
   const target = {
     partial(t) { part.textContent = t; },
-    final(t) { let v = ta.value; t = String(t); if (!v.trim()) t = t.replace(/^\s+/, ''); ta.value = v + t; part.textContent = ''; ta.dispatchEvent(new Event('input')); },
+    final(t) { let v = ta.value; t = String(t); if (!v.trim()) t = t.replace(/^\s+/, ''); else if (!/\s$/.test(v) && !/^\s/.test(t)) t = ' ' + t; ta.value = v + t; part.textContent = ''; ta.dispatchEvent(new Event('input')); },
     state(s, reason) {
-      const on = s === 'listening' || s === 'starting';
-      mic.classList.toggle('on', on); mic.innerHTML = on ? T.icon.stop : T.icon.mic; mic.setAttribute('aria-label', on ? 'Stop' : 'Start speaking');
-      st.textContent = s === 'starting' ? 'Подключаю микрофон…' : s === 'listening' ? 'Говорите по-английски. Нажмите ещё раз, чтобы закончить.' : s === 'finishing' ? 'Дописываю последние слова…' : '';
-      if (s === 'listening') startTimer(); if (s === 'idle') { stopTimer(); part.textContent = ''; if (reason === 'not_granted') st.textContent = 'Микрофон не разрешён. Можно печатать или диктовать с клавиатуры.'; if (opts.onStop) opts.onStop(); }
+      const active = s === 'listening' || s === 'starting';
+      if (active !== on) { on = active; mic.classList.toggle('on', active); mic.innerHTML = active ? T.icon.stop : T.icon.mic; mic.setAttribute('aria-label', active ? 'Stop' : 'Start speaking'); if (!active) mic.style.removeProperty('--lvl'); }
+      mic.classList.toggle('busy', s === 'finishing');
+      st.textContent = micSay(s);
+      if (s === 'listening') { startTimer(); me.hidden = true; }
+      if (s === 'finishing') stopTimer();
+      if (s === 'idle') {
+        stopTimer(); part.textContent = '';
+        if (!quietReason(reason)) st.textContent = sttErr(reason);
+        const url = T.speech && T.speech.lastAudio ? T.speech.lastAudio() : ''; me.hidden = !url; me.dataset.url = url || '';
+        if (opts.onStop) opts.onStop();
+      }
     },
-    error(code) { st.textContent = code === 'not_granted' ? 'Микрофон не разрешён.' : code === 'unavailable' ? 'Диктовка здесь недоступна.' : code === 'dismissed' ? 'Нажмите ещё раз, чтобы разрешить микрофон.' : 'Не удалось включить микрофон.'; refresh(); }
+    error(code) { st.textContent = sttErr(code); refresh(); }
   };
   function refresh() {
     const can = T.canDictate();
     mic.hidden = !can;
-    kb.innerHTML = can ? 'Можно и печатать. Если микрофон записал не то слово, возможно, его стоит произнести чётче.' : '<b>Как говорить:</b> на iPhone нажмите значок микрофона на клавиатуре; на Windows нажмите <b>Win + H</b>. Говорите по-английски, текст появится в поле. Таймер включится, когда начнёте.';
+    kb.textContent = can ? (T.speech && !T.inClaude && T.speech.mode() === 'local' ? 'Речь распознаётся прямо на этом устройстве. Распознанный текст можно поправить или дописать с клавиатуры.' : 'Распознанный текст можно поправить или дописать с клавиатуры.') : 'Здесь микрофон недоступен: напишите ответ. Таймер включится, когда начнёте.';
     if (!can) st.textContent = '';
   }
   mic.addEventListener('click', () => { T.dictToggle(target); });
+  me.addEventListener('click', () => {
+    if (audio && !audio.paused) { audio.pause(); return; }
+    const url = me.dataset.url; if (!url) return;
+    T.stopSpeak(); audio = new Audio(url); audio.play().catch(() => T.toast('Не удалось воспроизвести запись.'));
+  });
   ta.addEventListener('input', () => {
     if (!T.dictActiveFor(target)) { if (!timer && ta.value.trim()) startTimer(); typedAt = Date.now(); }
     if (opts.onInput) opts.onInput(ta.value);
   });
   T.viewOn('cap', refresh); T.viewOn('dict', () => { if (!T.canDictate()) refresh(); });
+  T.viewOn('sttlevel', v => { if (on) mic.style.setProperty('--lvl', v.toFixed(2)); });
+  if (T.speech && T.speech.warm) T.speech.warm();
   refresh();
   return {
     el, ta,
@@ -180,7 +243,7 @@ T.speakBox = function (host, opts) {
     set text(v) { ta.value = v; },
     get seconds() { if (timer) tick(); return Math.round(sec); },
     stop() { stopTimer(); if (T.dictActiveFor(target)) return T.dictStop(); return Promise.resolve(); },
-    reset(newLimit) { stopTimer(); sec = 0; base = 0; ta.value = ''; part.textContent = ''; if (newLimit != null) limit = newLimit; tm.textContent = '0:00' + (limit ? ' / ' + T.fmtTime(limit) : ''); },
+    reset(newLimit) { stopTimer(); sec = 0; base = 0; ta.value = ''; part.textContent = ''; me.hidden = true; if (newLimit != null) limit = newLimit; tm.textContent = '0:00' + (limit ? ' / ' + T.fmtTime(limit) : ''); },
     startTimer, stopTimer,
     focus() { ta.focus(); }
   };
@@ -193,21 +256,27 @@ T.answerBox = function (host, opts) {
   el.innerHTML = '<div class="ansrow"><textarea rows="2" placeholder="' + esc(opts.placeholder || 'Say or type it in English') + '" aria-label="Your answer" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea><button class="mic sm" type="button" aria-label="Speak">' + T.icon.mic + '</button></div><div class="partial" aria-live="polite"></div><p class="hint"></p>';
   host.appendChild(el);
   const ta = T.$('textarea', el), mic = T.$('.mic', el), part = T.$('.partial', el), hint = T.$('.hint', el);
-  let spoken = false;
+  let spoken = false, on = null;
   const target = {
     partial(t) { part.textContent = t; },
-    final(t) { t = String(t); if (!ta.value.trim()) t = t.replace(/^\s+/, ''); ta.value += t; part.textContent = ''; spoken = true; },
-    state(s) { const on = s === 'listening' || s === 'starting'; mic.classList.toggle('on', on); mic.innerHTML = on ? T.icon.stop : T.icon.mic; mic.setAttribute('aria-label', on ? 'Stop' : 'Speak'); if (s === 'idle') part.textContent = ''; },
-    error(code) { hint.textContent = code === 'not_granted' ? 'Микрофон не разрешён: можно печатать.' : 'Микрофон сейчас недоступен: можно печатать.'; refresh(); }
+    final(t) { t = String(t); const v = ta.value; if (!v.trim()) t = t.replace(/^\s+/, ''); else if (!/\s$/.test(v) && !/^\s/.test(t)) t = ' ' + t; ta.value = v + t; part.textContent = ''; spoken = true; if (opts.onSpoken) opts.onSpoken(ta.value); },
+    state(s, reason) {
+      const active = s === 'listening' || s === 'starting';
+      if (active !== on) { on = active; mic.classList.toggle('on', active); mic.innerHTML = active ? T.icon.stop : T.icon.mic; mic.setAttribute('aria-label', active ? 'Stop' : 'Speak'); if (!active) mic.style.removeProperty('--lvl'); }
+      mic.classList.toggle('busy', s === 'finishing');
+      if (s === 'starting' || s === 'listening' || s === 'finishing') hint.textContent = s === 'finishing' ? 'Распознаю…' : s === 'starting' ? 'Включаю микрофон…' : 'Говорите. Нажмите ещё раз, чтобы закончить.';
+      if (s === 'idle') { part.textContent = ''; hint.textContent = quietReason(reason) ? '' : sttErr(reason); }
+    },
+    error(code) { hint.textContent = sttErr(code); refresh(); }
   };
   function refresh() {
     const can = T.canDictate(); mic.hidden = !can;
-    if (!can && !/Микрофон/.test(hint.textContent)) hint.innerHTML = 'Голосом: на <b>iPhone</b> — 🎤 на клавиатуре, на <b>Windows</b> — <b>Win + H</b>.';
-    if (can && /Голосом/.test(hint.textContent)) hint.textContent = '';
   }
   mic.addEventListener('click', () => T.dictToggle(target));
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (opts.onEnter) opts.onEnter(); } });
   T.viewOn('cap', refresh); T.viewOn('dict', refresh);
+  T.viewOn('sttlevel', v => { if (on) mic.style.setProperty('--lvl', v.toFixed(2)); });
+  if (T.speech && T.speech.warm) T.speech.warm();
   refresh();
   if (opts.autofocus !== false && !window.matchMedia('(pointer:coarse)').matches) setTimeout(() => ta.focus({ preventScroll: true }), 30);
   return {
@@ -227,17 +296,50 @@ T.viewOn = (e, f) => { T.on(e, f); viewHandlers.push([e, f]); };
 T.go = name => { if (location.hash === '#' + name) render(); else location.hash = name; };
 T.start = (name, intent) => { T.intent = intent || null; T.go(name); };
 T.takeIntent = () => { const x = T.intent; T.intent = null; return x || {}; };
-function navHTML() {
-  const due = T.due().length;
-  return '<nav class="nav" aria-label="Sections">' + T.navItems.map(n => '<a href="#' + n[0] + '" data-v="' + n[0] + '"><i class="' + n[2] + '"></i><span>' + esc(n[1]) + '</span>' + (n[0] === 'review' && due ? '<span class="badge">' + due + '</span>' : '') + '</a>').join('') + '</nav>';
+function badge(id) {
+  const n = id === 'review' ? T.due().length : id === 'mistakes' && T.mistakesDue ? T.mistakesDue().length : 0;
+  return n ? '<span class="badge">' + n + '</span>' : '';
 }
+/* the full list on wide screens: grouped, with icons */
+function navHTML() {
+  let h = '<nav class="nav" aria-label="Разделы">', g = '';
+  T.navItems.forEach(n => {
+    if (n[3] !== g) { g = n[3]; h += '<p class="ng">' + esc(T.navGroups[g]) + '</p>'; }
+    h += '<a href="#' + n[0] + '" data-v="' + n[0] + '">' + T.ico(n[0], 22) + '<span>' + esc(n[1]) + '</span>' + badge(n[0]) + '</a>';
+  });
+  return h + '</nav>';
+}
+/* the menu on phones: everything that is not in the bottom bar, as big tiles */
+function sheetHTML() {
+  const tabs = T.tabItems.map(t => t[0]); let h = '', g = '';
+  T.navItems.filter(n => tabs.indexOf(n[0]) < 0).forEach(n => {
+    if (n[3] !== g) { if (g) h += '</div>'; g = n[3]; h += '<p class="ng">' + esc(T.navGroups[g]) + '</p><div class="sgrid">'; }
+    h += '<a href="#' + n[0] + '" data-v="' + n[0] + '" class="stile">' + T.ico(n[0], 30) + '<span><b>' + esc(n[1]) + '</b><small>' + esc(n[2]) + '</small></span>' + badge(n[0]) + '</a>';
+  });
+  return '<nav class="snav" aria-label="Все разделы">' + h + (g ? '</div>' : '') + '</nav>';
+}
+const tabsHTML = () => T.tabItems.map(t => '<a href="#' + t[0] + '" data-v="' + t[0] + '">' + T.ico(t[0], 24) + '<span>' + esc(t[1]) + '</span>' + badge(t[0]) + '</a>').join('');
+function openSheet(v) {
+  const s = T.$('#sheet'); if (!s) return;
+  s.classList.toggle('open', v); document.body.classList.toggle('noscroll', v);
+  const b = T.$('#menuBtn'); if (b) b.setAttribute('aria-expanded', String(v));
+  if (v) { const c = T.$('#sheetClose'); if (c) c.focus(); }
+}
+T.openMenu = () => openSheet(true);
 T.shell = function () {
   document.body.innerHTML = '<div class="app"><aside class="rail"><a class="brand" href="#today">' + T.logo(40) + '<b>Take<br>the floor</b></a><div class="navwrap"></div><div class="grow"></div><div class="railstat"></div></aside>' +
-    '<div><div class="topbar"><a class="brand" href="#today">' + T.logo(32) + '<b>Take the floor</b></a><span class="sp"></span><span class="st"></span><button class="btn sm" id="menuBtn" aria-label="Menu" style="background:#151413;border-color:#EFE7D6;color:#EFE7D6">' + T.icon.menu + '</button></div>' +
-    '<main id="main" tabindex="-1"></main></div></div><div class="sheet" id="sheet" role="dialog" aria-label="Menu"><div class="row" style="justify-content:space-between;margin-bottom:18px">' + T.logo(36) + '<button class="btn sm" id="sheetClose" aria-label="Close menu" style="background:#151413;border-color:#EFE7D6;color:#EFE7D6">' + T.icon.close + '</button></div><div class="navwrap"></div></div>';
-  T.$('#menuBtn').addEventListener('click', () => { T.$('#sheet').classList.add('open'); });
-  T.$('#sheetClose').addEventListener('click', () => T.$('#sheet').classList.remove('open'));
-  T.$('#sheet').addEventListener('click', e => { if (e.target.closest('a')) T.$('#sheet').classList.remove('open'); });
+    '<div><header class="topbar"><a class="brand" href="#today" aria-label="Take the Floor: Today">' + T.logo(32) + '<b>Take the floor</b></a><span class="sp"></span><span class="st"></span><button class="tbbtn" type="button" id="menuBtn" aria-label="Меню: все разделы" aria-expanded="false" aria-controls="sheet">' + T.icon.menu + '</button></header>' +
+    '<main id="main" tabindex="-1"></main></div></div>' +
+    '<nav class="tabbar" aria-label="Главные разделы"></nav>' +
+    '<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Все разделы"><div class="sheethead">' + T.logo(36) + '<b>Take the floor</b><span class="sp"></span><button class="tbbtn" type="button" id="sheetClose" aria-label="Закрыть меню">' + T.icon.close + '</button></div><div class="sheetstat"></div><div class="sheetnav"></div></div>';
+  T.$('#menuBtn').addEventListener('click', () => openSheet(true));
+  T.$('#sheetClose').addEventListener('click', () => openSheet(false));
+  T.$('#sheet').addEventListener('click', e => { if (e.target.closest('a')) openSheet(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && T.$('#sheet.open')) openSheet(false); });
+  /* the bottom bar steps aside while the keyboard is open */
+  const isField = el => el && el.matches && el.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]),select,[contenteditable=true]');
+  document.addEventListener('focusin', e => { if (isField(e.target)) document.body.classList.add('kb'); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('kb'); }, 80));
   updateChrome();
   T.on('state', updateChromeSoon); T.on('sync', updateChrome);
   window.addEventListener('hashchange', render);
@@ -246,22 +348,26 @@ T.shell = function () {
 let chromeT = null;
 function updateChromeSoon() { clearTimeout(chromeT); chromeT = setTimeout(updateChrome, 300); }
 function updateChrome() {
-  T.$$('.navwrap').forEach(w => { w.innerHTML = navHTML(); });
+  T.$$('.rail .navwrap').forEach(w => { w.innerHTML = navHTML(); });
+  const sn = T.$('.sheetnav'); if (sn) sn.innerHTML = sheetHTML();
+  const tb = T.$('.tabbar'); if (tb) tb.innerHTML = tabsHTML();
   markNav();
   const s = T.streak(), m = T.minutesToday();
   const sync = T.sync.state === 'on' ? 'синхронизировано' : T.sync.state === 'connecting' ? 'подключаю синхронизацию…' : 'только на этом устройстве';
-  const rs = T.$('.railstat'); if (rs) rs.innerHTML = '<div><b>' + s + '</b> ' + T.plural(s, 'день', 'дня', 'дней') + ' подряд · <b>' + m + '</b> мин сегодня</div>' +
+  const stat = '<div><b>' + s + '</b> ' + T.plural(s, 'день', 'дня', 'дней') + ' подряд · <b>' + m + '</b> мин сегодня</div>' +
     '<div style="margin-top:6px">Claude · ' + esc(T.modelName()) + ': <b>' + T.aiUsed() + '</b> из ' + T.aiLimit() + ' запросов</div><div style="margin-top:6px">Прогресс: ' + esc(sync) + '</div>';
-  const tb = T.$('.topbar .st'); if (tb) tb.textContent = s + ' · ' + m + "'";
+  const rs = T.$('.railstat'); if (rs) rs.innerHTML = stat;
+  const ss = T.$('.sheetstat'); if (ss) ss.innerHTML = stat;
+  const st = T.$('.topbar .st'); if (st) st.textContent = s + ' · ' + m + "'";
 }
-function markNav() { const v = currentName(); T.$$('.nav a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); }
+function markNav() { const v = currentName(); T.$$('.nav a, .tabbar a, .snav a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); }
 function currentName() { const h = (location.hash || '').replace(/^#/, '').split(/[^a-z0-9-]/)[0]; return T.views[h] ? h : 'today'; }
 function render() {
   const name = currentName(); const v = T.views[name];
   if (current && current.leave) { try { current.leave(); } catch (e) { console.error(e); } }
   T.stopSpeak(); T.dictStop();
   viewHandlers.forEach(h => T.off(h[0], h[1])); viewHandlers = []; T.keyFn = null;
-  const sheet = T.$('#sheet'); if (sheet) sheet.classList.remove('open');
+  if (T.$('#sheet.open')) openSheet(false);
   T.$$('.modal').forEach(m => m.remove());
   const main = T.$('#main'); main.innerHTML = '';
   current = v;

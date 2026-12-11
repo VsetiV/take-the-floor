@@ -1,6 +1,6 @@
 /* Standalone app (iPhone home screen, Windows): outside Claude the page has no platform capabilities.
    Claude works through the person's own API key with the official Anthropic TypeScript SDK, loaded on
-   demand; voice input uses the browser's speech recognition. Inside Claude this file does nothing. */
+   demand; voice input comes from js/speech.js. Inside Claude this file does nothing. */
 (function () {
 'use strict';
 const T = window.TTF;
@@ -106,66 +106,11 @@ T.testApiKey = async function () {
   return r.text.trim();
 };
 
-/* Voice input through the browser (Chrome and Edge on Windows, Safari on iPhone where allowed). */
-function webDictation() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
-  let rec = null, on = false, want = false, restarts = 0, startedAt = 0;
-  const cbs = { p: [], f: [], s: [] };
-  const emit = (k, v) => cbs[k].forEach(f => { try { f(v); } catch (e) { /* listener */ } });
-  return {
-    onPartial(f) { cbs.p.push(f); }, onFinal(f) { cbs.f.push(f); }, onState(f) { cbs.s.push(f); },
-    active() { return on; },
-    start() {
-      return new Promise((resolve, reject) => {
-        let settled = false;
-        const ok = () => { if (!settled) { settled = true; resolve(); } };
-        const fail = c => { if (!settled) { settled = true; reject({ code: c }); } };
-        try {
-          if (rec) { try { rec.abort(); } catch (e) { /* old session */ } }
-          rec = new SR();
-          rec.lang = T.set().accent || 'en-GB'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
-          want = true; restarts = 0;
-          rec.onstart = () => { on = true; startedAt = Date.now(); emit('s', { state: 'listening' }); ok(); };
-          rec.onresult = ev => {
-            let interim = '';
-            for (let i = ev.resultIndex; i < ev.results.length; i++) {
-              const r = ev.results[i], t = (r[0] && r[0].transcript) || '';
-              if (r.isFinal) { if (t.trim()) emit('f', { text: t.trim() }); } else interim += t;
-            }
-            emit('p', { text: interim.trim() });
-          };
-          rec.onerror = ev => {
-            const c = ev.error;
-            if (c === 'not-allowed' || c === 'service-not-allowed') { want = false; emit('s', { state: 'idle', reason: 'not_granted' }); fail('not_granted'); }
-            else if (c === 'audio-capture' || c === 'network' || c === 'language-not-supported') { want = false; emit('s', { state: 'idle', reason: 'unavailable' }); fail('unavailable'); }
-          };
-          rec.onend = () => {
-            /* browsers end a session after a pause: carry on while the person has not pressed stop */
-            if (want && restarts < 40 && Date.now() - startedAt > 800) { restarts++; try { rec.start(); return; } catch (e) { /* fall through */ } }
-            on = false; want = false; emit('s', { state: 'idle' }); fail('unavailable');
-          };
-          emit('s', { state: 'starting' });
-          rec.start();
-        } catch (e) { on = false; want = false; emit('s', { state: 'idle', reason: 'unavailable' }); fail('unavailable'); }
-      });
-    },
-    stop() {
-      want = false;
-      return new Promise(res => {
-        if (!rec || !on) { on = false; res(); return; }
-        emit('s', { state: 'finishing' });
-        const t = setTimeout(res, 1500);
-        rec.addEventListener('end', () => { clearTimeout(t); res(); }, { once: true });
-        try { rec.stop(); } catch (e) { clearTimeout(t); res(); }
-      });
-    }
-  };
-}
-
 /* called by T.initCaps when the page runs on its own */
 T.localCaps = function () {
   T.cap.sample = T.apiKey() ? sample : null;
-  if (!T.cap.dictation) { const d = webDictation(); if (d) { T.cap.dictation = d; T.setupDict(d); } }
+  /* speech input: the model on this device or the browser's speech service (js/speech.js) */
+  if (!T.cap.dictation && T.speech) { const d = T.speech.engine(); if (d) { T.cap.dictation = d; T.setupDict(d); } }
   T.emit('cap', 'sample'); T.emit('cap', 'dictation');
 };
 })();

@@ -101,7 +101,7 @@ function runEx(main, items, opts) {
 
     async function check(skip, pick) {
       if (done) return;
-      let verdict = 'wrong', user = '', right = '', note = '', wrongS = '', rightS = '', fixes = [];
+      let verdict = 'wrong', user = '', right = '', note = '', wrongS = '', rightS = '', fixes = [], syn = [];
       if (kind === 'mc') {
         verdict = pick === ex[3] ? 'correct' : 'wrong'; user = ex[2][pick];
         T.$$('.opt', stage).forEach((b, k) => { b.disabled = true; if (k === ex[3]) b.classList.add('good'); else if (k === pick) b.classList.add('bad'); });
@@ -121,9 +121,9 @@ function runEx(main, items, opts) {
         if (!user && !skip) { box.focus(); return; }
         if (!skip && kind === 'fix' && T.check(user, [ex[1]]).ok) { T.toast('Предложение не изменилось: найдите ошибку или нажмите «Не знаю».'); return; }
         done = true; box.lock(true); $('#acts', stage).hidden = true;
-        const best = T.check(user, ex[2]); right = best.ans;
+        const best = T.check(user, ex[2], { syn: kind === 'tr' }); right = best.ans;
         if (skip) verdict = 'skip';
-        else if (best.ok) { verdict = 'correct'; fixes = best.fixes; }
+        else if (best.ok) { verdict = 'correct'; fixes = best.fixes; syn = best.syn || []; }
         else if (T.aiReady() && T.set().autoCheck) {
           $('#out', stage).innerHTML = T.thinking('Claude проверяет…');
           try {
@@ -143,7 +143,7 @@ function runEx(main, items, opts) {
         if (kind !== 'tr' || note) T.addMistake(kind === 'tr' ? user : wrongS, rightS, (note ? note + ' ' : '') + why, tp.title || 'grammar', kind === 'tr' ? ex[1] : '');
       }
       const V = { correct: ['good', '✓ Верно'], minor: ['mid', '≈ Почти верно'], wrong: ['bad', '✗ Неверно'], skip: ['bad', 'Ответ'] }[verdict];
-      let o = '<div class="verdict ' + V[0] + '">' + V[1] + '</div>' + T.typoHTML(fixes);
+      let o = '<div class="verdict ' + V[0] + '">' + V[1] + '</div>' + T.typoHTML(fixes) + T.synHTML(syn);
       if (kind === 'gap' && verdict !== 'correct') o += '<p class="answer">Правильно: <b>' + esc(right) + '</b></p>';
       if ((kind === 'fix' || kind === 'tr') && verdict !== 'correct') o += (user && verdict !== 'skip' ? '<p class="answer">' + T.diffHTML(user, right) + '</p>' : '') + '<p class="answer"><b>' + esc(right) + '</b></p>';
       if (note) o += '<div class="note">' + esc(note) + '</div>';

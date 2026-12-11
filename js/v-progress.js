@@ -3,6 +3,7 @@
 'use strict';
 const T = window.TTF, esc = T.esc, $ = T.$;
 const TYPE_RU = { articles: 'Артикли', tenses: 'Времена', prepositions: 'Предлоги', 'word order': 'Порядок слов', vocabulary: 'Лексика', collocation: 'Сочетаемость', agreement: 'Согласование', conditionals: 'Условные', passive: 'Пассив', modals: 'Модальные', 'reported speech': 'Косвенная речь', 'relative clauses': 'Придаточные', questions: 'Вопросы', countability: 'Исчисляемость', 'gerund/infinitive': '-ing или to', linking: 'Связки', comparison: 'Сравнение', style: 'Стиль', conversation: 'Из разговоров', other: 'Другое' };
+T.TYPE_RU = TYPE_RU;
 const dayMin = d => { const x = T.S.days[d]; if (!x) return 0; return Math.round((x.sec || 0) / 60); };
 const dayActive = d => { const x = T.S.days[d]; return !!x && (Object.keys(x.c || {}).some(k => k !== 'ai' && x.c[k] > 0) || (x.sec || 0) >= 60); };
 const sum = k => Object.values(T.S.days).reduce((s, d) => s + ((d.c || {})[k] || 0), 0);

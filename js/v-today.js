@@ -16,30 +16,38 @@ const methodHTML = () => '<div class="method">' + METHOD.map((m, i) => '<div cla
 const seg = (key, opts, val) => '<div class="seg" data-key="' + key + '">' + opts.map(o => '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="' + (String(o[0]) === String(val)) + '">' + esc(o[1]) + '</button>').join('') + '</div>';
 const row = (title, desc, ctrl) => '<div class="prefrow"><div><h3>' + esc(title) + '</h3>' + (desc ? '<p class="small" style="margin:0">' + desc + '</p>' : '') + '</div><div>' + ctrl + '</div></div>';
 const sw = (key, on) => '<button type="button" class="switch" role="switch" data-sw="' + key + '" aria-checked="' + !!on + '" aria-label="' + key + '"></button>';
+T.prefUI = { seg, row, sw };
 T.applyTheme = () => { const t = T.set().theme; if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); };
 
 /* ================= daily plan ================= */
 function agenda() {
-  const s = T.set(), m = +s.minutes || 25, c = T.day().c || {}, odd = T.todayNum() % 2 === 1;
+  const s = T.set(), m = +s.minutes || 25, c = T.day().c || {}, dn0 = T.todayNum(), odd = dn0 % 2 === 1;
   const newAvail = Math.min(T.newLeftToday(), T.wordOrder().filter(id => !T.S.cards[id]).length);
-  const rv = T.due().length + newAvail, items = [];
-  items.push({ t: 'Повторение', d: rv ? rv + ' ' + T.plural(rv, 'карточка', 'карточки', 'карточек') + ': фразы, термины, ваши ошибки' : 'Всё повторено', min: T.clamp(Math.round(rv / 3), 2, 10), ok: rv === 0, go: () => T.go('review'), col: 'b' });
+  const rv = T.due().length + newAvail;
+  const review = { t: 'Повторение', d: rv ? rv + ' ' + T.plural(rv, 'карточка', 'карточки', 'карточек') + ': фразы, термины, ваши ошибки' : 'Всё повторено', min: T.clamp(Math.round(rv / 3), 2, 10), ok: rv === 0, go: () => T.go('review'), col: 'b' };
+  const nw = m >= 40 ? 20 : m >= 25 ? 15 : 10;
+  const words = { t: 'Новые слова', d: nw + ' карточек: английское слово, перевод на обороте; «Знаю» или «Учить»', min: Math.max(3, Math.round(nw / 4)), ok: (c.wseen || 0) >= nw, go: () => T.go('cards'), col: 'b' };
   const nI = m >= 40 ? 12 : m >= 25 ? 8 : 5;
-  items.push({ t: 'Перевод вслух', d: nI + ' фраз с русского на английский', min: Math.round(nI * 0.7), ok: (c.interpret || 0) >= nI, go: () => T.start('interpret', { n: nI }), col: 'r' });
-  if (m >= 25) { const tid = T.pickText(), tx = T.textById[tid]; items.push({ t: 'Shadowing', d: '«' + tx.title + '»: повтор за диктором и пересказ', min: 7, ok: (c.shadow || 0) >= 1, go: () => T.start('shadow', { text: tid }), col: 'y' }); }
+  const interp = { t: 'Перевод вслух', d: nI + ' фраз с русского на английский', min: Math.round(nI * 0.7), ok: (c.interpret || 0) >= nI, go: () => T.start('interpret', { n: nI }), col: 'r' };
+  const read = { t: 'Статья дня', d: 'Статья из открытых источников: чтение, новые слова, пересказ', min: 6, ok: (c.read || 0) >= 1, key: 'read', go: () => { const p = T.readingOfDay ? T.readingOfDay() : {}; T.go(p && p.a ? 'texts/' + encodeURIComponent(p.a.id) : 'texts'); }, col: 'y' };
+  const tid = T.pickText(), tx = T.textById[tid];
+  const shadow = tx ? { t: 'Shadowing', d: '«' + tx.title + '»: повтор за диктором и пересказ', min: 7, ok: (c.shadow || 0) >= 1, go: () => T.start('shadow', { text: tid }), col: 'y' } : null;
   const sk = m >= 40 ? 'long' : m >= 25 ? (odd ? 'debate' : 'long') : 'q';
-  items.push({ t: 'Говорение с разбором', d: { q: 'Вопрос: 45 секунд, разбор, вторая попытка', long: 'Монолог: минута на подготовку, две на рассказ', debate: 'Дебаты: 90 секунд за или против' }[sk], min: m >= 25 ? 7 : 4, ok: (c.speak || 0) >= 1, go: () => T.start('speak', { kind: sk }), col: 'r' });
+  const speak = { t: 'Говорение с разбором', d: { q: 'Вопрос: 45 секунд, разбор, вторая попытка', long: 'Монолог: минута на подготовку, две на рассказ', debate: 'Дебаты: 90 секунд за или против' }[sk], min: m >= 25 ? 7 : 4, ok: (c.speak || 0) >= 1, go: () => T.start('speak', { kind: sk }), col: 'r' };
   const wt = T.weakTopic && T.weakTopic();
   const gItem = wt ? { t: 'Грамматика', d: wt.title + ': правило, ловушки, упражнения', min: 6, ok: (c.grammar || 0) >= 1, go: () => T.start('grammar', { topic: wt.id }), col: 'b' } : null;
   const wItem = { t: 'Письмо', d: 'Абзац на 80–130 слов с разбором', min: 12, ok: (c.write || 0) >= 1, go: () => T.start('write', { kind: 'para' }), col: 'y' };
   const dr = T.drillPick && T.drillPick(), dn = m >= 40 ? 20 : 10;
   const dItem = dr ? { t: 'Тренажёр', d: dr.title + ': ' + dn + ' заданий с мгновенной проверкой', min: m >= 40 ? 7 : 4, ok: (c.drills || 0) >= 1, go: () => T.start('drills', { set: dr.id, n: dn }), col: 'y' } : null;
-  if (dItem && (m >= 25 || !odd || !gItem)) items.push(dItem);
-  if (m >= 40) { if (gItem) items.push(gItem); items.push(wItem); items.push({ t: 'Разговор с Claude', d: 'Ролевая ситуация или свободный чат', min: 6, ok: (c.talk || 0) + (c.tutor || 0) >= 1, go: () => T.go('talk'), col: 'b' }); }
-  else if (m >= 25) items.push(odd || !gItem ? wItem : gItem);
-  else if (odd && gItem) items.push(gItem);
-  return items;
+  const talk = { t: 'Разговор с Claude', d: 'Ролевая ситуация или свободный чат', min: 6, ok: (c.talk || 0) + (c.tutor || 0) >= 1, go: () => T.go('talk'), col: 'b' };
+  /* every day: review, new words, reading and speaking; the rest takes turns so the plan fits the time */
+  let items;
+  if (m >= 40) items = [review, words, interp, read, shadow, speak, dItem, gItem, wItem, talk];
+  else if (m >= 25) { const turn = [shadow, dItem, gItem, wItem].filter(Boolean); items = odd ? [review, words, interp, read, speak] : [review, words, read, speak, turn[Math.floor(dn0 / 2) % Math.max(1, turn.length)]]; }
+  else items = [review, words, odd ? interp : read, speak];
+  return items.filter(Boolean);
 }
+
 
 function onboarding(main) {
   const st = { minutes: 25, goal: 'uni', explain: 'ru' };
@@ -49,13 +57,13 @@ function onboarding(main) {
     row('Сколько времени в день', 'План на день подстроится под это время.', seg('minutes', [[15, '15 мин'], [25, '25 мин'], [40, '40 мин']], st.minutes)) +
     row('Цель', '', seg('goal', [['uni', 'Учёба'], ['ielts', 'IELTS'], ['general', 'Общий']], st.goal)) +
     row('Объяснения ошибок', '', seg('explain', [['ru', 'По-русски'], ['en', 'In English']], st.explain)) +
-    '<div class="row" style="margin-top:20px"><button class="btn red" id="start" type="button">Начать</button><button class="btn ghost" id="odiag" type="button">Сначала диагностика грамматики</button></div></section></div>';
+    '<div class="row" style="margin-top:20px"><button class="btn red" id="start" type="button">Начать</button><button class="btn ghost" id="odiag" type="button">Сначала тест уровня (20 минут)</button></div></section></div>';
   $('#onb', main).addEventListener('click', e => {
     const b = e.target.closest('.seg [data-v]');
     if (b) { const k = b.parentNode.dataset.key; st[k] = k === 'minutes' ? +b.dataset.v : b.dataset.v; T.$$('button', b.parentNode).forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
     const go = e.target.closest('#start, #odiag'); if (!go) return;
     T.saveSettings(Object.assign({ onboarded: true }, st));
-    if (go.id === 'odiag') T.start('grammar', { diag: true }); else T.rerender();
+    if (go.id === 'odiag') T.go('level'); else T.rerender();
   });
 }
 
@@ -72,17 +80,30 @@ function todayView(main) {
     '<div class="stat"><div class="bar y"></div><div class="num">' + T.minutesToday() + '</div><p>минут практики сегодня</p></div><div class="stat"><div class="bar b"></div><div class="num">' + (wpm || '—') + '</div><p>лучший темп, слов в минуту</p></div></div>' +
     '<div id="notes"></div><details class="more"><summary>Как здесь учиться говорить</summary><div style="margin-top:12px">' + methodHTML() + '</div></details>';
   $('#ag', main).addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) items[+b.dataset.i].go(); });
+  /* the article of the day: its title once the reading list has loaded */
+  const ri = items.findIndex(x => x.key === 'read');
+  if (ri >= 0 && T.loadReading) T.loadReading().then(L => {
+    const p = T.readingOfDay(L), el = main.querySelectorAll('#ag .it')[ri];
+    if (p.a && el && el.isConnected) el.querySelector('.tx p').textContent = '«' + p.a.title + '» · ' + p.a.source + ' · ~' + Math.max(1, Math.round((p.a.words || 0) / 170)) + ' мин';
+  }).catch(() => {});
   const notes = $('#notes', main);
+  let sttNote = false;
   const upd = () => {
     const b = T.aiBlock(); let h = '';
-    if (b === 'no_key') { if (!T.set().hideKeyNote) h += '<div class="note b"><b>Разбор речи и письма делает Claude.</b> В установленном приложении он работает по вашему ключу Claude API: <a href="#prefs">добавить ключ в настройках</a>. Без ключа все упражнения работают, а задание для разбора можно скопировать в обычный чат Claude. <button class="btn ghost sm" type="button" id="hidekey" style="margin-top:8px">Понятно, скрыть</button></div>'; }
+    if (b === 'no_key') { if (!T.set().hideKeyNote) h += '<div class="note b"><b>Разбор речи и письма делает Claude.</b> В установленном приложении он работает по вашему ключу Claude API: <a href="#claude">подключить Claude</a> (5 минут, один раз). Без ключа все упражнения работают, а задание для разбора можно скопировать в обычный чат Claude. <button class="btn ghost sm" type="button" id="hidekey" style="margin-top:8px">Понятно, скрыть</button></div>'; }
     else if (b && b !== 'unavailable') h += '<div class="note r">' + esc(T.aiBlockMsg()) + '</div>';
     if (b === 'unavailable' && Date.now() - T.bootAt > 8000) h += '<div class="note b"><b>Разбор речи и письма делает Claude.</b> Он работает, когда приложение открыто в Claude: на claude.ai, в приложении Claude для Windows или iPhone. Остальные упражнения работают везде.</div>';
+    if (sttNote) h += '<div class="note r"><b>Говорить можно прямо в приложении</b>, без диктовки клавиатуры: речь распознаётся на самом устройстве. Модель нужно один раз скачать (' + esc(T.speech.curModel().size || 'около 100 МБ') + ', лучше по Wi-Fi).<div class="row" style="margin-top:10px"><button class="btn sm red" type="button" id="sttdl">Скачать модель</button></div></div>';
+    if (!T.set().levelTest && !T.set().hideLevelNote) h += '<div class="note"><b>Узнайте свой уровень.</b> Тест A1–C2: грамматика, лексика, чтение, аудирование и говорение, около 20 минут. Потом Claude учитывает ваш уровень в разборе. <a href="#level">Пройти тест</a> · <a href="#today" id="hidelvl">Скрыть</a></div>';
     if (T.sync.note) h += '<div class="note">' + esc(T.sync.note) + '</div>';
     notes.innerHTML = h;
     const hk = $('#hidekey', notes); if (hk) hk.addEventListener('click', () => { T.saveSettings({ hideKeyNote: true }); upd(); });
+    const hl = $('#hidelvl', notes); if (hl) hl.addEventListener('click', e => { e.preventDefault(); T.saveSettings({ hideLevelNote: true }); upd(); });
+    const sd = $('#sttdl', notes); if (sd) sd.addEventListener('click', () => T.sttSetup(() => { sttNote = false; upd(); }));
   };
   upd(); T.viewOn('cap', upd); T.viewOn('sync', upd);
+  /* in the installed app: offer the speech model until it is on the device */
+  if (!T.inClaude && T.speech && T.speech.mode() === 'local') T.speech.isCached(T.speech.curModel()).then(ok => { if (!ok) { sttNote = true; if (notes.isConnected) upd(); } }).catch(() => {});
   const tm = setTimeout(() => { if (notes.isConnected) upd(); }, 9000); void tm;
 }
 T.views.today = { render: todayView };
@@ -99,21 +120,16 @@ function prefsView(main) {
     row('Объяснения ошибок', '', seg('explain', [['ru', 'По-русски'], ['en', 'In English']], s.explain)) +
     row('Новых карточек в день', 'Фразы и термины из словаря, которые добавляются в повторение.', seg('newPerDay', [[4, '4'], [8, '8'], [12, '12'], [16, '16']], s.newPerDay)) + '</section>' +
     '<section style="margin-bottom:30px" id="claudeSec"><div class="bar b" style="width:64px"></div><h2 class="disp">Claude —</h2>' +
-    (own ? '<div class="prefrow" style="grid-template-columns:1fr"><div><h3>Ключ Claude API</h3>' +
-      '<p class="small muted">Вне Claude приложение обращается к Claude по вашему ключу API. Ключ хранится только на этом устройстве и уходит только в Anthropic. Как получить: войдите в <a href="https://platform.claude.com/" target="_blank" rel="noopener">Claude Console</a> (это отдельный аккаунт, не подписка claude.ai) → пополните баланс на несколько долларов → раздел <b>API Keys</b> → <b>Create Key</b> → скопируйте ключ сюда. Для спокойствия задайте в Console месячный лимит расходов.</p>' +
-      '<div class="keyrow"><input type="password" id="akey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (T.apiKey() ? esc(T.apiKeyHint()) + ' (сохранён)' : 'sk-ant-…') + '" aria-label="Ключ Claude API"><button class="btn ghost sm" type="button" id="akshow">Показать</button><button class="btn sm" type="button" id="aksave">Сохранить</button></div>' +
-      '<div class="row" style="margin-top:10px"><button class="btn ghost sm" type="button" id="aktest"' + (T.apiKey() ? '' : ' disabled') + '>Проверить ключ</button><button class="btn ghost sm" type="button" id="akdel"' + (T.apiKey() ? '' : ' disabled') + ' style="border-color:var(--red);color:var(--red)">Удалить ключ</button></div>' +
-      '<p class="small" id="akst" role="status" style="margin:8px 0 0">' + (T.apiKey() ? 'Ключ сохранён: ' + esc(T.apiKeyHint()) : 'Ключ не добавлен: проверка ответов и чат с Claude выключены. Остальные упражнения работают.') + '</p>' +
-      '<p class="small muted" style="margin:8px 0 0">Сколько стоит: Haiku 5.5 — $0,10 за миллион входных токенов и $0,50 за миллион выходных. 30 запросов в день — примерно полдоллара в месяц. Sonnet 5.5 примерно в 20 раз дороже: около $10 в месяц при той же нагрузке.</p></div></div>' : '') +
-    row('Модель', 'Все запросы идут с низкими настройками (low effort). Haiku расходует меньше всего, Sonnet точнее в разборе.' + (own ? ' Для Sonnet включена подстраховка Anthropic: при отдельных видах отказа запрос сам продолжается на модели Sonnet 5.' : ''), seg('model', [['haiku', 'Haiku 5.5'], ['sonnet', 'Sonnet 5.5']], s.model)) +
-    row('Лимит запросов в день', 'Общий для всего приложения: чат, проверка перевода, разбор речи и письма. Сегодня использовано: <b id="used">' + T.aiUsed() + '</b>.', seg('aiLimit', [[20, '20'], [30, '30'], [50, '50']], s.aiLimit)) +
-    row('Проверять ответы автоматически', 'Если выключить, разбор запускается по кнопке: запросы расходуются медленнее.', sw('autoCheck', s.autoCheck)) + '</section>' +
+    row(own ? (T.apiKey() ? 'Подключён по ключу ' + T.apiKeyHint() : 'Не подключён') : (T.aiReady() ? 'Подключён через ваш аккаунт Claude' : 'Сейчас недоступен'),
+      'Ключ API, модель, дневной лимит и автопроверка — на странице Claude. Сегодня использовано ' + T.aiUsed() + ' из ' + T.aiLimit() + ' запросов, модель ' + esc(T.modelName()) + '.',
+      '<a class="btn sm' + (own && !T.apiKey() ? ' red' : '') + '" href="#claude">' + (own && !T.apiKey() ? 'Подключить' : 'Открыть') + '</a>') + '</section>' +
     '<section style="margin-bottom:30px"><div class="bar y" style="width:64px"></div><h2 class="disp">Голос —</h2>' +
     row('Озвучивать ответы автоматически', 'Правильные варианты и реплики собеседника звучат сами.', sw('autoSpeak', s.autoSpeak)) +
     (tts ? row('Голос Claude', '', seg('voice', [['', 'Авто'], ['buttery', 'Buttery'], ['airy', 'Airy'], ['glassy', 'Glassy'], ['rounded', 'Rounded']], s.voice)) : row('Акцент', 'Голос браузера или системы.', seg('accent', [['en-GB', 'British'], ['en-US', 'American']], s.accent))) +
     row('Скорость речи', '', seg('rate', [[0.8, '0.8×'], [0.9, '0.9×'], [0.95, '0.95×'], [1, '1×'], [1.1, '1.1×']], s.rate)) +
     '<div class="row" style="margin-top:12px"><button class="btn ghost sm" type="button" id="test">' + T.icon.play + ' Проверить голос</button></div>' +
     row('Оформление', '', seg('theme', [['', 'Авто'], ['light', 'Светлое'], ['dark', 'Тёмное']], s.theme)) + '</section>' +
+    (own && T.sttPrefs ? '<section style="margin-bottom:30px" id="sttSec"><div class="bar r" style="width:64px"></div><h2 class="disp">Речь —</h2><div id="stt"></div></section>' : '') +
     '<section class="card r"><p class="kicker">' + (own ? 'Приложение на iPhone и компьютер' : 'Приложение на компьютер') + '</p><div id="inst"></div></section>' +
     '<section class="card b"><p class="kicker">' + (own ? 'Перенос прогресса' : 'Синхронизация') + '</p><div id="sync"></div></section>' +
     '<section class="card y"><p class="kicker">Откуда материалы</p><div id="srcs"></div></section>' +
@@ -131,19 +147,6 @@ function prefsView(main) {
     const w = e.target.closest('[data-sw]');
     if (w) { const k = w.dataset.sw, v = w.getAttribute('aria-checked') !== 'true'; w.setAttribute('aria-checked', v); T.saveSettings({ [k]: v }); return; }
     if (e.target.closest('#test')) { T.speak('Good afternoon. Today we will discuss the balance of power in Europe after 1815.'); return; }
-    if (e.target.closest('#akshow')) { const i = $('#akey', main), b = $('#akshow', main); i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? 'Показать' : 'Скрыть'; return; }
-    if (e.target.closest('#aksave')) {
-      const v = $('#akey', main).value.trim();
-      if (!v) { T.toast('Вставьте ключ в поле.'); return; }
-      if (!/^sk-ant-/.test(v)) { T.toast('Ключ Claude API обычно начинается с sk-ant-. Проверьте, что скопировали его целиком.', 4500); return; }
-      T.setApiKey(v); T.toast('Ключ сохранён на этом устройстве'); T.rerender(); return;
-    }
-    if (e.target.closest('#akdel')) { T.setApiKey(''); T.toast('Ключ удалён с этого устройства'); T.rerender(); return; }
-    if (e.target.closest('#aktest')) {
-      const st = $('#akst', main), b = $('#aktest', main); b.disabled = true; st.textContent = 'Проверяю ключ…';
-      T.testApiKey().then(() => { st.textContent = 'Ключ работает: ' + T.modelName() + ' отвечает.'; }, err => { st.textContent = T.aiError(err); }).then(() => { b.disabled = false; });
-      return;
-    }
     if (e.target.closest('#exp')) { T.copyText(T.exportData()); return; }
     if (e.target.closest('#imp')) {
       T.modal('<h2 class="disp">Восстановить —</h2><p style="margin-top:10px">Вставьте текст резервной копии. Текущий прогресс на этом устройстве будет заменён.</p><textarea class="big" id="ij" aria-label="Backup"></textarea><div class="row end" style="margin-top:12px"><button class="btn ghost" data-close type="button">Отмена</button><button class="btn red" id="ido" type="button">Восстановить</button></div>', (box, close) => {
@@ -166,7 +169,8 @@ function prefsView(main) {
 
   /* sources of the material */
   const srcs = $('#srcs', main);
-  srcs.innerHTML = '<p>Фразы, слова и примеры написаны для этого приложения: примеры оригинальные, тексты статей не копировались. Подборка опирается на учебники английского для политологов и международников, словари дипломатической лексики, разборы языка СМИ и списки самых частых разговорных конструкций.</p><ul class="src">' +
+  if ($('#stt', main)) T.sttPrefs($('#stt', main));
+  srcs.innerHTML = '<p>Фразы, примеры, учебные тексты и задания написаны для этого приложения. Подборка опирается на учебники английского для политологов и международников, словари дипломатической лексики, разборы языка СМИ и списки самых частых разговорных конструкций. Слова для «Карточек» взяты из открытых списков и Викисловаря (лицензия CC BY-SA 4.0). Статьи в «Текстах» — из изданий с открытой лицензией: у каждой указаны автор, источник и лицензия.</p><ul class="src">' +
     (T.sources || []).map(s => '<li>' + (s[1] ? '<a href="' + esc(s[1]) + '" target="_blank" rel="noopener">' + esc(s[0]) + '</a>' : '<b>' + esc(s[0]) + '</b>') + (s[2] ? ' — ' + esc(s[2]) : '') + '</li>').join('') + '</ul>';
 
   /* install */
@@ -222,7 +226,6 @@ function prefsView(main) {
     const b = $('#syn', sy); if (b) b.addEventListener('click', () => { T.sync.refresh().then(() => T.toast('Готово')); });
   };
   drawSync(); T.viewOn('sync', drawSync);
-  T.viewOn('state', () => { const u = $('#used', main); if (u) u.textContent = T.aiUsed(); });
 }
 T.views.prefs = { render: prefsView };
 })();

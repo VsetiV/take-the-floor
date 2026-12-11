@@ -10,7 +10,14 @@ function profile() {
   const s = T.set();
   const goal = s.goal === 'ielts' ? 'They are preparing for IELTS Academic.' : s.goal === 'general' ? 'They want confident everyday and academic English.' : 'They need English for university seminars, presentations and academic writing in political science.';
   return 'You are an experienced, encouraging English teacher and examiner working with a Russian-speaking university student of political science, international relations and history. ' +
-    'Their passive English (reading, listening) is about B2, but their active English (speaking, writing) is about A2+/B1: the aim is to turn passive knowledge into active use. ' + goal;
+    'Their passive English (reading, listening) is about B2, but their active English (speaking, writing) is about A2+/B1: the aim is to turn passive knowledge into active use. ' + goal + levelNote();
+}
+function levelNote() {
+  const lt = T.set().levelTest;
+  if (!lt || !lt.o) return '';
+  const en = v => String(v).replace('ниже ', 'below ');
+  const s = lt.s || {}, name = { grammar: 'grammar', vocab: 'vocabulary', reading: 'reading', listening: 'listening', speaking: 'speaking' };
+  return ' Their level test on ' + lt.d + ' gave ' + en(lt.o) + ' overall' + Object.keys(s).map(k => ', ' + (name[k] || k) + ' ' + en(s[k])).join('') + '.';
 }
 const lang = () => T.set().explain === 'en' ? 'simple English' : 'Russian';
 
@@ -102,7 +109,7 @@ T.renderFeedback = function (host, fb, opts) {
 };
 
 /* outside Claude: open a new Claude chat to paste the copied request, or add the API key */
-T.claudeLinks = () => T.inClaude ? '' : '<a class="btn ghost" href="https://claude.ai/new" target="_blank" rel="noopener">Открыть Claude</a>' + (T.aiBlock() === 'no_key' ? '<a class="btn ghost" href="#prefs">Добавить ключ</a>' : '');
+T.claudeLinks = () => T.inClaude ? '' : '<a class="btn ghost" href="https://claude.ai/new" target="_blank" rel="noopener">Открыть Claude</a>' + (T.aiBlock() === 'no_key' ? '<a class="btn ghost" href="#claude">Подключить Claude</a>' : '');
 
 /* Shows the request in progress, then the feedback or a clear way forward. */
 T.feedbackFlow = function (host, o, opts) {

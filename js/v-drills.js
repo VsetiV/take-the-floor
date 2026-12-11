@@ -197,7 +197,7 @@ function run(main, queue, opts) {
         if (!r.user && !skip) { box.focus(); return; }
         if (!skip && kind === 'fix' && T.check(r.user, [ex[1]]).ok) { T.toast('Предложение не изменилось: найдите ошибку или нажмите «Не знаю».'); return; }
         box.lock(true);
-        const ck = T.check(r.user, alts(ex[2])); r.ok = !skip && ck.ok; if (ck.ok) r.fixes = ck.fixes;
+        const ck = T.check(r.user, alts(ex[2]), { syn: kind === 'tr' }); r.ok = !skip && ck.ok; if (ck.ok) { r.fixes = ck.fixes; r.syn = ck.syn; }
         r.right = r.rightS = ck.ans; r.wrongS = kind === 'fix' ? ex[1] : r.user;
       }
       done = true; res.push(r);
@@ -213,7 +213,7 @@ function run(main, queue, opts) {
     function outcome(r) {
       const w = why(ex), tp = theory(s), typed = kind !== 'mc' && kind !== 'ord';
       const draw = () => {
-        let o = '<div class="verdict ' + (r.ok ? 'good">✓ Верно' + (r.self ? ' · засчитано вами' : '') : r.skip ? 'bad">Ответ' : 'bad">✗ Неверно') + '</div>' + (r.ok ? T.typoHTML(r.fixes) : '');
+        let o = '<div class="verdict ' + (r.ok ? 'good">✓ Верно' + (r.self ? ' · засчитано вами' : '') : r.skip ? 'bad">Ответ' : 'bad">✗ Неверно') + '</div>' + (r.ok ? T.typoHTML(r.fixes) + T.synHTML(r.syn) : '');
         if (!r.ok) {
           if (kind === 'gap' || kind === 'irr') o += '<p class="answer">Правильно: <b>' + esc(r.right) + '</b></p>';
           else if (kind !== 'mc') o += (r.user && !r.skip ? '<p class="answer">' + T.diffHTML(r.user, r.right) + '</p>' : '') + '<p class="answer"><b>' + esc(r.right) + '</b></p>';
