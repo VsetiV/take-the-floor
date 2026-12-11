@@ -1,6 +1,9 @@
 /* Speech input for the installed app (iPhone home screen, Windows, any browser).
-   Two engines behind the same interface as Claude's dictation capability
+   Three engines behind the same interface as Claude's dictation capability
    (onPartial / onFinal / onState / active / start / stop):
+   - "groq": free cloud recognition (Whisper large-v3-turbo on Groq) with the person's free Groq key.
+     Recorded with MediaRecorder, sent when the person stops. The default when a key is saved;
+     without a key, offline or after an error it falls back to the engines below.
    - "local": an open speech model (Whisper or Moonshine) that runs on this device in js/stt-worker.js.
      Recorded with the Web Audio API, cut at pauses, recognised phrase by phrase while you speak.
      It is the only option in an iPhone home-screen app: Safari gives no speech service there.
@@ -26,12 +29,22 @@ const AC = window.AudioContext || window.webkitAudioContext;
 const canLocal = !!(window.Worker && window.WebAssembly && AC && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 /* Safari on iPhone has the speech API, but in a home-screen app it always fails */
 const canWeb = !!SR && !(isIOS && standalone);
+const MR = window.MediaRecorder;
+const canGroq = !!(MR && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.fetch && window.FormData);
+const GROQ_STT = 'https://api.groq.com/openai/v1/audio/transcriptions';
+const GROQ_MODEL = 'whisper-large-v3-turbo';
 
 function prefs() { try { return Object.assign({ engine: 'auto', model: 'whisper-base', webBroken: false, gpuOff: false }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { engine: 'auto', model: 'whisper-base', webBroken: false, gpuOff: false }; } }
 function savePrefs(p) { try { localStorage.setItem(LS, JSON.stringify(Object.assign(prefs(), p))); } catch (e) { /* private mode */ } T.emit('stt', { kind: 'prefs' }); }
 const curModel = () => T.STT_MODELS[prefs().model] || T.STT_MODELS['whisper-base'];
+/* Groq can be used now: a key, a network, and no recent failure with this key */
+function groqOk() {
+  const k = T.groqKey ? T.groqKey() : '';
+  return canGroq && !!k && navigator.onLine !== false && Date.now() > G.downUntil && G.badKey !== k;
+}
 function mode() {
   const p = prefs();
+  if ((p.engine === 'groq' || p.engine === 'auto') && groqOk()) return 'groq';
   if (p.engine === 'web' && canWeb) return 'web';
   if (p.engine === 'local' && canLocal) return 'local';
   if (isIOS) return canLocal ? 'local' : canWeb ? 'web' : 'none';
@@ -339,23 +352,164 @@ const web = {
   }
 };
 
+/* ---------- groq engine: free cloud recognition with the person's Groq key ---------- */
+const G = { rec: null, stream: null, chunks: [], mime: '', ctx: null, an: null, lvlT: 0, capT: 0, t0: 0, url: '', sec: 0, token: 0, finishing: null, downUntil: 0, badKey: '', hint: '', ms: 0, on: false };
+/* iPhone Safari records AAC in MP4; Chrome, Edge and Firefox record Opus in WebM */
+function pickMime() {
+  if (!MR) return '';
+  const list = isIOS ? ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'] : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  for (const m of list) { try { if (!MR.isTypeSupported || MR.isTypeSupported(m)) return m; } catch (e) { /* next */ } }
+  return '';
+}
+const extOf = mime => /mp4|aac|m4a/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : /wav/.test(mime) ? 'wav' : 'webm';
+/* the request Groq expects (OpenAI-compatible): multipart form with the audio file */
+function groqForm(blob, prompt) {
+  const fd = new FormData();
+  fd.append('file', blob, 'speech.' + extOf(blob.type || G.mime));
+  fd.append('model', GROQ_MODEL);
+  fd.append('language', 'en');
+  fd.append('response_format', 'json');
+  fd.append('temperature', '0');
+  /* words the exercise expects help Whisper spell them right; Whisper reads at most 224 tokens of it */
+  prompt = String(prompt || '').replace(/\s+/g, ' ').trim();
+  if (prompt) fd.append('prompt', prompt.slice(0, 800));
+  return fd;
+}
+async function groqTranscribe(blob, prompt) {
+  const key = T.groqKey ? T.groqKey() : '';
+  if (!key) throw { code: 'groq_key' };
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 45000), t0 = Date.now();
+  let res;
+  try { res = await fetch(GROQ_STT, { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: groqForm(blob, prompt), signal: ac.signal }); }
+  catch (e) { throw { code: 'groq_net' }; }
+  finally { clearTimeout(t); }
+  let data = null; try { data = await res.json(); } catch (e) { data = null; }
+  if (res.status === 401) { G.badKey = key; throw { code: 'groq_key' }; }
+  if (res.status === 403) throw { code: 'groq_net' };
+  if (res.status === 429) throw { code: 'groq_limit' };
+  if (!res.ok) throw { code: 'groq_error', message: data && data.error && data.error.message };
+  G.ms = Date.now() - t0; W.lastMs = G.ms;
+  return String((data && data.text) || '');
+}
+/* if Groq fails, the same recording is recognised by the model on this device, when it is downloaded */
+async function localFromBlob(blob) {
+  const m = curModel();
+  if (!canLocal || !(await isCached(m))) throw { code: 'no_local' };
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const tmp = new AC();
+  const ab = await blob.arrayBuffer();
+  let buf;
+  try { buf = await new Promise((res, rej) => { const p = tmp.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }); }
+  finally { try { tmp.close(); } catch (e) { /* gone */ } }
+  const off = new OAC(1, Math.max(1, Math.ceil(buf.duration * 16000)), 16000);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  const out = await off.startRendering(), a = out.getChannelData(0).slice();
+  await load(m);
+  const r = await call({ type: 'run', audio: a }, [a.buffer]);
+  return clean(r.text, buf.duration);
+}
+function groqRelease() {
+  clearInterval(G.lvlT); clearTimeout(G.capT); G.lvlT = 0; G.capT = 0;
+  try { if (G.stream) G.stream.getTracks().forEach(t => t.stop()); } catch (e) { /* gone */ }
+  try { if (G.ctx && G.ctx.state !== 'closed') G.ctx.close(); } catch (e) { /* gone */ }
+  G.stream = G.ctx = G.an = null;
+}
+const groq = {
+  active: () => G.on,
+  start(opts) {
+    if (G.on) return Promise.resolve();
+    G.on = true; setState('starting');
+    const token = ++G.token;
+    if (opts && opts.prompt != null) G.hint = String(opts.prompt);
+    /* the level meter's audio context must be created right inside the tap on iPhone */
+    let ctx = null; try { ctx = AC ? new AC() : null; if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch (e) { ctx = null; }
+    return (async () => {
+      let stream = null;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+      catch (e) {
+        try { if (ctx) ctx.close(); } catch (err) { /* gone */ }
+        const c = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'mic_denied' : 'mic_missing';
+        G.on = false; setState('idle', c); throw { code: c };
+      }
+      if (token !== G.token) { stream.getTracks().forEach(t => t.stop()); try { if (ctx) ctx.close(); } catch (e) { /* gone */ } return; }
+      G.mime = pickMime(); G.chunks = []; G.stream = stream; G.ctx = ctx;
+      if (G.url) { try { URL.revokeObjectURL(G.url); } catch (e) { /* gone */ } G.url = ''; }
+      let rec;
+      try { rec = G.mime ? new MR(stream, { mimeType: G.mime }) : new MR(stream); }
+      catch (e) { try { rec = new MR(stream); } catch (err) { groqRelease(); G.on = false; setState('idle', 'mic_missing'); throw { code: 'mic_missing' }; } }
+      if (!G.mime) G.mime = rec.mimeType || '';
+      G.rec = rec;
+      rec.ondataavailable = ev => { if (ev.data && ev.data.size) G.chunks.push(ev.data); };
+      try {
+        if (ctx) {
+          const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 1024; src.connect(an); G.an = an;
+          const buf = new Float32Array(an.fftSize);
+          G.lvlT = setInterval(() => { if (!G.an) return; G.an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; T.emit('sttlevel', Math.min(1, Math.sqrt(s / buf.length) * 10)); }, 120);
+        }
+      } catch (e) { /* no level meter: recording still works */ }
+      rec.start(1000);
+      G.t0 = Date.now();
+      G.capT = setTimeout(() => groq.stop(), 600000); /* ten minutes is enough for one answer */
+      setState('listening');
+    })();
+  },
+  stop() {
+    if (!G.on) return Promise.resolve();
+    if (G.finishing) return G.finishing;
+    const rec = G.rec;
+    if (!rec || state === 'starting') { G.token++; groqRelease(); G.on = false; setState('idle'); return Promise.resolve(); }
+    setState('finishing'); emit('p', { text: '… распознаю' });
+    G.finishing = (async () => {
+      await new Promise(res => { rec.addEventListener('stop', () => res(), { once: true }); try { rec.stop(); } catch (e) { res(); } setTimeout(res, 3000); });
+      G.sec = (Date.now() - G.t0) / 1000; L.lastSec = G.sec;
+      groqRelease(); G.rec = null;
+      const blob = new Blob(G.chunks, { type: (G.mime || 'audio/webm').split(';')[0] }); G.chunks = [];
+      let reason = '';
+      if (blob.size > 800 && G.sec > 0.4) {
+        try { G.url = URL.createObjectURL(blob); } catch (e) { G.url = ''; }
+        let text = '';
+        try { text = clean(await groqTranscribe(blob, G.hint), G.sec); }
+        catch (e) {
+          const c = (e && e.code) || 'groq_error';
+          if (c === 'groq_net') G.downUntil = Date.now() + 60000;
+          console.warn('groq stt', e);
+          try {
+            text = await localFromBlob(blob);
+            T.toast && T.toast((c === 'groq_key' ? 'Ключ Groq не подошёл' : c === 'groq_limit' ? 'Лимит Groq на сейчас исчерпан' : 'Groq не ответил') + ': запись распознана моделью на устройстве.', 4500);
+          } catch (e2) { reason = c; }
+        }
+        if (text) emit('f', { text: ' ' + text });
+      }
+      emit('p', { text: '' });
+      G.on = false; G.finishing = null; setState('idle', reason || undefined);
+    })();
+    return G.finishing;
+  }
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && state === 'listening' && cur === groq) groq.stop(); });
+
 /* ---------- the engine the app uses (same shape as the platform's dictation) ---------- */
 let cur = null;
 const engine = {
   onPartial(f) { cbs.p.push(f); }, onFinal(f) { cbs.f.push(f); }, onState(f) { cbs.s.push(f); },
   active() { return !!cur && cur.active(); },
-  start() { const m = mode(); if (m === 'none') return Promise.reject({ code: 'unavailable' }); cur = m === 'web' ? web : local; return cur.start(); },
+  start(opts) { const m = mode(); if (m === 'none') return Promise.reject({ code: 'unavailable' }); cur = m === 'groq' ? groq : m === 'web' ? web : local; return cur.start(opts); },
   stop() { return cur ? cur.stop() : Promise.resolve(); }
 };
 
 T.speech = {
-  isIOS, standalone, canLocal, canWeb, prefs, savePrefs, mode, curModel, isCached, load, removeModel, cachedInfo,
+  isIOS, standalone, canLocal, canWeb, canGroq, prefs, savePrefs, mode, curModel, isCached, load, removeModel, cachedInfo,
+  /* words the current exercise expects: sent to Groq as a hint (prompt); '' to clear */
+  setHint(t) { G.hint = String(t || ''); },
+  groqForm, pickMime, groqOk,
+  /* the engine in use, for people */
+  label() { const m = mode(); return m === 'groq' ? 'Groq · Whisper large-v3-turbo' : m === 'web' ? 'сервис браузера' : m === 'local' ? 'модель ' + curModel().name + ' на устройстве' : 'нет'; },
   engine: () => (mode() === 'none' ? null : engine),
   state: () => state,
   loaded: () => W.loaded && W.key === curModel().key,
   gpu: () => W.gpu,
   lastMs: () => W.lastMs,
-  lastAudio: () => (cur === local ? L.url : ''),
+  lastAudio: () => (cur === local ? L.url : cur === groq ? G.url : ''),
   lastSeconds: () => L.lastSec,
   /* load a model that is already on the device, so the first phrase is quick */
   warm() { if (T.inClaude || mode() !== 'local') return; const m = curModel(); isCached(m).then(ok => { if (ok) load(m).catch(() => {}); }); }
@@ -397,14 +551,18 @@ T.sttPrefs = function (host) {
   const draw = async () => {
     if (!host.isConnected) return;
     const p = prefs(), m = curModel(), md = mode(), have = canLocal ? await isCached(m) : false;
-    const engSeg = '<div class="seg" data-stt="engine">' + [['auto', 'Авто'], ['local', 'В приложении'], ['web', 'Сервис браузера']].filter(o => o[0] !== 'web' || canWeb).filter(o => o[0] !== 'local' || canLocal)
+    const engSeg = '<div class="seg" data-stt="engine" style="flex-wrap:wrap">' + [['auto', 'Авто'], ['groq', 'Groq'], ['local', 'В приложении'], ['web', 'Браузер']].filter(o => o[0] !== 'web' || canWeb).filter(o => o[0] !== 'local' || canLocal).filter(o => o[0] !== 'groq' || canGroq)
       .map(o => '<button type="button" data-v="' + o[0] + '" aria-pressed="' + (p.engine === o[0]) + '">' + o[1] + '</button>').join('') + '</div>';
     const modelList = Object.keys(T.STT_MODELS).map(k => { const x = T.STT_MODELS[k]; return '<button type="button" class="opt" data-sttm="' + k + '" aria-pressed="' + (m.key === k) + '" style="' + (m.key === k ? 'border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red)' : '') + '"><span style="flex:1"><b>' + esc(x.name) + '</b> · ' + esc(x.size) + '<br><span class="small muted">' + esc(x.note) + '</span></span>' + (m.key === k ? '<span class="tag r">выбрана</span>' : '') + '</button>'; }).join('');
-    const now = md === 'local' ? 'Сейчас: <b>модель ' + esc(m.name) + ' на этом устройстве</b>' + (have ? (W.loaded && W.key === m.key ? ' · загружена' + (W.gpu ? ', работает на видеочипе' : ', работает на процессоре') : ' · скачана') : ' · <b>ещё не скачана</b>') + '.'
+    const gk = T.groqKey ? T.groqKey() : '';
+    const gnote = p.engine === 'groq' && md !== 'groq' ? (!gk ? ' Для Groq нужен бесплатный ключ: <a href="#ai">страница AI</a>.' : ' Groq сейчас недоступен (нет сети или ключ не подошёл), поэтому работает запасной способ.') : '';
+    const now = md === 'groq' ? 'Сейчас: <b>Groq, модель Whisper large-v3-turbo в облаке</b>. Бесплатно по вашему ключу: до 20 записей в минуту и 2000 в день. Нужен интернет, из России — с VPN. Если Groq не ответит, запись распознает модель на устройстве (если она скачана).'
+      : md === 'local' ? 'Сейчас: <b>модель ' + esc(m.name) + ' на этом устройстве</b>' + (have ? (W.loaded && W.key === m.key ? ' · загружена' + (W.gpu ? ', работает на видеочипе' : ', работает на процессоре') : ' · скачана') : ' · <b>ещё не скачана</b>') + '.'
       : md === 'web' ? 'Сейчас: <b>сервис распознавания браузера</b> (нужен интернет).' : 'На этом устройстве распознавание речи недоступно: можно печатать.';
-    host.innerHTML = '<div class="prefrow"><div><h3>Как распознавать речь</h3><p class="small" style="margin:0">«Авто»: на iPhone всегда модель в приложении, на компьютере — сервис браузера, а если он недоступен, то модель.</p></div><div>' + engSeg + '</div></div>' +
-      (canLocal ? '<div class="prefrow" style="grid-template-columns:1fr"><div><h3>Модель распознавания</h3><p class="small" style="margin:0 0 10px">Открытые модели, которые работают прямо на устройстве. Скачиваются один раз.</p><div class="opts">' + modelList + '</div></div></div>' : '') +
-      '<p class="small" id="sttnow" style="margin:12px 0 10px">' + now + '</p>' +
+    const nowAll = now + gnote;
+    host.innerHTML = '<div class="prefrow"><div><h3>Как распознавать речь</h3><p class="small" style="margin:0">«Авто»: если сохранён ключ Groq — Groq (точнее всего и бесплатно). Без ключа на iPhone — модель в приложении, на компьютере — сервис браузера, а если он недоступен, то модель.</p></div><div>' + engSeg + '</div></div>' +
+      (canLocal ? '<div class="prefrow" style="grid-template-columns:1fr"><div><h3>Модель на устройстве</h3><p class="small" style="margin:0 0 10px">Открытые модели, которые работают прямо на устройстве, без интернета. Скачиваются один раз. С ключом Groq это запасной вариант.</p><div class="opts">' + modelList + '</div></div></div>' : '') +
+      '<p class="small" id="sttnow" style="margin:12px 0 10px">' + nowAll + '</p>' +
       '<div class="row">' + (canLocal && !have ? '<button class="btn red sm" type="button" id="sttdl">Скачать модель</button>' : '') +
       '<button class="btn sm" type="button" id="stttest">' + T.icon.mic + ' Проверить распознавание</button>' +
       (canLocal && have ? '<button class="btn ghost sm" type="button" id="sttdel" style="border-color:var(--red);color:var(--red)">Удалить модель</button>' : '') + '</div>';
@@ -427,7 +585,7 @@ T.sttTest = function () {
   if (!T.cap.dictation) { T.toast('Здесь распознавание речи недоступно.'); return; }
   const phrase = T.pick(['The government has announced new sanctions against the regime.', 'I believe that diplomacy is more effective than military pressure.', 'Could you tell me where the nearest metro station is?', 'In my opinion, the election results reflect deep social divisions.']);
   T.modal('<h2 class="disp">Проверка —</h2><p style="margin-top:10px">Нажмите микрофон и прочитайте вслух по-английски:</p><p class="en"><b>' + esc(phrase) + '</b></p>' +
-    '<div class="microw"><button class="mic" type="button" id="tmic" aria-label="Start speaking">' + T.icon.mic + '</button><div class="small" id="tst" role="status">' + (mode() === 'local' ? 'Модель: ' + esc(curModel().name) : 'Сервис браузера') + '</div></div>' +
+    '<div class="microw"><button class="mic" type="button" id="tmic" aria-label="Start speaking">' + T.icon.mic + '</button><div class="small" id="tst" role="status">' + esc(T.speech.label().replace(/^./, c => c.toUpperCase())) + '</div></div>' +
     '<div class="partial" id="tpart"></div><div class="answer" id="tout" style="min-height:2em;margin:8px 0"></div><p class="small muted" id="tinfo"></p><div class="row end"><button class="btn ghost" type="button" data-close>Закрыть</button></div>', (box, close) => {
     const mic = T.$('#tmic', box), st = T.$('#tst', box), out = T.$('#tout', box), part = T.$('#tpart', box), info = T.$('#tinfo', box);
     let text = '', t0 = 0;
@@ -444,7 +602,7 @@ T.sttTest = function () {
           if (text) {
             const ck = T.check(text, [phrase]), sim = Math.round(T.similarity(text, phrase) * 100);
             out.innerHTML = T.diffHTML(text, phrase);
-            info.textContent = (ck.ok ? 'Совпало с фразой. ' : 'Совпадение слов: ' + sim + '%. ') + (mode() === 'local' ? 'Модель ' + curModel().name + (W.gpu ? ' (видеочип)' : ' (процессор)') + '; последняя фраза распознана за ' + (Math.max(W.lastMs, t0 ? Date.now() - t0 : 0) / 1000).toFixed(1).replace('.', ',') + ' с.' : '');
+            info.textContent = (ck.ok ? 'Совпало с фразой. ' : 'Совпадение слов: ' + sim + '%. ') + (mode() === 'local' ? 'Модель ' + curModel().name + (W.gpu ? ' (видеочип)' : ' (процессор)') + '; последняя фраза распознана за ' + (Math.max(W.lastMs, t0 ? Date.now() - t0 : 0) / 1000).toFixed(1).replace('.', ',') + ' с.' : mode() === 'groq' ? 'Groq распознал запись за ' + (Math.max(G.ms, 0) / 1000).toFixed(1).replace('.', ',') + ' с.' : '');
           }
         }
       },
@@ -466,6 +624,10 @@ T.sttError = code => ({
   web_error: 'Сервис распознавания браузера не ответил. Нажмите ещё раз.',
   not_granted: 'Микрофон не разрешён.',
   unavailable: 'Распознавание речи здесь недоступно: можно печатать.',
-  dismissed: 'Нажмите ещё раз, чтобы разрешить микрофон.'
+  dismissed: 'Нажмите ещё раз, чтобы разрешить микрофон.',
+  groq_key: 'Ключ Groq не подошёл: проверьте его на странице AI.',
+  groq_limit: 'Бесплатный лимит Groq на распознавание исчерпан (20 записей в минуту, 2000 в день). Подождите минуту.',
+  groq_net: 'Нет связи с Groq. Проверьте интернет и включите VPN.',
+  groq_error: 'Groq не смог распознать запись. Нажмите ещё раз.'
 })[code] || 'Не удалось включить микрофон. Нажмите ещё раз.';
 })();

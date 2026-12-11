@@ -11,18 +11,20 @@ T.navItems = [
   ['texts', 'Texts', 'Статья дня и тексты', 'learn'],
   ['review', 'Review', 'Повторение', 'learn'],
   ['mistakes', 'Mistakes', 'Работа над ошибками', 'learn'],
+  ['skipped', 'Skipped', 'Отложенные задания', 'learn'],
   ['speak', 'Take the floor', 'Говорение с разбором', 'speak'],
   ['interpret', 'Interpret', 'Перевод с русского вслух', 'speak'],
+  ['chunks', 'Chunks', 'Готовые блоки: собери и скажи', 'speak'],
   ['shadow', 'Shadowing', 'Повтор за диктором', 'speak'],
   ['talk', 'Conversation', 'Ролевые разговоры', 'speak'],
-  ['tutor', 'Ask Claude', 'Чат с Claude', 'speak'],
+  ['aitalk', 'AI talk', 'Разговор с ИИ голосом', 'speak'],
   ['grammar', 'Grammar', 'Грамматика', 'gram'],
   ['drills', 'Drills', 'Грамматические тренажёры', 'gram'],
   ['write', 'Writing', 'Письмо с разбором', 'gram'],
   ['phrasebook', 'Phrasebook', 'Фразы и лексика', 'more'],
   ['level', 'Level test', 'Тест уровня A1–C2', 'more'],
   ['progress', 'Progress', 'Статистика', 'more'],
-  ['claude', 'Claude', 'Подключение Claude', 'more'],
+  ['ai', 'AI', 'Подключение ИИ (бесплатно)', 'more'],
   ['prefs', 'Preferences', 'Настройки', 'more']
 ];
 T.navGroups = { learn: 'Учить', speak: 'Говорить', gram: 'Грамматика и письмо', more: 'Ещё' };
@@ -32,15 +34,17 @@ T.views = {};
 
 /* ---------- icons ---------- */
 T.icon = {
-  mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>',
-  stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" fill="currentColor"/></svg>',
-  play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>',
+  /* v3: same geometry as the 'speak' icon — a circle on a stand over a floor bar */
+  mic: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="8.5" r="6.5"/><rect x="10.5" y="15" width="3" height="4.5"/><rect x="5" y="19.5" width="14" height="3"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" fill="currentColor"/></svg>',
+  play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 3l16 9-16 9z" fill="currentColor"/></svg>',
   menu: T.ico('menu', 26),
   close: T.ico('close', 26)
 };
 T.logo = function (s) {
   s = s || 40;
-  return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#EFE7D6"/><rect x="4" y="0" width="7" height="24" fill="#1E4FA3"/><rect x="0" y="30" width="18" height="10" fill="#E9B32A"/><circle cx="26" cy="24" r="12" fill="#C8352A"/><rect x="14" y="5" width="22" height="3" fill="#151413"/></svg>';
+  /* v3: the speaker (red circle) takes the floor (ink bar); blue column, yellow quarter circle */
+  return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#EFE7D6"/><rect x="5" y="0" width="7" height="25" fill="#1E4FA3"/><path d="M0 40V21a19 19 0 0 1 19 19z" fill="#E9B32A"/><circle cx="26" cy="17" r="11" fill="#C8352A"/><rect x="24.5" y="27" width="3" height="5" fill="#151413"/><rect x="0" y="31" width="40" height="4" fill="#151413"/></svg>';
 };
 
 /* ---------- pictures: constructivist compositions that carry live numbers ---------- */
@@ -125,6 +129,11 @@ T.pic = {
       '<rect class="pk" x="40" y="230" width="260" height="12"/><circle class="pb pop" cx="380" cy="290" r="90"/>' + TX(380, 278, 50, String(n), 'tp') + TX(380, 324, 15, fixed != null ? fixed + ' FIXED' : 'MISTAKES', 'tp') +
       '<rect class="py" x="0" y="330" width="170" height="70"/>', n + ' mistakes' + (fixed != null ? ', ' + fixed + ' fixed' : ''));
   },
+  skipped(n) {
+    return SV('<rect class="pk" x="40" y="70" width="190" height="12"/><rect class="pk" x="40" y="130" width="190" height="12"/><rect class="pk" x="40" y="190" width="190" height="12"/>' +
+      '<path class="pk" d="M262 60l70 76-70 76z"/><path class="pk" d="M322 60l70 76-70 76z"/><rect class="py" x="0" y="300" width="150" height="100"/><circle class="pr pop" cx="340" cy="296" r="92"/>' +
+      TX(340, 282, 54, String(n), 'tp') + TX(340, 330, 15, 'SKIPPED', 'tp'), n + ' skipped tasks');
+  },
   level(lbl) {
     const H = [40, 80, 120, 170, 220, 270]; let b = '';
     H.forEach((h, i) => { b += '<rect class="' + (i === 5 ? 'pr' : i % 2 ? 'pb' : 'pk') + '" x="' + (40 + i * 52) + '" y="' + (340 - h) + '" width="40" height="' + h + '"/>'; });
@@ -133,7 +142,7 @@ T.pic = {
   claude(on) {
     return SV('<rect class="pk" x="60" y="180" width="170" height="40"/><rect class="pk" x="110" y="120" width="14" height="60"/><rect class="pk" x="166" y="120" width="14" height="60"/>' +
       '<rect class="' + (on ? 'pb' : 'po') + '" x="230" y="150" width="70" height="100"/><circle class="' + (on ? 'pr' : 'po') + ' pop" cx="380" cy="200" r="90"/>' + TX(380, 200, 40, on ? 'ON' : 'OFF', on ? 'tp' : 'ti') +
-      '<rect class="py" x="0" y="320" width="220" height="80"/>', on ? 'Claude connected' : 'Claude not connected');
+      '<rect class="py" x="0" y="320" width="220" height="80"/>', on ? 'AI connected' : 'AI not connected');
   }
 };
 
@@ -172,12 +181,37 @@ T.gradeRow = function (card, sug) {
   return '<div class="grades" role="group" aria-label="Насколько легко вспомнили?">' + [[1, 'Again', 'не вспомнил'], [2, 'Hard', 'с трудом'], [3, 'Good', 'вспомнил'], [4, 'Easy', 'легко']].map(g =>
     '<button type="button" class="g' + g[0] + (g[0] === sug ? ' sug' : '') + '" data-g="' + g[0] + '" title="' + g[2] + ' · клавиша ' + g[0] + '">' + g[1] + '<small>' + T.ivlLabel(T.previewIvl(c, g[0])) + '</small></button>').join('') + '</div>';
 };
-T.thinking = label => '<div class="thinking" role="status"><i></i><span>' + esc(label || 'Claude читает ваш ответ…') + '</span></div>';
+/* v3: the steps of a task, e.g. подготовка → говорю → образец → повтор; cur is the index of the current step */
+T.flowSteps = (names, cur) => '<ol class="flow" aria-label="Шаги задания">' + names.map((n, i) => '<li class="' + (i < cur ? 'done' : i === cur ? 'cur' : '') + '"' + (i === cur ? ' aria-current="step"' : '') + '><span>' + (i < cur ? '✓' : i + 1) + '</span>' + esc(n) + '</li>').join('') + '</ol>';
+/* fluency numbers of one spoken attempt: {sec, words, wpm, pauses:{n,sec}|null, chunks:[used,total]|null} */
+T.fluStats = function (x, prev) {
+  const d = (k, v) => prev && prev[k] != null && v != null ? ' <span class="small ' + ((k === 'pz' ? v <= prev[k] : v >= prev[k]) ? 'up' : 'muted') + '">' + (v - prev[k] > 0 ? '+' : '') + (v - prev[k]) + '</span>' : '';
+  const pz = x.pauses ? x.pauses.n : null, ppz = prev && prev.pauses ? prev.pauses.n : null;
+  return '<div class="stats rise"><div class="stat"><div class="bar r"></div><div class="num">' + T.fmtTime(x.sec) + '</div><p>время</p></div>' +
+    '<div class="stat"><div class="bar"></div><div class="num">' + x.words + d('words', x.words) + '</div><p>слов</p></div>' +
+    '<div class="stat"><div class="bar b"></div><div class="num">' + (x.wpm || '—') + d('wpm', x.wpm) + '</div><p>слов в минуту' + (x.wpm ? (x.wpm < 80 ? ': пока медленно, цель 100+' : x.wpm < 110 ? ': хороший темп' : ': беглая речь') : '') + '</p></div>' +
+    '<div class="stat"><div class="bar y"></div><div class="num">' + (pz == null ? '—' : pz) + (pz != null && ppz != null ? d('pz', pz).replace('pz', '') : '') + '</div><p>' + (pz == null ? 'паузы не измерены (нужна запись через микрофон)' : 'пауз дольше секунды' + (x.pauses.sec ? ', всего ' + x.pauses.sec + ' с' : '')) + '</p></div>' +
+    (x.chunks ? '<div class="stat"><div class="bar r"></div><div class="num">' + x.chunks[0] + '/' + x.chunks[1] + '</div><p>блоков использовано</p></div>' : '') + '</div>';
+};
+T.thinking = label => '<div class="thinking" role="status"><i></i><span>' + esc(label || (T.inClaude ? 'Claude' : 'ИИ') + ' читает ваш ответ…') + '</span></div>';
 T.copyText = async function (text) {
   try { await navigator.clipboard.writeText(text); T.toast('Скопировано'); return true; }
   catch (e) { T.modal('<h2 class="disp">Copy</h2><p>Выделите текст и скопируйте вручную:</p><textarea readonly class="big">' + esc(text) + '</textarea><div class="row end" style="margin-top:12px"><button class="btn" data-close>Закрыть</button></div>'); return false; }
 };
 
+/* v3 skip: «Не могу слушать» / «Не могу говорить». info = {id, view, ref, title}; the task is put in the queue (T.defer) and then() leaves it. */
+const DEFER = { listen: ['Не могу слушать', 'headphones-off'], speak: ['Не могу говорить', 'mic-off'] };
+T.deferBtn = kind => '<button class="btn ghost sm defer" type="button" data-defer="' + kind + '" title="Пропустить без штрафа: задание останется в «Отложенных»">' +
+  ((T.icoNames || []).indexOf(DEFER[kind][1]) >= 0 ? T.ico(DEFER[kind][1], 18) + ' ' : '') + DEFER[kind][0] + '</button>';
+T.deferBind = function (root, kind, info, then) {
+  const b = root.querySelector('[data-defer="' + kind + '"]'); if (!b || !info) return;
+  b.addEventListener('click', () => {
+    T.stopSpeak(); T.dictStop();
+    const added = T.defer(Object.assign({}, info, { kind }));
+    T.toast(added ? 'Отложено без штрафа. Вернёмся к этому в «Отложенных заданиях».' : 'Это задание уже в «Отложенных».', 3200);
+    const fn = then || info.then; if (fn) fn();
+  });
+};
 /* what the microphone is doing, in words */
 const micSay = s => s === 'starting' ? 'Включаю микрофон…' : s === 'listening' ? 'Говорите по-английски. Нажмите ещё раз, чтобы закончить.' : s === 'finishing' ? 'Распознаю последние слова…' : '';
 const sttErr = c => (T.sttError ? T.sttError(c) : 'Не удалось включить микрофон.');
@@ -190,8 +224,9 @@ T.speakBox = function (host, opts) {
   const el = document.createElement('div'); el.className = 'speakbox';
   el.innerHTML = '<div class="microw"><button class="mic" type="button" aria-label="Start speaking">' + T.icon.mic + '</button><div><div class="tm" aria-live="off">0:00</div><div class="hint st" role="status"></div></div></div>' +
     '<div class="partial" aria-live="polite"></div><textarea class="' + (opts.big ? 'big' : '') + '" placeholder="' + esc(opts.placeholder || 'Your answer appears here. You can also type or correct it.') + '" aria-label="Your answer"></textarea>' +
-    '<div class="row"><button class="btn ghost sm" type="button" data-me hidden>' + T.icon.play + ' Послушать себя</button></div><p class="hint kb"></p>';
+    '<div class="row"><button class="btn ghost sm" type="button" data-me hidden>' + T.icon.play + ' Послушать себя</button>' + (opts.defer ? T.deferBtn('speak') : '') + '</div><p class="hint kb"></p>';
   host.appendChild(el);
+  if (opts.defer) T.deferBind(el, 'speak', opts.defer);
   const mic = T.$('.mic', el), tm = T.$('.tm', el), st = T.$('.st', el), ta = T.$('textarea', el), part = T.$('.partial', el), kb = T.$('.kb', el), me = T.$('[data-me]', el);
   let sec = 0, timer = null, started = 0, typedAt = 0, limit = opts.limit || 0, on = null, audio = null;
   const tick = () => { sec = (Date.now() - started) / 1000 + base; tm.textContent = T.fmtTime(sec) + (limit ? ' / ' + T.fmtTime(limit) : ''); if (limit && sec >= limit) { stopTimer(); if (T.dictActiveFor(target)) T.dictStop(); if (opts.onLimit) opts.onLimit(); } };
@@ -234,7 +269,15 @@ T.speakBox = function (host, opts) {
     if (opts.onInput) opts.onInput(ta.value);
   });
   T.viewOn('cap', refresh); T.viewOn('dict', () => { if (!T.canDictate()) refresh(); });
-  T.viewOn('sttlevel', v => { if (on) mic.style.setProperty('--lvl', v.toFixed(2)); });
+  /* v3 fluency: pauses of a second or more between words, from the microphone level (engines that report it) */
+  const pz = { n: 0, sec: 0, ev: 0, quiet: 0, spoke: false };
+  T.viewOn('sttlevel', v => {
+    if (!on) return;
+    mic.style.setProperty('--lvl', v.toFixed(2));
+    const now = Date.now(); pz.ev++;
+    if (v > 0.12) { if (pz.spoke && pz.quiet && now - pz.quiet >= 1000) { pz.n++; pz.sec += (now - pz.quiet) / 1000; } pz.spoke = true; pz.quiet = 0; }
+    else if (pz.spoke && !pz.quiet) pz.quiet = now;
+  });
   if (T.speech && T.speech.warm) T.speech.warm();
   refresh();
   return {
@@ -242,8 +285,10 @@ T.speakBox = function (host, opts) {
     get text() { return ta.value.trim(); },
     set text(v) { ta.value = v; },
     get seconds() { if (timer) tick(); return Math.round(sec); },
+    /* {n, sec} or null when the level was not measured (typed answer, browser engine) */
+    get pauses() { return pz.ev >= 15 ? { n: pz.n, sec: Math.round(pz.sec) } : null; },
     stop() { stopTimer(); if (T.dictActiveFor(target)) return T.dictStop(); return Promise.resolve(); },
-    reset(newLimit) { stopTimer(); sec = 0; base = 0; ta.value = ''; part.textContent = ''; me.hidden = true; if (newLimit != null) limit = newLimit; tm.textContent = '0:00' + (limit ? ' / ' + T.fmtTime(limit) : ''); },
+    reset(newLimit) { stopTimer(); sec = 0; base = 0; ta.value = ''; part.textContent = ''; me.hidden = true; Object.assign(pz, { n: 0, sec: 0, ev: 0, quiet: 0, spoke: false }); if (newLimit != null) limit = newLimit; tm.textContent = '0:00' + (limit ? ' / ' + T.fmtTime(limit) : ''); },
     startTimer, stopTimer,
     focus() { ta.focus(); }
   };
@@ -253,8 +298,9 @@ T.speakBox = function (host, opts) {
 T.answerBox = function (host, opts) {
   opts = opts || {};
   const el = document.createElement('div'); el.className = 'ansbox';
-  el.innerHTML = '<div class="ansrow"><textarea rows="2" placeholder="' + esc(opts.placeholder || 'Say or type it in English') + '" aria-label="Your answer" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea><button class="mic sm" type="button" aria-label="Speak">' + T.icon.mic + '</button></div><div class="partial" aria-live="polite"></div><p class="hint"></p>';
+  el.innerHTML = '<div class="ansrow"><textarea rows="2" placeholder="' + esc(opts.placeholder || 'Say or type it in English') + '" aria-label="Your answer" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea><button class="mic sm" type="button" aria-label="Speak">' + T.icon.mic + '</button></div><div class="partial" aria-live="polite"></div><p class="hint"></p>' + (opts.defer ? '<div class="row" style="margin-top:6px">' + T.deferBtn('speak') + '</div>' : '');
   host.appendChild(el);
+  if (opts.defer) T.deferBind(el, 'speak', opts.defer);
   const ta = T.$('textarea', el), mic = T.$('.mic', el), part = T.$('.partial', el), hint = T.$('.hint', el);
   let spoken = false, on = null;
   const target = {
@@ -297,7 +343,7 @@ T.go = name => { if (location.hash === '#' + name) render(); else location.hash 
 T.start = (name, intent) => { T.intent = intent || null; T.go(name); };
 T.takeIntent = () => { const x = T.intent; T.intent = null; return x || {}; };
 function badge(id) {
-  const n = id === 'review' ? T.due().length : id === 'mistakes' && T.mistakesDue ? T.mistakesDue().length : 0;
+  const n = id === 'review' ? T.due().length : id === 'mistakes' && T.mistakesDue ? T.mistakesDue().length : id === 'skipped' && T.deferred ? T.deferred().length : 0;
   return n ? '<span class="badge">' + n + '</span>' : '';
 }
 /* the full list on wide screens: grouped, with icons */
@@ -355,7 +401,7 @@ function updateChrome() {
   const s = T.streak(), m = T.minutesToday();
   const sync = T.sync.state === 'on' ? 'синхронизировано' : T.sync.state === 'connecting' ? 'подключаю синхронизацию…' : 'только на этом устройстве';
   const stat = '<div><b>' + s + '</b> ' + T.plural(s, 'день', 'дня', 'дней') + ' подряд · <b>' + m + '</b> мин сегодня</div>' +
-    '<div style="margin-top:6px">Claude · ' + esc(T.modelName()) + ': <b>' + T.aiUsed() + '</b> из ' + T.aiLimit() + ' запросов</div><div style="margin-top:6px">Прогресс: ' + esc(sync) + '</div>';
+    '<div style="margin-top:6px">' + (T.inClaude ? 'Claude' : 'ИИ') + ' · ' + esc(T.modelName()) + ': <b>' + T.aiUsed() + '</b> из ' + T.aiLimit() + ' запросов</div><div style="margin-top:6px">Прогресс: ' + esc(sync) + '</div>';
   const rs = T.$('.railstat'); if (rs) rs.innerHTML = stat;
   const ss = T.$('.sheetstat'); if (ss) ss.innerHTML = stat;
   const st = T.$('.topbar .st'); if (st) st.textContent = s + ' · ' + m + "'";
@@ -366,7 +412,7 @@ function render() {
   const name = currentName(); const v = T.views[name];
   if (current && current.leave) { try { current.leave(); } catch (e) { console.error(e); } }
   T.stopSpeak(); T.dictStop();
-  viewHandlers.forEach(h => T.off(h[0], h[1])); viewHandlers = []; T.keyFn = null;
+  viewHandlers.forEach(h => T.off(h[0], h[1])); viewHandlers = []; T.keyFn = null; T.strandNow = null;
   if (T.$('#sheet.open')) openSheet(false);
   T.$$('.modal').forEach(m => m.remove());
   const main = T.$('#main'); main.innerHTML = '';

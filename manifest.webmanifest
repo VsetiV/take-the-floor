@@ -20,6 +20,6 @@
   "shortcuts": [
     { "name": "Today", "short_name": "Today", "url": "./#today" },
     { "name": "Review", "short_name": "Review", "url": "./#review" },
-    { "name": "Ask Claude", "short_name": "Claude", "url": "./#tutor" }
+    { "name": "AI talk", "short_name": "AI talk", "url": "./#aitalk" }
   ]
 }

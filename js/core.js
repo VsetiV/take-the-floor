@@ -323,6 +323,68 @@ T.check = function (user, answers, opts) {
 T.typoHTML = f => f && f.length ? '<p class="typo"><b>' + (f.length > 1 ? 'Опечатки' : 'Опечатка') + '</b>, это не ошибка: ' + f.slice(0, 6).map(x => '<s>' + T.esc(x[0]) + '</s> → <ins>' + T.esc(x[1]) + '</ins>').join(', ') + '</p>' : '';
 T.cleanTypos = a => (Array.isArray(a) ? a : []).map(x => Array.isArray(x) ? x : x && typeof x === 'object' ? [x.wrong || x.typed, x.right || x.correct] : null)
   .filter(x => x && x[0] && x[1] && String(x[0]) !== String(x[1])).slice(0, 6).map(x => [String(x[0]).slice(0, 60), String(x[1]).slice(0, 60)]);
+/* ---------- v3 methods: hint first, answer second (two-step feedback) ----------
+   T.mask('government') -> 'g_________'; T.hintFor(attempt, answers) -> {msg, mask}: a nudge in Russian that points
+   to the first problem without giving the answer away. Offline, from the word diff. */
+const H_ART = new Set(['a', 'an', 'the']);
+const H_PREP = new Set('in on at to for of with by from about into onto over under between among through during against without within across along towards toward after before since until upon behind beyond around off out up down'.split(' '));
+const hStem = w => String(w).replace(/(ings?|ied|ies|ed|es|er|est|ly|s|d)$/, '');
+const hBase = w => { const f = synIndex().irrV.get(w); return f && f.length ? f[0][0] : w; };
+const sameWord = (u, t) => hStem(u) === hStem(t) || hBase(u) === hBase(t) || hBase(u) === t || hBase(t) === u || (u.length > 3 && t.length > 3 && u.slice(0, 4) === t.slice(0, 4));
+T.mask = s => String(s || '').replace(/\.\.\.|…/g, ' … ').split(/\s+/).filter(Boolean).map(w => w === '…' ? w : w.replace(/^([^A-Za-z]*[A-Za-z])(.*)$/, (m, a, b) => a + b.replace(/[A-Za-z]/g, '_'))).join(' ');
+T.hintFor = function (attempt, answers) {
+  const ans = (Array.isArray(answers) ? answers : String(answers || '').split('|')).map(a => String(a || '').replace(/\.\.\.|…/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (!ans.length) return { msg: '', mask: '' };
+  const target = T.bestMatch(attempt || '', ans).ans, mask = T.mask(target);
+  const A = T.canon(attempt).split(' ').filter(Boolean), B = T.canon(target).split(' ').filter(Boolean);
+  if (!A.length) return { msg: 'Подсказка: первые буквы каждого слова.', mask };
+  if (A.length === B.length && A.length > 1 && A.slice().sort().join(' ') === B.slice().sort().join(' ')) return { msg: 'Все слова на месте, но порядок слов другой.', mask: '' };
+  if (B.length > 1 && T.similarity(A.join(' '), B.join(' ')) < 0.34) return { msg: 'Ответ пока далёк от нужного. Подсказка: первые буквы каждого слова.', mask };
+  const d = T.diff(A.join(' '), B.join(' '));
+  const segs = d.reduce((n, x, i) => n + (x.t !== 'same' && (i === 0 || d[i - 1].t === 'same') ? 1 : 0), 0);
+  const k = d.findIndex(x => x.t !== 'same');
+  if (k < 0) return { msg: 'Сверьте ответ ещё раз.', mask };
+  const prev = k > 0 ? d[k - 1].w : '', ins = [], del = [];
+  let j = k; for (; j < d.length && d[j].t !== 'same'; j++) (d[j].t === 'ins' ? ins : del).push(d[j].w);
+  const next = j < d.length ? d[j].w : '', u = ins[0], t = del[0];
+  const q = w => '«' + w + '»';
+  let msg;
+  if (B.length === 1 && u && t) msg = sameWord(u, t) ? 'Почти: нужна другая форма этого слова.' : 'Это другое слово. Нужное начинается на ' + q(t.charAt(0)) + ', в нём ' + t.length + ' ' + T.plural(t.length, 'буква', 'буквы', 'букв') + '.';
+  else if (u && t && H_ART.has(u) && H_ART.has(t)) msg = 'Проверьте артикль' + (next ? ' перед ' + q(next) : '') + '.';
+  else if (!u && t && H_ART.has(t)) msg = 'Не хватает артикля' + (next ? ' перед ' + q(next) : '') + '.';
+  else if (u && !t && H_ART.has(u)) msg = 'Артикль ' + q(u) + ' здесь не нужен.';
+  else if (u && t && H_PREP.has(u) && H_PREP.has(t)) msg = 'Нужен другой предлог вместо ' + q(u) + '.';
+  else if (!u && t && H_PREP.has(t)) msg = 'Не хватает предлога' + (prev ? ' после ' + q(prev) : '') + '.';
+  else if (u && !t && H_PREP.has(u)) msg = 'Лишний предлог: ' + q(u) + '.';
+  else if (u && t && sameWord(u, t)) msg = 'Нужна другая форма слова ' + q(u) + ' (время, число или часть речи).';
+  else if (u && t) msg = 'Слово ' + q(u) + ' здесь не подходит: нужное начинается на ' + q(t.charAt(0)) + '.';
+  else if (t) msg = 'Не хватает слова' + (prev ? ' после ' + q(prev) : ' в начале') + ' (оно начинается на ' + q(t.charAt(0)) + ').';
+  else msg = 'Лишнее слово: ' + q(u) + '.';
+  if (segs > 1) msg += ' Мест с ошибками: ' + segs + '.';
+  return { msg, mask: B.length === 1 || segs > 2 ? mask : '' };
+};
+T.hintHTML = h => h && (h.msg || h.mask) ? '<div class="hintbox" role="status"><b>Подсказка.</b> ' + T.esc(h.msg || '') + (h.mask ? ' <span class="mask" lang="en">' + T.esc(h.mask) + '</span>' : '') + '<br><span class="small muted">Попробуйте ещё раз — ответ откроется после второй попытки.</span></div>' : '';
+/* chunks: is a ready-made phrase ("In my view, ...", "to strike a deal") used in what was said? Its parts must appear in order;
+   the first word may change its ending (strike / strikes / striking). */
+T.chunkUsed = function (text, phrase) {
+  const t = ' ' + T.canon(text) + ' ';
+  const parts = String(phrase || '').split(/\.\.\.|…|\//).map(p => T.canon(p).replace(/^(to|a|an|the|sb|sth) /, '').replace(/ (sb|sth|smb|someone|something)( |$)/g, ' ').trim()).filter(Boolean);
+  if (!parts.length) return false;
+  let pos = 0;
+  for (const p of parts) {
+    let i = t.indexOf(' ' + p + ' ', pos);
+    if (i < 0) {
+      const w = p.split(' '), rest = w.slice(1).join(' '), st = w[0].slice(0, Math.max(3, w[0].length - 3));
+      const re = new RegExp(' ' + st.replace(/[^a-z0-9']/g, '') + "[a-z']*" + (rest ? ' ' + rest.replace(/[^a-z0-9' ]/g, '') : '') + ' ');
+      const m = re.exec(t.slice(pos)); if (!m) return false; i = pos + m.index;
+    }
+    pos = i + p.length;
+  }
+  return true;
+};
+/* the core of a phrase without "..." */
+T.chunkCore = s => String(s || '').replace(/\.\.\.|…/g, ' ').replace(/\s+/g, ' ').trim().replace(/[,;:]$/, '');
+
 T.TYPO_RULE = 'Spelling slips that do not make another real word (goverment, teh, recieve, dont) are typos, not mistakes: they never lower the verdict and are not listed as mistakes; list them in "typos" as [["typed", "correct"]]. A different real word (then/than, lose/loose, their/there), a wrong form of a word (go/went, live/lived), a missing or extra word, a wrong article or preposition are mistakes, not typos. Synonyms and simpler words that keep the meaning are correct, not mistakes (start for commence, use for utilise, big for considerable, began for started): never lower the verdict for them; at most mention the stronger word as a tip.';
 
 /* ---------- events ---------- */
@@ -347,6 +409,30 @@ T.S = load() || fresh();
 T.S.profile.settings = Object.assign({}, DEFAULTS, T.S.profile.settings || {});
 ['cards', 'days', 'attempts', 'gram', 'wk'].forEach(k => { if (!T.S[k] || typeof T.S[k] !== 'object') T.S[k] = {}; });
 T.set = () => T.S.profile.settings;
+
+/* v3 skip: tasks put off with «Не могу слушать» / «Не могу говорить». Item: {id, view, kind:'listen'|'speak', ref, title, ts}.
+   ref is the intent for T.start(view, ref); a ref with .hash opens that address instead. No duplicates by id. */
+if (!Array.isArray(T.S.deferred)) T.S.deferred = [];
+T.S.deferred = T.S.deferred.filter(d => d && typeof d.id === 'string' && d.view);
+T.deferred = kind => T.S.deferred.filter(d => !kind || d.kind === kind);
+T.isDeferred = id => T.S.deferred.some(d => d.id === id);
+T.defer = function (it) {
+  if (!it || !it.id || !it.view) return false;
+  const id = (it.kind === 'listen' ? 'listen:' : 'speak:') + String(it.id).replace(/^(listen|speak):/, '');
+  if (T.isDeferred(id)) return false;
+  T.S.deferred.push({ id, view: it.view, kind: it.kind === 'listen' ? 'listen' : 'speak', ref: it.ref || {}, title: String(it.title || '').slice(0, 160), ts: Date.now() });
+  T.save(); T.emit('deferred'); return true;
+};
+T.undefer = function (id) {
+  const n = T.S.deferred.length, ids = [id, 'listen:' + id, 'speak:' + id];
+  T.S.deferred = T.S.deferred.filter(d => ids.indexOf(d.id) < 0);
+  if (T.S.deferred.length !== n) { T.save(); T.emit('deferred'); return true; } return false;
+};
+T.openDeferred = function (d) {
+  if (!d) return;
+  if (d.ref && d.ref.hash) { location.hash = '#' + d.ref.hash; return; }
+  T.start(d.view, Object.assign({}, d.ref));
+};
 
 let saveTimer = null;
 T.save = function () {
@@ -385,14 +471,33 @@ T.log = function (kind, n) {
   const d = T.day(); d.c[kind] = (d.c[kind] || 0) + (n == null ? 1 : n);
   T.touch('days', d.id);
 };
-let lastAct = 0, pendingSec = 0;
+let lastAct = 0, pendingSec = 0, pendingStr = {};
 T.activity = () => { lastAct = Date.now(); };
 ['pointerdown', 'keydown', 'input'].forEach(e => window.addEventListener(e, T.activity, { passive: true, capture: true }));
+/* v3: Nation's four strands. Practice time is counted per strand (day.c.t_in, t_out, t_lang, t_flu, seconds) from the open section;
+   a screen can name its strand itself with T.strandNow (the 4/3/2 sprint lives in Speaking but is fluency). The router clears it. */
+T.STRANDS = { in: ['Вход', 'чтение и слушание', 'b'], out: ['Речь', 'говорение и письмо', 'r'], lang: ['Язык', 'слова, грамматика, ошибки', 'y'], flu: ['Беглость', 'знакомое — быстрее', 'k'] };
+T.STRAND_KEYS = ['in', 'out', 'lang', 'flu'];
+const VIEW_STRAND = { texts: 'in', shadow: 'flu', speak: 'out', talk: 'out', aitalk: 'out', tutor: 'out', write: 'out', chunks: 'lang', review: 'lang', cards: 'lang', words: 'lang', interpret: 'lang', grammar: 'lang', drills: 'lang', mistakes: 'lang', phrasebook: 'lang' };
+T.strandNow = null;
+T.strandOf = v => VIEW_STRAND[v] || '';
+const curStrand = () => T.strandNow || T.strandOf((location.hash || '').replace(/^#/, '').split(/[^a-z0-9-]/)[0]);
 setInterval(() => {
-  if (document.visibilityState === 'visible' && Date.now() - lastAct < 75000) pendingSec += 15;
+  if (document.visibilityState === 'visible' && Date.now() - lastAct < 75000) { pendingSec += 15; const s = curStrand(); if (s) pendingStr[s] = (pendingStr[s] || 0) + 15; }
   if (pendingSec >= 120) flushTime();
 }, 15000);
-function flushTime() { if (!pendingSec) return; const d = T.day(); d.sec = (d.sec || 0) + pendingSec; pendingSec = 0; T.touch('days', d.id); }
+function flushTime() {
+  if (!pendingSec) return; const d = T.day(); d.sec = (d.sec || 0) + pendingSec; pendingSec = 0;
+  Object.keys(pendingStr).forEach(s => { d.c['t_' + s] = (d.c['t_' + s] || 0) + pendingStr[s]; }); pendingStr = {};
+  T.touch('days', d.id);
+}
+/* minutes per strand over the last n days (today included) */
+T.strandMinutes = function (n) {
+  const out = { in: 0, out: 0, lang: 0, flu: 0 };
+  for (let i = 0; i < (n || 7); i++) { const x = T.S.days[T.addDays(T.today(), -i)]; if (!x || !x.c) continue; T.STRAND_KEYS.forEach(s => { out[s] += (x.c['t_' + s] || 0); }); }
+  T.STRAND_KEYS.forEach(s => { out[s] = Math.round((out[s] + (pendingStr[s] || 0)) / 60); });
+  return out;
+};
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushTime(); });
 T.minutesToday = () => Math.round(((T.day().sec || 0) + pendingSec) / 60);
 
@@ -442,15 +547,17 @@ T.wordOrder = function () {
     disc: (T.phrases || []).filter(p => T.phraseGroup(p) === 'disc').map(p => 'ph:' + p[0]),
     talk: (T.phrases || []).filter(p => T.phraseGroup(p) === 'talk').map(p => 'ph:' + p[0]),
     media: (T.phrases || []).filter(p => T.phraseGroup(p) === 'media').map(p => 'ph:' + p[0]),
-    vpol: (T.vocab || []).filter(v => T.vocabGroup(v) === 'pol').map(v => 'vo:' + v[0]),
-    vgen: (T.vocab || []).filter(v => T.vocabGroup(v) === 'gen').map(v => 'vo:' + v[0])
+    /* vv3: the political terms of data/vocab-v3.js, mixed in early (about one per day) */
+    vv3: (T.vocab || []).filter(v => /^v3-/.test(v[0])).map(v => 'vo:' + v[0]),
+    vpol: (T.vocab || []).filter(v => !/^v3-/.test(v[0]) && T.vocabGroup(v) === 'pol').map(v => 'vo:' + v[0]),
+    vgen: (T.vocab || []).filter(v => !/^v3-/.test(v[0]) && T.vocabGroup(v) === 'gen').map(v => 'vo:' + v[0])
   };
   const PAT = {
-    pol: ['disc', 'talk', 'vpol', 'media', 'talk', 'vpol', 'vgen'],
-    mix: ['talk', 'disc', 'vgen', 'media', 'talk', 'vpol'],
-    gen: ['talk', 'vgen', 'talk', 'disc', 'talk', 'vgen', 'vpol', 'media']
+    pol: ['disc', 'talk', 'vpol', 'vv3', 'media', 'talk', 'vpol', 'vgen'],
+    mix: ['talk', 'disc', 'vgen', 'vv3', 'media', 'talk', 'vpol'],
+    gen: ['talk', 'vgen', 'talk', 'disc', 'talk', 'vgen', 'vpol', 'media', 'vv3']
   };
-  const pat = PAT[T.set().focus] || PAT.pol, pos = { disc: 0, talk: 0, media: 0, vpol: 0, vgen: 0 }, out = [];
+  const pat = PAT[T.set().focus] || PAT.pol, pos = { disc: 0, talk: 0, media: 0, vv3: 0, vpol: 0, vgen: 0 }, out = [];
   let left = Object.keys(st).reduce((n, k) => n + st[k].length, 0);
   while (left > 0) {
     for (const k of pat) { if (pos[k] < st[k].length) { out.push(st[k][pos[k]++]); left--; } }
@@ -521,7 +628,8 @@ T.attemptsList = kind => Object.values(T.S.attempts).filter(a => !kind || a.kind
 
 /* ---------- capabilities ---------- */
 /* Inside Claude the page gets platform capabilities; as an installed app (iPhone home screen,
-   Windows) it works on its own and js/api.js supplies Claude through the person's API key. */
+   Windows) it works on its own and js/api.js supplies a free model (Groq / OpenRouter) through the person's free key;
+   js/api.js also replaces T.modelName and T.aiError outside Claude. */
 T.inClaude = !!(window.claude && typeof window.claude.use === 'function');
 T.cap = { sample: null, dictation: null, tts: null, desktop: null, ui: null };
 T.use = function (name) {
@@ -777,6 +885,7 @@ T.importData = function (txt) {
   const s = JSON.parse(txt); if (!s || s.v !== 1 || !s.cards) throw new Error('bad');
   const now = Date.now();
   T.S = s; T.S.profile.settings = Object.assign({}, DEFAULTS, s.profile.settings || {});
+  T.S.deferred = Array.isArray(s.deferred) ? s.deferred.filter(d => d && typeof d.id === 'string' && d.view) : [];
   T.S.profile.upd = now; T.S.gramUpd = now; T.S.wk = T.S.wk || {}; T.S.wkUpd = now;
   ['cards', 'days', 'attempts'].forEach(k => Object.values(T.S[k] || {}).forEach(x => { x.upd = now; }));
   T.save();

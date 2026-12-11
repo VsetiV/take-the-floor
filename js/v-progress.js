@@ -60,7 +60,7 @@ function render(main) {
   const known = Object.values(T.S.cards).filter(c => !c.off && T.known(c)).length;
   const tiles = [['r', T.streak(), T.plural(T.streak(), 'день подряд', 'дня подряд', 'дней подряд')], ['', totalMin, 'минут практики всего'], ['b', sum('words'), 'слов сказано вслух'], ['y', sum('interpret'), 'фраз переведено вслух'], ['r', sum('wwords'), 'слов написано'], ['b', known, 'фраз и терминов выучено']];
   main.innerHTML = T.hero({ kicker: 'Progress', title: '→ Ваш<br>прогресс', claim: 'Цифры, которые важны для речи: сколько вы говорите, как быстро и насколько точно.', pic: T.pic.progress(last14) }) +
-    '<div class="stats">' + tiles.map(t => '<div class="stat"><div class="bar ' + t[0] + '"></div><div class="num">' + t[1] + '</div><p>' + esc(t[2]) + '</p></div>').join('') + '</div><div id="sections"></div>';
+    '<div class="stats">' + tiles.map(t => '<div class="stat"><div class="bar ' + t[0] + '"></div><div class="num">' + t[1] + '</div><p>' + esc(t[2]) + '</p></div>').join('') + '</div>' + (T.strandsHTML ? T.strandsHTML() : '') + '<div id="sections"></div>';
   const S = $('#sections', main);
 
   /* practice calendar: 12 weeks, one hue light to dark */
@@ -100,12 +100,12 @@ function render(main) {
   /* level */
   const lv = T.attemptsList().filter(a => (a.kind === 'speak' || a.kind === 'talk') && T.levelNum(a.level) != null).slice(-30);
   const lvd = document.createElement('div');
-  lvd.innerHTML = section('b', 'Уровень устной речи', 'Оценка Claude по шкале CEFR для каждой попытки говорения и разговора.', '<div id="c2"></div>');
+  lvd.innerHTML = section('b', 'Уровень устной речи', 'Оценка ' + T.aiName() + ' по шкале CEFR для каждой попытки говорения и разговора.', '<div id="c2"></div>');
   S.appendChild(lvd);
   if (lv.length >= 2) {
     lineChart($('#c2', lvd), lv.map(a => ({ y: T.levelNum(a.level), x: new Date(a.created).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), v: a.level, tip: new Date(a.created).toLocaleDateString('ru-RU') + ' · ' + (a.title || '').slice(0, 60) })),
       { label: 'Уровень CEFR по попыткам', min: 1, max: 7, ticks: [[1, 'A2'], [3, 'B1'], [5, 'B2'], [7, 'C1']], lastLabel: p => T.levelName(p.y) });
-  } else $('#c2', lvd).innerHTML = '<div class="empty">Появится, когда Claude оценит хотя бы две устные попытки.</div>';
+  } else $('#c2', lvd).innerHTML = '<div class="empty">Появится, когда ' + T.aiName() + ' оценит хотя бы две устные попытки.</div>';
 
   /* mistakes by type */
   const types = {};

@@ -138,7 +138,7 @@ function run(main, queue, opts) {
     if (kind !== 'mc') h += '<div class="row" id="acts" style="margin-top:12px"><button class="btn red" id="chk" type="button">Проверить</button>' + (kind === 'ord' ? '<button class="btn ghost" id="rst" type="button">Сбросить</button>' : '') + '<button class="btn ghost" id="skip" type="button">Не знаю</button></div>';
     h += '<div id="out" style="margin-top:8px"></div></div>';
     stage.innerHTML = h;
-    let box = null, done = false;
+    let box = null, done = false, tried = false;
     const fine = !window.matchMedia('(pointer:coarse)').matches;
     if (kind === 'fix' || kind === 'tr' || kind === 'tx') { box = T.answerBox($('#ab', stage), { onEnter: () => check(false), placeholder: kind === 'tr' ? 'Your translation' : kind === 'fix' ? 'Corrected sentence' : 'New sentence' }); if (kind === 'fix') box.text = ex[1]; }
     if (kind === 'gap') { const gi = $('#gi', stage); gi.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(false); } }); if (fine) gi.focus({ preventScroll: true }); }
@@ -200,6 +200,28 @@ function run(main, queue, opts) {
         const ck = T.check(r.user, alts(ex[2]), { syn: kind === 'tr' }); r.ok = !skip && ck.ok; if (ck.ok) { r.fixes = ck.fixes; r.syn = ck.syn; }
         r.right = r.rightS = ck.ans; r.wrongS = kind === 'fix' ? ex[1] : r.user;
       }
+      /* v3 two-step feedback: the first miss gets a hint and a second try; the answer opens after that */
+      if (!r.ok && !skip && !opts.blitz && !tried && kind !== 'mc') {
+        tried = true;
+        let h;
+        if (kind === 'irr') {
+          const a = $('#v2', stage), b = $('#v3', stage), w2 = !a.classList.contains('ok'), w3 = !b.classList.contains('ok');
+          h = { msg: (w2 && w3 ? 'Обе формы неверны.' : w2 ? 'Вторая форма (Past Simple) неверна, третья верна.' : 'Вторая форма верна, третья (Participle) неверна.'), mask: [w2 ? T.mask(list(ex[2])[0]) : '', w3 ? T.mask(list(ex[3])[0]) : ''].filter(Boolean).join(' – ') };
+          a.readOnly = b.readOnly = false; (w2 ? a : b).focus();
+        } else if (kind === 'ord') {
+          const want = T.canon(ex[1]).split(' '), got = T.canon(r.user).split(' ');
+          let k = 0; while (k < want.length && got[k] === want[k]) k++;
+          h = { msg: k ? 'Первые ' + k + ' ' + T.plural(k, 'слово стоит', 'слова стоят', 'слов стоят') + ' верно, дальше порядок другой.' : 'Начало другое: подумайте, с какого слова начинается предложение.', mask: '' };
+        } else {
+          h = T.hintFor(r.user, kind === 'gap' ? alts(ex[2]).filter(a => !isNone(a)) : alts(ex[2]));
+          if (kind === 'gap') { const gi = $('#gi', stage); gi.readOnly = false; gi.focus(); } else { box.lock(false); box.focus(); }
+        }
+        $('#out', stage).innerHTML = T.hintHTML(h);
+        const cb = $('#chk', stage); if (cb) cb.textContent = 'Проверить ещё раз';
+        const sb = $('#skip', stage); if (sb) sb.textContent = 'Показать ответ';
+        return;
+      }
+      if (tried && r.ok) r.hinted = true;
       done = true; res.push(r);
       const acts = $('#acts', stage); if (acts) acts.hidden = true;
       if (opts.blitz) {
@@ -213,7 +235,7 @@ function run(main, queue, opts) {
     function outcome(r) {
       const w = why(ex), tp = theory(s), typed = kind !== 'mc' && kind !== 'ord';
       const draw = () => {
-        let o = '<div class="verdict ' + (r.ok ? 'good">✓ Верно' + (r.self ? ' · засчитано вами' : '') : r.skip ? 'bad">Ответ' : 'bad">✗ Неверно') + '</div>' + (r.ok ? T.typoHTML(r.fixes) + T.synHTML(r.syn) : '');
+        let o = '<div class="verdict ' + (r.ok ? 'good">✓ Верно' + (r.self ? ' · засчитано вами' : '') : r.skip ? 'bad">Ответ' : 'bad">✗ Неверно') + (r.ok && r.hinted ? ' со второй попытки' : '') + '</div>' + (r.ok ? T.typoHTML(r.fixes) + T.synHTML(r.syn) : '');
         if (!r.ok) {
           if (kind === 'gap' || kind === 'irr') o += '<p class="answer">Правильно: <b>' + esc(r.right) + '</b></p>';
           else if (kind !== 'mc') o += (r.user && !r.skip ? '<p class="answer">' + T.diffHTML(r.user, r.right) + '</p>' : '') + '<p class="answer"><b>' + esc(r.right) + '</b></p>';
@@ -222,7 +244,7 @@ function run(main, queue, opts) {
         if (w) o += '<p style="margin-top:8px">' + esc(w) + '</p>';
         o += '<div class="row" style="margin-top:12px">' + T.sayBtn(r.rightS || r.right, 'Listen') + '<button class="btn red" type="button" id="nx">Дальше →</button>' +
           (!r.ok && !r.skip && typed ? '<button class="btn ghost sm" type="button" id="mine">Мой ответ тоже верный</button>' : '') +
-          (!r.ok && !r.skip && typed && kind !== 'irr' && !r.asked && T.aiReady() ? '<button class="btn ghost sm" type="button" id="ask">Спросить Claude</button>' : '') +
+          (!r.ok && !r.skip && typed && kind !== 'irr' && !r.asked && T.aiReady() ? '<button class="btn ghost sm" type="button" id="ask">Спросить ' + T.aiName() + '</button>' : '') +
           (tp ? '<button class="btn ghost sm" type="button" id="rule">Правило</button>' : '') + '</div>';
         const out = $('#out', stage); out.innerHTML = o;
         out.onclick = async e => {
@@ -230,7 +252,7 @@ function run(main, queue, opts) {
           if (b.id === 'nx') next();
           else if (b.id === 'mine') { r.ok = true; r.self = true; draw(); }
           else if (b.id === 'rule') ruleModal(tp);
-          else if (b.id === 'ask') { r.asked = true; b.disabled = true; b.textContent = 'Claude проверяет…'; await askClaude(r); if (stage.isConnected && !r.moved) draw(); }
+          else if (b.id === 'ask') { r.asked = true; b.disabled = true; b.textContent = T.aiName() + ' проверяет…'; await askClaude(r); if (stage.isConnected && !r.moved) draw(); }
         };
         $('#nx', out).focus({ preventScroll: true });
         out.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -239,7 +261,7 @@ function run(main, queue, opts) {
       T.keyFn = e => { if (e.key === 'Enter') { e.preventDefault(); next(); } };
       function next() {
         if (r.moved) return; r.moved = true;
-        markMiss(it.key, !r.ok);
+        markMiss(it.key, !r.ok || !!r.hinted);
         if (!r.ok && (!r.skip || kind === 'fix')) T.addMistake(r.wrongS, r.rightS, w, s.title, kind === 'tr' || kind === 'tx' ? ex[1] : '');
         i++; show();
       }

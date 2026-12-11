@@ -314,7 +314,7 @@ function wire(main, body, it, id, title, what) {
     '<div class="card r" style="margin-top:22px"><p class="kicker" style="margin:0 0 6px">Перескажите вслух</p><h3 class="disp" style="font-size:20px;margin:0 0 6px">О чём этот текст?</h3>' +
     '<p class="small" style="margin:0 0 4px">' + (qs ? 'Ответьте на вопросы: ' + qs.map(esc).join(' ') : 'Главная мысль, два-три факта или аргумента и ваше мнение. Одна-две минуты, своими словами.') + '</p>' +
     '<p class="small muted" lang="en" style="margin:0 0 12px">Useful: <i>The article is about… · The author argues that… · According to… · What struck me was… · I (don’t) agree because…</i></p><div id="sb"></div>' +
-    '<div class="row" style="margin-top:10px"><button type="button" class="btn red" id="rt">Готово — разбор от Claude</button></div><div id="fb" style="margin-top:12px"></div></div>';
+    '<div class="row" style="margin-top:10px"><button type="button" class="btn red" id="rt">Готово — разбор от ' + T.aiName() + '</button></div><div id="fb" style="margin-top:12px"></div></div>';
   const done = $('#done', after), dn = $('#dn', after);
   done.addEventListener('click', () => { const ok = markRead(Object.assign({ id }, it)); done.textContent = 'Прочитано ✓'; if (ok) dn.textContent = 'Засчитано на сегодня.'; });
   if ('IntersectionObserver' in window) {
@@ -326,14 +326,15 @@ function wire(main, body, it, id, title, what) {
     r.querySelector('[data-learn]').addEventListener('click', () => { T.ensureCard('wd:' + w, 'word'); T.log('wnew'); r.querySelector('.row').innerHTML = '<span class="tag b">учу</span>'; });
     r.querySelector('[data-know]').addEventListener('click', () => { T.markKnown(w, true); r.querySelector('.row').innerHTML = '<span class="tag o">знаю</span>'; });
   });
-  const sb = T.speakBox($('#sb', after), { placeholder: 'Your retelling appears here. You can also type it.' });
+  const dh = (location.hash || '').replace(/^#/, ''), did = 'retell-text:' + id;
+  const sb = T.speakBox($('#sb', after), { placeholder: 'Your retelling appears here. You can also type it.', defer: { id: did, view: 'texts', ref: { hash: dh }, title: 'Пересказ статьи: ' + title, then: () => T.go('texts') } });
   $('#rt', after).addEventListener('click', async () => {
     await sb.stop();
     const text = sb.text, sec = Math.max(1, sb.seconds), nw = T.words(text);
     const task = 'Retell the ' + what + ' "' + title + '" in your own words: the main idea, two or three key points and your opinion.';
     if (nw >= 3) {
       const a = T.addAttempt({ kind: 'speak', sub: 'retell', task: id, title: ('Retell: ' + title).slice(0, 160), text: text.slice(0, 4000), sec, words: nw, wpm: sec >= 10 ? Math.round(nw / (sec / 60)) : 0 });
-      T.log('speak'); T.log('words', nw);
+      T.log('speak'); T.log('words', nw); T.undefer(did);
       T.feedbackFlow($('#fb', after), { mode: 'speak', task, text, sec, words: nw, wpm: a.wpm }, { onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); } });
     } else T.feedbackFlow($('#fb', after), { mode: 'speak', task, text });
   });

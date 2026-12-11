@@ -84,7 +84,7 @@ T.views.mistakes = {
       else v.sort((a, b) => (b.data.last || b.created || 0) - (a.data.last || a.created || 0));
       $('#cnt', main).textContent = v.length + ' ' + T.plural(v.length, 'ошибка', 'ошибки', 'ошибок') + (st.q ? ' по запросу «' + st.q + '»' : '');
       const L = $('#lst', main);
-      if (!items.length) L.innerHTML = '<div class="empty"><p><b>Ошибок пока нет.</b></p><p>Они появляются здесь сами: из перевода в Interpret, разбора речи и письма, разговоров с Claude, грамматики и тренажёров. Чтобы ошибок стало больше, нужно больше говорить и писать.</p><p class="row"><a class="btn red" href="#interpret">Interpret</a><a class="btn ghost" href="#drills">Тренажёры</a></p></div>';
+      if (!items.length) L.innerHTML = '<div class="empty"><p><b>Ошибок пока нет.</b></p><p>Они появляются здесь сами: из перевода в Interpret, разбора речи и письма, разговоров с ' + T.aiName() + ', грамматики и тренажёров. Чтобы ошибок стало больше, нужно больше говорить и писать.</p><p class="row"><a class="btn red" href="#interpret">Interpret</a><a class="btn ghost" href="#drills">Тренажёры</a></p></div>';
       else if (!v.length) L.innerHTML = '<p class="muted">Ничего не найдено.</p>';
       else L.innerHTML = '<div class="list">' + v.slice(0, st.n).map(c => {
         const s = STATUS[statusOf(c)], src = srcName(c.data.src), n = times(c);

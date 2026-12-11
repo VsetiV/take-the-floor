@@ -56,7 +56,7 @@ function topicPage(main, tp) {
     tp.sec.map((x, i) => '<section style="margin:0 0 30px"><div class="bar ' + ['r', 'b', 'y'][i % 3] + '" style="width:64px"></div><h2 class="disp">' + esc(x[0]) + ' —</h2><p style="margin-top:12px;font-size:18px">' + esc(x[1]) + '</p>' +
       (x[2] && x[2].length ? '<div class="list" style="margin-top:12px">' + x[2].map(e => '<div class="li"><div class="tx"><div class="en"><b>' + esc(e[0]) + '</b></div><div class="ru">' + esc(e[1]) + '</div></div>' + T.sayBtn(e[0], '') + '</div>').join('') + '</div>' : '') + '</section>').join('') +
     (tp.traps && tp.traps.length ? '<section class="card r"><p class="kicker">Ловушки для русскоязычных</p><div>' + tp.traps.map(t => '<div class="edit"><div class="w"><del>' + esc(t[0]) + '</del> → <ins>' + esc(t[1]) + '</ins></div><div class="why">' + esc(t[2]) + '</div></div>').join('') + '</div></section>' : '') +
-    '<div class="row" style="margin-top:8px"><button class="btn red" id="prac2" type="button">Упражнения · ' + tp.ex.length + '</button><button class="btn ghost" id="more" type="button">Ещё 8 упражнений от Claude</button><button class="btn ghost" id="intr" type="button">Перевод фраз на эту тему</button>' +
+    '<div class="row" style="margin-top:8px"><button class="btn red" id="prac2" type="button">Упражнения · ' + tp.ex.length + '</button><button class="btn ghost" id="more" type="button">Ещё 8 упражнений от ' + T.aiName() + '</button><button class="btn ghost" id="intr" type="button">Перевод фраз на эту тему</button>' +
     (T.drillsFor ? T.drillsFor(tp.id) : []).map(d => '<button class="btn ghost" type="button" data-drill="' + d.id + '">Тренажёр: ' + esc(d.title) + '</button>').join('') + '</div>';
   T.$$('[data-drill]', main).forEach(b => b.addEventListener('click', () => T.start('drills', { set: b.dataset.drill })));
   const back = { label: tp.title, go: () => topicPage(main, tp) };
@@ -125,7 +125,7 @@ function runEx(main, items, opts) {
         if (skip) verdict = 'skip';
         else if (best.ok) { verdict = 'correct'; fixes = best.fixes; syn = best.syn || []; }
         else if (T.aiReady() && T.set().autoCheck) {
-          $('#out', stage).innerHTML = T.thinking('Claude проверяет…');
+          $('#out', stage).innerHTML = T.thinking(T.aiName() + ' проверяет…');
           try {
             const j = await T.ask('You check a Russian-speaking student\'s answer in an English grammar exercise on "' + (tp.title || '') + '".\n' + (kind === 'fix' ? 'Task: correct the mistake in this sentence: ' : 'Task: translate into English: ') + ex[1] + '\nReference answers: ' + ex[2].join(' | ') + '\nStudent\'s answer' + (box.spoken ? ' (spoken, transcribed by speech recognition: ignore punctuation, capitalisation and recognition errors)' : ' (ignore punctuation and capitalisation)') + ': ' + user +
               '\n\nReturn only JSON: {"verdict": "correct" | "minor" | "wrong", "corrected": "the student\'s sentence with minimal corrections", "note": "1-2 short sentences in ' + T.explainLang() + '; empty if correct", "typos": []}\nAny natural correct wording counts as correct; "wrong" means the practised grammar is wrong or the meaning differs.\n' + T.TYPO_RULE, { tier: 'quick' }) || {};
@@ -193,7 +193,7 @@ function validEx(x) {
 }
 async function moreEx(main, tp, back, btn) {
   if (!T.aiReady()) { T.toast(T.aiBlockMsg(), 4500); return; }
-  const label = btn.innerHTML; btn.disabled = true; btn.innerHTML = 'Claude составляет упражнения…';
+  const label = btn.innerHTML; btn.disabled = true; btn.innerHTML = T.aiName() + ' составляет упражнения…';
   const L = T.explainLang();
   const p = 'Create 8 new grammar exercises for a Russian-speaking B1 student of political science on this English topic: ' + tp.title + ' (' + tp.ru + ').\n' +
     'Mix contexts: about half from politics, history and international relations, half from everyday life (study, work, travel, friends, shopping, plans). Mix the four formats below, at least one of each. Make the traps typical for Russian speakers.\nReturn only a JSON array. Each item is one of:\n' +
@@ -206,7 +206,7 @@ async function moreEx(main, tp, back, btn) {
     const arr = await T.ask(p, { tier: 'default' });
     const items = (Array.isArray(arr) ? arr : []).filter(validEx).slice(0, 10).map(ex => ({ ex: ex.map(v => typeof v === 'string' ? v.slice(0, 400) : v), topic: tp.id }));
     if (!items.length) throw { code: 'invalid_json' };
-    runEx(main, items, { title: tp.title + ' · от Claude', back, topic: tp.id });
+    runEx(main, items, { title: tp.title + ' · от ' + T.aiName(), back, topic: tp.id });
   } catch (e) { btn.disabled = false; btn.innerHTML = label; T.toast(T.aiError(e), 4500); }
 }
 
