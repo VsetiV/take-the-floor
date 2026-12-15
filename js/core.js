@@ -395,7 +395,7 @@ T.off = (e, f) => { const a = handlers[e]; if (!a) return; const i = a.indexOf(f
 
 /* ---------- state ---------- */
 const KEY = 'take-the-floor.v1';
-const DEFAULTS = { minutes: 25, goal: 'uni', explain: 'ru', newPerDay: 8, rate: 0.95, voice: '', accent: 'en-GB', autoCheck: true, autoSpeak: true, onboarded: false, model: 'haiku', aiLimit: 30, theme: '', focus: 'pol', domain: '', hideKeyNote: false };
+const DEFAULTS = { minutes: 30, goal: 'uni', explain: 'ru', newPerDay: 8, rate: 0.95, voice: '', accent: 'en-GB', autoCheck: true, autoSpeak: true, onboarded: false, model: 'haiku', aiLimit: 30, theme: '', focus: 'pol', domain: '', hideKeyNote: false };
 T.DEFAULTS = DEFAULTS;
 function fresh() { return { v: 1, profile: { created: Date.now(), upd: 0, settings: Object.assign({}, DEFAULTS) }, cards: {}, days: {}, attempts: {}, gram: {}, wk: {} }; }
 let store = null;
@@ -409,6 +409,14 @@ T.S = load() || fresh();
 T.S.profile.settings = Object.assign({}, DEFAULTS, T.S.profile.settings || {});
 ['cards', 'days', 'attempts', 'gram', 'wk'].forEach(k => { if (!T.S[k] || typeof T.S[k] !== 'object') T.S[k] = {}; });
 T.set = () => T.S.profile.settings;
+/* v4: plan lengths are 15 / 30 / 45 minutes; old 25 and 40 move up */
+T.planMinutes = m => { m = +m || 30; return m === 25 ? 30 : m === 40 ? 45 : m; };
+{ const st = T.S.profile.settings; st.minutes = T.planMinutes(st.minutes); }
+/* v4: results of today's grammar topics and drills, for «Где пробелы» */
+T.logResult = function (kind, id, title, pct, n) {
+  const d = T.day(); d.res = (d.res || []).filter(r => !(r.kind === kind && r.id === id));
+  d.res.push({ kind, id, title: String(title || '').slice(0, 80), pct, n }); T.touch('days', d.id);
+};
 
 /* v3 skip: tasks put off with «Не могу слушать» / «Не могу говорить». Item: {id, view, kind:'listen'|'speak', ref, title, ts}.
    ref is the intent for T.start(view, ref); a ref with .hash opens that address instead. No duplicates by id. */
@@ -532,6 +540,7 @@ T.grade = function (id, g) {
   else { c.reps = (c.reps || 0) + 1; if (g === 2) c.ease = Math.max(1.3, c.ease - 0.15); if (g === 4) c.ease = Math.min(3.2, c.ease + 0.15); }
   c.ivl = iv; c.due = T.todayNum() + iv; c.last = Date.now();
   T.touch('cards', id);
+  { const d = T.day(); d.c.gn = (d.c.gn || 0) + 1; if (g === 1) d.c.g1 = (d.c.g1 || 0) + 1; T.touch('days', d.id); }
 };
 T.due = (deck) => Object.values(T.S.cards).filter(c => !c.off && c.due <= T.todayNum() && (!deck || c.deck === deck));
 T.known = c => c && c.reps >= 2 && c.ivl >= 7;
@@ -602,10 +611,10 @@ T.addMistake = function (wrong, right, why, type, ctx, src) {
   if (!wrong || !right || T.check(wrong, [right]).ok) return null; /* same text, or typos only: not a mistake */
   const id = 'mi:' + hash(T.canon(wrong) + '>' + T.canon(right)), now = Date.now(), had = !!T.S.cards[id];
   src = String(src || (location.hash || '').replace(/^#/, '').split(/[?/]/)[0] || '').slice(0, 20);
-  const c = T.ensureCard(id, 'mistake', { wrong: String(wrong).slice(0, 400), right: String(right).slice(0, 400), why: String(why || '').slice(0, 300), type: String(type || 'other').slice(0, 30), ctx: String(ctx || '').slice(0, 300), src, n: 1, first: now, last: now });
+  const c = T.ensureCard(id, 'mistake', { wrong: String(wrong).slice(0, 400), right: String(right).slice(0, 400), why: String(why || '').slice(0, 300), type: String(type || 'other').slice(0, 30), ctx: String(ctx || '').slice(0, 300), src, n: 1, first: now, last: now, dd: T.today(), dn: 1 });
   if (had) {
     const d = c.data = Object.assign({}, c.data);
-    d.n = (d.n || 1) + 1; d.last = now; if (why) d.why = String(why).slice(0, 300); if (src && !d.src) d.src = src;
+    d.n = (d.n || 1) + 1; d.last = now; { const td = T.today(); d.dn = d.dd === td ? (d.dn || 1) + 1 : 1; d.dd = td; } if (why) d.why = String(why).slice(0, 300); if (src && !d.src) d.src = src;
     if (c.reps || c.due > T.todayNum()) c.lapses = (c.lapses || 0) + 1;
     c.due = T.todayNum(); c.ivl = 0; c.reps = 0; c.off = false;
     T.touch('cards', id);

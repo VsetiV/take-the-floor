@@ -88,21 +88,21 @@ T.renderFeedback = function (host, fb, opts) {
   const meters = Object.keys(LBL).filter(k => fb.scores[k] != null).map(k => '<div class="meter"><span>' + LBL[k] + '</span><span class="tr"><i style="width:' + (fb.scores[k] * 10) + '%"></i></span><b>' + fb.scores[k] + '</b></div>').join('');
   let h = '<div class="lvl"><div class="lvlcircle pop" aria-label="Level ' + esc(fb.level) + '">' + esc(fb.level || '—') + '</div><div class="meters">' + meters + (fb.band ? '<div class="meter"><span>IELTS band</span><span></span><b>' + esc(fb.band) + '</b></div>' : '') + '</div></div>';
   if (fb.summary) h += '<p class="claim" style="margin:0">' + esc(fb.summary) + '</p>';
-  if (opts.added) h += '<p class="muted small" style="margin:0">' + opts.added + ' ' + T.plural(opts.added, 'ошибка добавлена', 'ошибки добавлены', 'ошибок добавлено') + ' в повторение: они вернутся к вам в разделе Review.</p>';
+  if (opts.added) h += '<p class="muted small" style="margin:0">В повторение: ' + opts.added + '</p>';
   /* v3 two-step feedback (opts.hintFirst): the places and the rules first, the corrections on request — fix it yourself, then compare */
   const hf = !!opts.hintFirst && fb.edits.length > 0;
-  if (fb.edits.length && hf) h += '<section><p class="kicker">Правки · сначала сами</p><h2 class="disp">→ Найдите и исправьте</h2><p class="small muted" style="margin:8px 0 0">Здесь отмечено, где ошибка и какое правило нарушено. Попробуйте исправить сами (кнопка «Переписать» ниже), правильный вариант откроется по кнопке.</p><div>' +
+  if (fb.edits.length && hf) h += '<section><p class="kicker">Правки</p><h2 class="disp">→ Исправьте</h2><div>' +
     fb.edits.map((e, i) => '<div class="edit"><div class="w"><mark>' + esc(e.wrong) + '</mark><span class="fix" data-fix="' + i + '" hidden> → <ins>' + esc(e.right) + '</ins></span></div><div class="why">' + esc(e.why) + (e.type ? ' <span class="tag o">' + esc((T.TYPE_RU || {})[e.type] || e.type) + '</span>' : '') + ' <button class="btn ghost sm" type="button" data-reveal="' + i + '">Показать правку</button></div></div>').join('') +
     '</div><div class="row" style="margin-top:10px"><button class="btn ghost sm" type="button" data-reveal-all>Показать все исправления</button></div></section>';
-  else if (fb.edits.length) h += '<section><p class="kicker">Правки</p><h2 class="disp">→ Что исправить</h2><div>' + fb.edits.map(e => '<div class="edit"><div class="w"><del>' + esc(e.wrong) + '</del> → <ins>' + esc(e.right) + '</ins></div><div class="why">' + esc(e.why) + (e.type ? ' <span class="tag o">' + esc(e.type) + '</span>' : '') + '</div></div>').join('') + '</div></section>';
+  else if (fb.edits.length) h += '<section><p class="kicker">Правки</p><h2 class="disp">→ Правки</h2><div>' + fb.edits.map(e => '<div class="edit"><div class="w"><del>' + esc(e.wrong) + '</del> → <ins>' + esc(e.right) + '</ins></div><div class="why">' + esc(e.why) + (e.type ? ' <span class="tag o">' + esc(e.type) + '</span>' : '') + '</div></div>').join('') + '</div></section>';
   if (fb.typos && fb.typos.length) h += T.typoHTML(fb.typos);
-  if (fb.better && hf) h += '<details class="more" data-better><summary>Образец: как написать сильнее (лучше открыть после своей попытки)</summary><div class="better" style="margin-top:14px">' + esc(fb.better) + '</div><div class="row" style="margin-top:10px">' + T.sayBtn(fb.better, 'Listen') + '<button class="btn ghost sm" type="button" data-copy-better>Copy</button></div></details>';
-  else if (fb.better) h += '<section><p class="kicker">Образец</p><h2 class="disp">Как сказать сильнее —</h2><div class="better" style="margin-top:14px">' + esc(fb.better) + '</div><div class="row" style="margin-top:10px">' + T.sayBtn(fb.better, 'Listen') + '<button class="btn ghost sm" type="button" data-copy-better>Copy</button>' + (opts.onShadow ? '<button class="btn ghost sm" type="button" data-shadow>Повторить вслух</button>' : '') + '</div></section>';
+  if (fb.better && hf) h += '<details class="more" data-better><summary>Образец</summary><div class="better" style="margin-top:14px">' + esc(fb.better) + '</div><div class="row" style="margin-top:10px">' + T.sayBtn(fb.better, 'Listen') + '<button class="btn ghost sm" type="button" data-copy-better>Copy</button></div></details>';
+  else if (fb.better) h += '<section><p class="kicker">Образец</p><h2 class="disp">Образец</h2><div class="better" style="margin-top:14px">' + esc(fb.better) + '</div><div class="row" style="margin-top:10px">' + T.sayBtn(fb.better, 'Listen') + '<button class="btn ghost sm" type="button" data-copy-better>Copy</button>' + (opts.onShadow ? '<button class="btn ghost sm" type="button" data-shadow>Повторить вслух</button>' : '') + '</div></section>';
   if (fb.structure) h += '<div class="note b"><b>Структура.</b> ' + esc(fb.structure) + '</div>';
   if (fb.phrases.length) h += '<section><p class="kicker">Фразы</p><div class="list">' + fb.phrases.map((p, i) => '<div class="li"><div class="tx"><div class="en"><b>' + esc(p.en) + '</b></div><div class="ru">' + esc(p.ru) + '</div></div>' + T.sayBtn(p.en, '') + '<button class="btn ghost sm" type="button" data-save="' + i + '">+ В карточки</button></div>').join('') + '</div></section>';
   if (fb.next) h += '<div class="note"><b>В следующий раз.</b> ' + esc(fb.next) + '</div>';
   if (fb.pron) h += '<div class="note r"><b>Произношение.</b> ' + esc(fb.pron) + '</div>';
-  if (fb.corrected && opts.original) h += '<details class="more"><summary>Ваш текст с минимальными исправлениями</summary><p class="answer" style="margin-top:10px">' + T.diffHTML(opts.original, fb.corrected) + '</p></details>';
+  if (fb.corrected && opts.original) h += '<details class="more"><summary>Ваш текст с правками</summary><p class="answer" style="margin-top:10px">' + T.diffHTML(opts.original, fb.corrected) + '</p></details>';
   el.innerHTML = h;
   el.addEventListener('click', e => {
     const s = e.target.closest('[data-save]');
@@ -117,17 +117,17 @@ T.renderFeedback = function (host, fb, opts) {
 };
 
 /* outside Claude: a link to connect the free AI (the copied request can go to any AI chat) */
-T.claudeLinks = () => T.inClaude ? '' : (T.aiBlock() === 'no_key' ? '<a class="btn ghost" href="#ai">Подключить ИИ бесплатно</a>' : '');
-const copyLabel = () => T.inClaude ? 'Скопировать запрос для Claude' : 'Скопировать запрос для чата с ИИ';
+T.claudeLinks = () => T.inClaude ? '' : (T.aiBlock() === 'no_key' ? '<a class="btn ghost" href="#ai">Подключить ИИ</a>' : '');
+const copyLabel = () => 'Скопировать запрос';
 
 /* Shows the request in progress, then the feedback or a clear way forward. */
 T.feedbackFlow = function (host, o, opts) {
   opts = opts || {};
   host.innerHTML = '';
-  if (!o.text || T.words(o.text) < 3) { host.innerHTML = '<div class="note r">Слишком короткий ответ для разбора. Скажите или напишите хотя бы пару предложений.</div>'; return; }
+  if (!o.text || T.words(o.text) < 3) { host.innerHTML = '<div class="note r">Слишком короткий ответ.</div>'; return; }
   if (!T.aiReady()) {
     const box = document.createElement('div');
-    box.innerHTML = '<div class="note b"><b>Разбор от ' + T.aiName() + ' сейчас недоступен.</b> ' + esc(T.aiBlockMsg()) + ' Можно скопировать запрос и вставить его в любой чат с ИИ.</div><div class="row"><button class="btn" type="button" data-copy>' + copyLabel() + '</button>' + T.claudeLinks() + '</div>';
+    box.innerHTML = '<div class="note b"><b>Разбор недоступен.</b> ' + esc(T.aiBlockMsg()) + '</div><div class="row"><button class="btn" type="button" data-copy>' + copyLabel() + '</button>' + T.claudeLinks() + '</div>';
     T.$('[data-copy]', box).addEventListener('click', () => T.copyText(T.chatPrompt(o)));
     host.appendChild(box); return;
   }

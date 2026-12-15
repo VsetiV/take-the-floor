@@ -147,7 +147,9 @@ T.pic = {
 };
 
 /* ---------- small components ---------- */
-T.hero = (o) => '<header class="hero"><div class="rise"><p class="kicker">' + esc(o.kicker) + '</p><h1 class="disp">' + o.title + '</h1>' + (o.claim ? '<p class="claim">' + esc(o.claim) + '</p>' : '') + (o.extra || '') + '</div><div class="pic">' + (o.pic || '') + '</div></header>';
+/* v4: no English section label above the title when it only repeats the menu name; no arrow before titles */
+const plainKicker = k => (T.navItems || []).some(n => n[1].toLowerCase() === String(k || '').toLowerCase()) || /^(preferences|grammar|speaking|progress|drills|writing|texts|dictionary|cards|mistakes|review|shadowing|chunks|interpret|level test|ai talk|conversation|phrasebook)$/i.test(String(k || '').trim());
+T.hero = (o) => '<header class="hero"><div class="rise">' + (o.kicker && !plainKicker(o.kicker) ? '<p class="kicker">' + esc(o.kicker) + '</p>' : '') + '<h1 class="disp">' + String(o.title).replace(/^→\s*/, '') + '</h1>' + /* v4: no explanatory claim under titles */ (o.extra || '') + '</div><div class="pic">' + (o.pic || '') + '</div></header>';
 T.toast = function (msg, ms) {
   const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = msg;
   document.body.appendChild(el); setTimeout(() => el.remove(), ms || 2600);
@@ -219,6 +221,8 @@ const quietReason = r => !r || r === 'switched' || r === 'stopped';
 
 /* Speaking box: microphone (speech recognition in the app, or Claude's dictation), timer, live transcript,
    and the recording to listen to afterwards. */
+/* v4: the time and the limit in fixed-width digits, the limit smaller, so the timer never wraps or jumps */
+T.setTimerText = (tm, sec, limit) => { tm.innerHTML = '<b>' + T.fmtTime(sec) + '</b>' + (limit ? '<span class="lim"> / ' + T.fmtTime(limit) + '</span>' : ''); };
 T.speakBox = function (host, opts) {
   opts = opts || {};
   const el = document.createElement('div'); el.className = 'speakbox';
@@ -229,7 +233,7 @@ T.speakBox = function (host, opts) {
   if (opts.defer) T.deferBind(el, 'speak', opts.defer);
   const mic = T.$('.mic', el), tm = T.$('.tm', el), st = T.$('.st', el), ta = T.$('textarea', el), part = T.$('.partial', el), kb = T.$('.kb', el), me = T.$('[data-me]', el);
   let sec = 0, timer = null, started = 0, typedAt = 0, limit = opts.limit || 0, on = null, audio = null;
-  const tick = () => { sec = (Date.now() - started) / 1000 + base; tm.textContent = T.fmtTime(sec) + (limit ? ' / ' + T.fmtTime(limit) : ''); if (limit && sec >= limit) { stopTimer(); if (T.dictActiveFor(target)) T.dictStop(); if (opts.onLimit) opts.onLimit(); } };
+  const tick = () => { sec = (Date.now() - started) / 1000 + base; T.setTimerText(tm, sec, limit); if (limit && sec >= limit) { stopTimer(); if (T.dictActiveFor(target)) T.dictStop(); if (opts.onLimit) opts.onLimit(); } };
   let base = 0;
   function startTimer() { if (timer) return; started = Date.now(); timer = setInterval(tick, 250); }
   function stopTimer() { if (!timer) return; clearInterval(timer); timer = null; base = sec; }
@@ -288,7 +292,7 @@ T.speakBox = function (host, opts) {
     /* {n, sec} or null when the level was not measured (typed answer, browser engine) */
     get pauses() { return pz.ev >= 15 ? { n: pz.n, sec: Math.round(pz.sec) } : null; },
     stop() { stopTimer(); if (T.dictActiveFor(target)) return T.dictStop(); return Promise.resolve(); },
-    reset(newLimit) { stopTimer(); sec = 0; base = 0; ta.value = ''; part.textContent = ''; me.hidden = true; Object.assign(pz, { n: 0, sec: 0, ev: 0, quiet: 0, spoke: false }); if (newLimit != null) limit = newLimit; tm.textContent = '0:00' + (limit ? ' / ' + T.fmtTime(limit) : ''); },
+    reset(newLimit) { stopTimer(); sec = 0; base = 0; ta.value = ''; part.textContent = ''; me.hidden = true; Object.assign(pz, { n: 0, sec: 0, ev: 0, quiet: 0, spoke: false }); if (newLimit != null) limit = newLimit; T.setTimerText(tm, 0, limit); },
     startTimer, stopTimer,
     focus() { ta.focus(); }
   };
@@ -388,7 +392,12 @@ T.shell = function () {
   document.addEventListener('focusout', () => setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('kb'); }, 80));
   updateChrome();
   T.on('state', updateChromeSoon); T.on('sync', updateChrome);
-  window.addEventListener('hashchange', render);
+  /* v4: a short cross-fade between screens where the browser can do it */
+  window.addEventListener('hashchange', () => {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (document.startViewTransition && !calm) { try { document.startViewTransition(render); return; } catch (e) { /* fall through */ } }
+    render();
+  });
   render();
 };
 let chromeT = null;
@@ -404,7 +413,7 @@ function updateChrome() {
     '<div style="margin-top:6px">' + (T.inClaude ? 'Claude' : 'ИИ') + ' · ' + esc(T.modelName()) + ': <b>' + T.aiUsed() + '</b> из ' + T.aiLimit() + ' запросов</div><div style="margin-top:6px">Прогресс: ' + esc(sync) + '</div>';
   const rs = T.$('.railstat'); if (rs) rs.innerHTML = stat;
   const ss = T.$('.sheetstat'); if (ss) ss.innerHTML = stat;
-  const st = T.$('.topbar .st'); if (st) st.textContent = s + ' · ' + m + "'";
+  const st = T.$('.topbar .st'); if (st) { st.innerHTML = '<span class="tb-s" title="Дней подряд"><i aria-hidden="true"></i>' + s + '</span><span class="tb-m">' + m + '′</span>'; st.setAttribute('aria-label', s + ' ' + T.plural(s, 'день', 'дня', 'дней') + ' подряд, ' + m + ' мин сегодня'); }
 }
 function markNav() { const v = currentName(); T.$$('.nav a, .tabbar a, .snav a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); }
 function currentName() { const h = (location.hash || '').replace(/^#/, '').split(/[^a-z0-9-]/)[0]; return T.views[h] ? h : 'today'; }
@@ -418,6 +427,7 @@ function render() {
   const main = T.$('#main'); main.innerHTML = '';
   current = v;
   try { v.render(main); } catch (e) { console.error(e); main.innerHTML = '<div class="note r">Что-то пошло не так при открытии раздела. Обновите страницу.</div>'; }
+  if (T.afterRender) { try { T.afterRender(name); } catch (e) { console.error(e); } }
   markNav(); window.scrollTo(0, 0);
   const t = T.navItems.find(n => n[0] === name); document.title = 'Take the Floor' + (t && name !== 'today' ? ' · ' + t[1] : '');
 }

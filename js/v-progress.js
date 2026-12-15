@@ -50,8 +50,8 @@ function hbars(rows, unit) {
   const max = Math.max(1, ...rows.map(r => r.v));
   return '<div class="hbars">' + rows.map(r => '<div class="hbar"><span>' + esc(r.k) + '</span><span class="tr"><i style="width:' + Math.max(2, Math.round(r.v / max * 100)) + '%"></i></span><b>' + esc(r.v + (unit || '')) + '</b></div>').join('') + '</div>';
 }
-const table = (head, rows) => '<details class="more"><summary>Показать таблицей</summary><div style="overflow-x:auto;margin-top:8px"><table class="t"><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></details>';
-const section = (bar, title, sub, body) => '<section style="margin:0 0 40px"><div class="bar ' + bar + '" style="width:64px"></div><h2 class="disp">' + title + ' —</h2><p class="muted" style="margin:8px 0 16px">' + sub + '</p>' + body + '</section>';
+const table = (head, rows) => '<details class="more"><summary>Таблица</summary><div style="overflow-x:auto;margin-top:8px"><table class="t"><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></details>';
+const section = (bar, title, sub, body) => '<section style="margin:0 0 40px"><div class="bar ' + bar + '" style="width:64px"></div><h2 class="disp">' + title + '</h2>' + (sub ? '<p class="muted" style="margin:8px 0 16px">' + sub + '</p>' : '') + body + '</section>';
 
 function render(main) {
   const today = T.today();
@@ -59,7 +59,7 @@ function render(main) {
   const totalMin = Math.round(Object.values(T.S.days).reduce((s, d) => s + (d.sec || 0), 0) / 60);
   const known = Object.values(T.S.cards).filter(c => !c.off && T.known(c)).length;
   const tiles = [['r', T.streak(), T.plural(T.streak(), 'день подряд', 'дня подряд', 'дней подряд')], ['', totalMin, 'минут практики всего'], ['b', sum('words'), 'слов сказано вслух'], ['y', sum('interpret'), 'фраз переведено вслух'], ['r', sum('wwords'), 'слов написано'], ['b', known, 'фраз и терминов выучено']];
-  main.innerHTML = T.hero({ kicker: 'Progress', title: '→ Ваш<br>прогресс', claim: 'Цифры, которые важны для речи: сколько вы говорите, как быстро и насколько точно.', pic: T.pic.progress(last14) }) +
+  main.innerHTML = T.hero({ kicker: 'Progress', title: '→ Ваш<br>прогресс', pic: T.pic.progress(last14) }) +
     '<div class="stats">' + tiles.map(t => '<div class="stat"><div class="bar ' + t[0] + '"></div><div class="num">' + t[1] + '</div><p>' + esc(t[2]) + '</p></div>').join('') + '</div>' + (T.strandsHTML ? T.strandsHTML() : '') + '<div id="sections"></div>';
   const S = $('#sections', main);
 
@@ -73,9 +73,9 @@ function render(main) {
     if (act && !future) { const c = (T.S.days[d] || {}).c || {}; activeRows.push([fmtD(d), m + ' мин', String(c.review || 0), String(c.interpret || 0), String(c.speak || 0), String(c.write || 0)]); }
   }
   const cal = document.createElement('div');
-  cal.innerHTML = section('y', 'Календарь занятий', 'Последние 12 недель. Каждая клетка — день, цвет — минуты практики.',
+  cal.innerHTML = section('y', 'Календарь занятий', '',
     '<div class="calwrap"><div class="calday"><span>Пн</span><span></span><span>Ср</span><span></span><span>Пт</span><span></span><span>Вс</span></div><div class="cal2" role="img" aria-label="Календарь занятий за 12 недель">' + cells + '</div></div>' +
-    '<div class="legend"><span>меньше</span><span><i class="sw l0"></i><i class="sw l1"></i><i class="sw l2"></i><i class="sw l3"></i></span><span>больше: до 10, 10–24, от 25 минут</span></div>' +
+    '<div class="legend"><span>меньше</span><span><i class="sw l0"></i><i class="sw l1"></i><i class="sw l2"></i><i class="sw l3"></i></span><span>больше</span></div>' +
     (activeRows.length ? table(['День', 'Время', 'Карточки', 'Перевод', 'Речь', 'Письмо'], activeRows.reverse()) : ''));
   S.appendChild(cal);
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; cal.querySelector('.calwrap').appendChild(tip);
@@ -90,36 +90,36 @@ function render(main) {
   /* speaking speed */
   const sp = T.attemptsList('speak').filter(a => a.wpm && a.wpm < 260).slice(-30);
   const spd = document.createElement('div');
-  spd.innerHTML = section('r', 'Темп речи', 'Слов в минуту, последние ' + sp.length + ' ' + T.plural(sp.length, 'попытка', 'попытки', 'попыток') + ' говорения. Беглая речь начинается примерно со 100–120.', '<div id="c1"></div>');
+  spd.innerHTML = section('r', 'Темп речи', '', '<div id="c1"></div>');
   S.appendChild(spd);
   if (sp.length >= 2) {
     lineChart($('#c1', spd), sp.map(a => ({ y: a.wpm, x: new Date(a.created).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), v: a.wpm + ' слов/мин', tip: new Date(a.created).toLocaleDateString('ru-RU') + ' · ' + (a.title || '').slice(0, 60) })), { label: 'Темп речи по попыткам', lastLabel: p => p.y + ' сл/мин' });
     $('#c1', spd).insertAdjacentHTML('beforeend', table(['Дата', 'Задание', 'Слов', 'Время', 'Слов/мин'], sp.slice().reverse().map(a => [new Date(a.created).toLocaleDateString('ru-RU'), (a.title || '').slice(0, 70), String(a.words || 0), T.fmtTime(a.sec || 0), String(a.wpm)])));
-  } else $('#c1', spd).innerHTML = '<div class="empty">График появится после двух попыток в разделе Take the floor.</div>';
+  } else $('#c1', spd).innerHTML = '<div class="empty">Нужно две попытки.</div>';
 
   /* level */
   const lv = T.attemptsList().filter(a => (a.kind === 'speak' || a.kind === 'talk') && T.levelNum(a.level) != null).slice(-30);
   const lvd = document.createElement('div');
-  lvd.innerHTML = section('b', 'Уровень устной речи', 'Оценка ' + T.aiName() + ' по шкале CEFR для каждой попытки говорения и разговора.', '<div id="c2"></div>');
+  lvd.innerHTML = section('b', 'Уровень устной речи', '', '<div id="c2"></div>');
   S.appendChild(lvd);
   if (lv.length >= 2) {
     lineChart($('#c2', lvd), lv.map(a => ({ y: T.levelNum(a.level), x: new Date(a.created).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), v: a.level, tip: new Date(a.created).toLocaleDateString('ru-RU') + ' · ' + (a.title || '').slice(0, 60) })),
       { label: 'Уровень CEFR по попыткам', min: 1, max: 7, ticks: [[1, 'A2'], [3, 'B1'], [5, 'B2'], [7, 'C1']], lastLabel: p => T.levelName(p.y) });
-  } else $('#c2', lvd).innerHTML = '<div class="empty">Появится, когда ' + T.aiName() + ' оценит хотя бы две устные попытки.</div>';
+  } else $('#c2', lvd).innerHTML = '<div class="empty">Нужно две оценки.</div>';
 
   /* mistakes by type */
   const types = {};
   Object.values(T.S.cards).filter(c => c.deck === 'mistake' && !c.off).forEach(c => { const t = String((c.data || {}).type || 'other').toLowerCase(); const k = TYPE_RU[t] || (t.charAt(0).toUpperCase() + t.slice(1)); types[k] = (types[k] || 0) + 1; });
   const tr = Object.keys(types).map(k => ({ k, v: types[k] })).sort((a, b) => b.v - a.v).slice(0, 8);
   const mis = document.createElement('div');
-  mis.innerHTML = section('r', 'Типичные ошибки', 'Ошибки в вашей личной колоде по типам. Самый длинный столбец подсказывает, какую тему грамматики открыть.', tr.length ? hbars(tr) : '<div class="empty">Здесь появятся ваши типичные ошибки после первых разборов.</div>');
+  mis.innerHTML = section('r', 'Типичные ошибки', '', tr.length ? hbars(tr) : '<div class="empty">Пока пусто.</div>');
   S.appendChild(mis);
 
   /* grammar mastery */
   const gr = (T.grammar || []).filter(g => (T.S.gram[g.id] || {}).n).map(g => ({ k: g.title, v: T.S.gram[g.id].best || 0 })).sort((a, b) => b.v - a.v);
   const rest = (T.grammar || []).filter(g => !(T.S.gram[g.id] || {}).n).map(g => g.title);
   const gm = document.createElement('div');
-  gm.innerHTML = section('y', 'Грамматика', 'Лучший результат по каждой пройденной теме, в процентах. Тема считается освоенной от 85%.', (gr.length ? hbars(gr, '%') : '<div class="empty">Пройдите упражнения хотя бы по одной теме.</div>') + (rest.length ? '<p class="small muted" style="margin-top:12px">Ещё не начаты: ' + esc(rest.join(', ')) + '.</p>' : ''));
+  gm.innerHTML = section('y', 'Грамматика', '', (gr.length ? hbars(gr, '%') : '<div class="empty">Пока пусто.</div>') + (rest.length ? '<p class="small muted" style="margin-top:12px">Не начаты: ' + esc(rest.join(', ')) + '.</p>' : ''));
   S.appendChild(gm);
 }
 T.views.progress = { render };

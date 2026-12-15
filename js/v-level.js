@@ -1,6 +1,6 @@
 /* Level test A1–C2: grammar, vocabulary, reading, listening and speaking, about 20 minutes; any part can be skipped.
    Multiple-choice parts: at each level the share of right answers above chance (1 in 4) adds up to a score from 0 to 6
-   (A1 = 1 … C2 = 6). Speaking is rated by Claude when it is connected. The result is kept in the settings and tells
+   (A1 = 1 … C2 = 6). Speaking is rated by the AI when it is connected. The result is kept in the settings and tells
    Claude's feedback what the learner's level is. Items: data/level.js. */
 (function () {
 'use strict';
@@ -30,15 +30,15 @@ T.views.level = {
 function intro(main) {
   const last = T.set().levelTest, pick = {};
   PARTS.forEach(p => { pick[p[0]] = p[0] !== 'listening' || T.canSpeak(); });
-  main.innerHTML = T.hero({ kicker: 'Level test · A1–C2', title: 'Тест<br>уровня', claim: 'Пять частей: грамматика, лексика, чтение, аудирование и говорение. Около 20 минут. Если не знаете ответа — нажмите «Не знаю»: угадывание только портит результат.', pic: T.pic.level(last ? last.o : '') }) +
+  main.innerHTML = T.hero({ kicker: 'Level test · A1–C2', title: 'Тест<br>уровня', pic: T.pic.level(last ? last.o : '') }) +
     (last ? '<div class="card b"><p class="kicker" style="margin:0 0 6px">Прошлый результат · ' + esc(String(last.d || '').split('-').reverse().join('.')) + '</p><p style="margin:0"><b class="disp" style="font-size:28px">' + esc(last.o) + '</b> &nbsp;' +
       PARTS.filter(p => last.s && last.s[p[0]]).map(p => esc(p[1]) + ' ' + esc(last.s[p[0]])).join(' · ') + '</p></div>' : '') +
-    '<p class="kicker" style="margin:24px 0 8px">Какие части пройти</p><div class="chips" id="parts" role="group" aria-label="Части теста"></div>' +
+    '<p class="kicker" style="margin:24px 0 8px">Части</p><div class="chips" id="parts" role="group" aria-label="Части теста"></div>' +
     '<p class="small muted" id="pnote" style="margin:10px 0 0"></p><div class="row" style="margin-top:18px"><button type="button" class="btn red" id="go">Начать тест</button></div>';
   const draw = () => {
     $('#parts', main).innerHTML = PARTS.map(p => '<button type="button" class="chip" data-p="' + p[0] + '" aria-pressed="' + !!pick[p[0]] + '">' + p[1] + '</button>').join('');
     const n = PARTS.filter(p => pick[p[0]]).length;
-    $('#pnote', main).textContent = (!T.canSpeak() ? 'Аудирование здесь недоступно: браузер не умеет озвучивать текст. ' : '') + (pick.speaking ? 'Для говорения нужен микрофон; оценку даёт ' + T.aiName() + '.' : '') + (n ? '' : ' Выберите хотя бы одну часть.');
+    $('#pnote', main).textContent = (!T.canSpeak() ? 'Аудирование недоступно: нет озвучки.' : '') + (n ? '' : ' Выберите часть.');
     $('#go', main).disabled = !n;
   };
   $('#parts', main).addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; if (b.dataset.p === 'listening' && !T.canSpeak()) return; pick[b.dataset.p] = !pick[b.dataset.p]; draw(); });
@@ -120,11 +120,10 @@ function run(main, parts) {
     if (k >= list.length) { st.i++; return next(); }
     const it = list[k], order = T.shuffle(it[3].map((x, j) => j));
     let plays = 0;
-    const stg = frame('listening', (k + 1) + ' из ' + list.length, '<p class="small muted" style="margin:0 0 10px">Прослушайте фразу (можно два раза) и ответьте на вопрос. Текст не показывается.</p>' +
-      '<div class="row"><button type="button" class="btn blue" id="pl">' + T.icon.play + ' Прослушать</button><span class="small muted" id="pc"></span></div>' +
+    const stg = frame('listening', (k + 1) + ' из ' + list.length, '<div class="row"><button type="button" class="btn blue" id="pl">' + T.icon.play + ' Прослушать</button><span class="small muted" id="pc"></span></div>' +
       '<p class="prompt" lang="en" style="margin-top:16px">' + esc(it[2]) + '</p><div class="opts" lang="en">' + order.map((j, n) => '<button type="button" class="opt" data-j="' + j + '"><span class="tag o">' + (n + 1) + '</span>' + esc(it[3][j]) + '</button>').join('') + '</div>' +
       '<div class="row" style="margin-top:12px"><button type="button" class="btn ghost" data-j="-1">Не знаю</button></div>');
-    const play = async () => { if (plays >= 2) return; plays++; $('#pc', stg).textContent = plays >= 2 ? 'больше нельзя' : 'осталось: 1'; if (plays >= 2) $('#pl', stg).disabled = true; await T.speak(it[1], { rate: 0.95 }); };
+    const play = async () => { if (plays >= 2) return; plays++; $('#pc', stg).textContent = plays >= 2 ? '' : 'ещё раз: 1'; if (plays >= 2) $('#pl', stg).disabled = true; await T.speak(it[1], { rate: 0.95 }); };
     $('#pl', stg).addEventListener('click', play);
     const pickIt = j => { T.stopSpeak(); st.ans.listening.push({ lv: it[0], ok: j === it[4], q: it[2] + ' — «' + it[1] + '»', pick: j >= 0 ? it[3][j] : '', right: it[3][it[4]], why: '' }); doneN++; if (tooHard(list, k)) { doneN += list.length - k - 1; st.i++; return next(); } listening(k + 1); };
     stg.addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b) pickIt(+b.dataset.j); });
@@ -134,7 +133,7 @@ function run(main, parts) {
     const list = D().speaking || [];
     if (k >= list.length) { st.i++; return next(); }
     const t = list[k];
-    const stg = frame('speaking', (k + 1) + ' из ' + list.length, '<p class="prompt" lang="en">' + esc(t.prompt) + '</p><p class="small muted" style="margin:-4px 0 12px">' + esc(t.ru) + ' Говорите ' + (t.sec >= 90 ? 'полторы минуты' : 'минуту') + '; можно и печатать.</p>' +
+    const stg = frame('speaking', (k + 1) + ' из ' + list.length, '<p class="prompt" lang="en">' + esc(t.prompt) + '</p><p class="small muted" style="margin:-4px 0 12px">' + esc(t.ru) + '</p>' +
       '<div id="sb"></div><div class="row" style="margin-top:12px"><button type="button" class="btn red" id="sd">Готово</button></div>');
     const sb = T.speakBox($('#sb', stg), { limit: t.sec, big: true });
     $('#sd', stg).addEventListener('click', async () => {
@@ -166,11 +165,11 @@ function results(main, st) {
     const o = overall(), ol = T.levelLabel(o);
     const rows = PARTS.filter(p => lab[p[0]] || (p[0] === 'speaking' && spoken.length)).map(p => '<div class="hbar"><span>' + esc(p[1]) + '</span><span class="tr"><i style="width:' + Math.round(((s[p[0]] || 0) / 6) * 100) + '%;background:var(--' + (p[0] === 'speaking' ? 'red' : 'blue') + ')"></i></span><b>' + esc(String(lab[p[0]] || (aiOk ? '…' : '—')).replace('ниже ', '<')) + '</b></div>').join('');
     const weak = Object.keys(s).sort((a, b) => s[a] - s[b])[0];
-    const TIP = { grammar: ['#grammar', 'Грамматика: начните с тем своего уровня и тренажёров.'], vocab: ['#cards', 'Лексика: каждый день по 10–20 новых слов в «Карточках».'], reading: ['#texts', 'Чтение: статья дня в «Текстах», с переводом слов по нажатию.'], listening: ['#shadow', 'Аудирование: Shadowing — слушать и повторять за диктором.'], speaking: ['#speak', 'Говорение: «Take the floor» — короткие выступления с разбором.'] };
-    $('#rhead', main).innerHTML = T.hero({ kicker: 'Level test · результат', title: ol === '—' ? (spoken.length ? 'Говорение' : 'Нет<br>ответов') : esc(ol), claim: ol === '—' ? (!spoken.length ? 'Вы пропустили все части. Попробуйте ещё раз.' : aiOk ? 'Ваши устные ответы оценивает ' + T.aiName() + ': уровень появится ниже.' : 'Устную часть оценивает ' + T.aiName() + ', а сейчас он недоступен. Подключите ' + T.aiName() + ' (меню ☰ → AI) и пройдите говорение ещё раз или скопируйте запрос ниже в чат с ' + T.aiName() + '.') : 'Общий уровень по пройденным частям. Это ориентир, а не экзамен: тест короткий, а погрешность — примерно полуровня.', pic: T.pic.level(ol === '—' ? '' : ol) }) +
+    const TIP = { grammar: ['#grammar', 'Тренажёры и темы'], vocab: ['#cards', 'Карточки каждый день'], reading: ['#texts', 'Статья дня'], listening: ['#shadow', 'Shadowing'], speaking: ['#speak', 'Take the floor'] };
+    $('#rhead', main).innerHTML = T.hero({ kicker: 'Level test · результат', title: ol === '—' ? (spoken.length ? 'Говорение' : 'Нет<br>ответов') : esc(ol), pic: T.pic.level(ol === '—' ? '' : ol) }) +
       (rows ? '<div class="hbars" style="margin:0 0 20px">' + rows + '</div>' : '') +
-      (kept().length ? '<p class="small muted" style="margin:-8px 0 18px">В общем уровне учтены прошлые результаты: ' + kept().map(k => esc(PART_RU[k]) + ' ' + esc(prevS[k])).join(', ') + ' (' + esc(String(prev.d || '').split('-').reverse().join('.')) + ').</p>' : '') +
-      (weak && TIP[weak] ? '<div class="note b">Что подтянуть первым — <b>' + esc(PART_RU[weak]) + '</b>. ' + esc(TIP[weak][1]) + ' <a href="' + TIP[weak][0] + '">Открыть</a></div>' : '');
+      (kept().length ? '<p class="small muted" style="margin:-8px 0 18px">Прошлые результаты: ' + kept().map(k => esc(PART_RU[k]) + ' ' + esc(prevS[k])).join(', ') + ' (' + esc(String(prev.d || '').split('-').reverse().join('.')) + ').</p>' : '') +
+      (weak && TIP[weak] ? '<div class="note b">Слабее всего — <b>' + esc(PART_RU[weak]) + '</b>. ' + esc(TIP[weak][1]) + ' <a href="' + TIP[weak][0] + '">Открыть</a></div>' : '');
   };
   main.innerHTML = '<div id="rhead"></div><div id="spk"></div><div id="rev"></div><div class="row" style="margin-top:22px"><button type="button" class="btn red" id="again">Пройти ещё раз</button><a class="btn ghost" href="#today">К плану</a></div>';
   draw(); save(); T.log('level');

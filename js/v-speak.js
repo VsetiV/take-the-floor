@@ -31,7 +31,7 @@ T.speakTask = function (main, task, back) {
   let side = '', notes = '';
   main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">' + esc(task.label || KIND[task.kind] || '') + (prev.length ? ' · попытка ' + (prev.length + 1) : '') + '</p><button class="btn ghost sm" id="back" type="button">← ' + esc(back.label) + '</button></div>' +
     '<div id="flow"></div><div class="stage r rise"><p class="prompt">' + esc(task.prompt) + '</p>' +
-    (task.points ? '<p class="kicker">Расскажите о том, что</p><ul class="points">' + task.points.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
+    (task.points ? '<p class="kicker">План</p><ul class="points">' + task.points.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
     (task.pro ? '<div class="seg" id="side" style="margin:4px 0 14px"><button type="button" data-s="for" aria-pressed="false">For · За</button><button type="button" data-s="against" aria-pressed="false">Against · Против</button></div><div id="args"></div>' : '') +
     '<div class="row" style="margin-top:14px">' + T.sayBtn(task.prompt, 'Listen') + '</div></div>' +
     '<div id="prep"></div><div id="sp"></div><div id="res"></div><div id="rep"></div>';
@@ -43,7 +43,7 @@ T.speakTask = function (main, task, back) {
       const b = e.target.closest('[data-s]'); if (!b) return; side = b.dataset.s;
       T.$$('#side button', main).forEach(x => x.setAttribute('aria-pressed', x === b));
       const args = side === 'for' ? task.pro : task.con;
-      $('#args', main).innerHTML = '<p class="kicker">Возможные аргументы</p><ul class="points">' + args.map(a => '<li>' + esc(a) + '</li>').join('') + '</ul>';
+      $('#args', main).innerHTML = '<p class="kicker">Аргументы</p><ul class="points">' + args.map(a => '<li>' + esc(a) + '</li>').join('') + '</ul>';
     });
   }
   const prep = $('#prep', main), sp = $('#sp', main), res = $('#res', main), rep = $('#rep', main);
@@ -54,8 +54,8 @@ T.speakTask = function (main, task, back) {
   /* 1. preparation: time to plan, keywords only, the blocks to use */
   let left = task.prep || PREP[task.kind] || 30;
   prep.innerHTML = '<div class="card y"><p class="kicker">Шаг 1 · подготовка</p><div class="row" style="justify-content:space-between"><div class="timerbig" id="pt">' + T.fmtTime(left) + '</div><button class="btn red" id="skip" type="button">Начать говорить</button></div>' +
-    '<p class="hint" style="margin-top:10px">Продумайте 3–4 пункта и первую фразу. Запишите только ключевые слова, не предложения.</p><input type="text" id="notes" placeholder="Ключевые слова: cause, two examples, my view…" aria-label="Заметки" autocomplete="off" spellcheck="false">' +
-    '<p class="kicker" style="margin-top:14px">Блоки, которые стоит вставить</p>' + chunkList(null, false) + '<div class="row" style="margin-top:10px">' + T.deferBtn('speak') + '</div></div>';
+    '<input type="text" id="notes" placeholder="Ключевые слова: cause, two examples, my view…" aria-label="Заметки" autocomplete="off" spellcheck="false">' +
+    '<p class="kicker" style="margin-top:14px">Блоки</p>' + chunkList(null, false) + '<div class="row" style="margin-top:10px">' + T.deferBtn('speak') + '</div></div>';
   const iv = setInterval(() => { left--; const el = $('#pt', prep); if (!el) { clearInterval(iv); return; } el.textContent = T.fmtTime(Math.max(0, left)); if (left <= 0) { clearInterval(iv); go(true); } }, 1000);
   $('#skip', prep).addEventListener('click', () => { clearInterval(iv); go(false); });
   T.deferBind(prep, 'speak', dinfo, () => { clearInterval(iv); back.go(); });
@@ -65,10 +65,10 @@ T.speakTask = function (main, task, back) {
   function go(timeUp) {
     const ni = $('#notes', prep); notes = ni ? ni.value.trim() : notes;
     step(1);
-    prep.innerHTML = (timeUp ? '<p class="note">Время подготовки вышло: нажмите микрофон и говорите.</p>' : '') + (notes ? '<p class="small muted">Ваши заметки: <b>' + esc(notes) + '</b></p>' : '') +
+    prep.innerHTML = (timeUp ? '<p class="note">Время вышло.</p>' : '') + (notes ? '<p class="small muted"><b>' + esc(notes) + '</b></p>' : '') +
       '<div class="chips" style="margin:0 0 10px">' + targets.map(t => '<span class="tag y" lang="en">' + esc(t.en) + '</span>').join('') + '</div>';
     sp.innerHTML = '<div class="stage"><p class="kicker">Шаг 2 · говорите</p><div id="sb"></div><div class="row" style="margin-top:14px"><button class="btn red" id="done" type="button">Готово</button><button class="btn ghost" id="reset" type="button">Начать заново</button></div></div>';
-    sb = T.speakBox($('#sb', sp), { defer: dinfo, limit: task.limit, big: true, onLimit: () => { T.toast('Время вышло. Нажмите «Готово».'); const d = $('#done', sp); if (d) d.focus(); } });
+    sb = T.speakBox($('#sb', sp), { defer: dinfo, limit: task.limit, big: true, onLimit: () => { T.toast('Время вышло.'); const d = $('#done', sp); if (d) d.focus(); } });
     $('#done', sp).addEventListener('click', done1);
     $('#reset', sp).addEventListener('click', () => { sb.stop(); sb.reset(); });
   }
@@ -78,7 +78,7 @@ T.speakTask = function (main, task, back) {
     if (fin1) return;
     await sb.stop();
     const x = measure(sb);
-    if (x.words < 3) { T.toast('Пока нечего разбирать: скажите хотя бы пару предложений.'); return; }
+    if (x.words < 3) { T.toast('Скажите пару предложений.'); return; }
     fin1 = true; x1 = x; T.undefer(dinfo.id); T.$$('#sp button', main).forEach(b => { b.disabled = true; }); sb.ta.readOnly = true;
     a1 = T.addAttempt({ kind: 'speak', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: x.text.slice(0, 4000), sec: x.sec, words: x.words, wpm: x.wpm, pz: x.pauses ? x.pauses.n : null, side });
     T.log('speak'); T.log('words', x.words);
@@ -90,8 +90,8 @@ T.speakTask = function (main, task, back) {
     step(2);
     const last = prev[prev.length - 1];
     res.innerHTML = '<p class="kicker" style="margin-top:22px">Шаг 3 · образец</p>' + T.fluStats(x1, last && last.wpm ? { words: last.words, wpm: last.wpm } : null) +
-      '<section><h2 class="disp">Блоки из образца —</h2><p class="small muted" style="margin:6px 0 10px">✓ — блок уже прозвучал в вашем ответе. Прослушайте примеры и повторите их вслух: во второй попытке вставьте хотя бы два блока.</p><div id="chl">' + chunkList(x1.text, true) + '</div></section>' +
-      '<div id="fb"></div><div class="row" id="next" style="margin-top:22px"><button class="btn red" id="again2" type="button">Шаг 4: повторить с блоками →</button><button class="btn ghost" id="other" type="button">' + esc(back.label) + '</button></div>';
+      '<section><h2 class="disp">Блоки из образца</h2><div id="chl">' + chunkList(x1.text, true) + '</div></section>' +
+      '<div id="fb"></div><div class="row" id="next" style="margin-top:22px"><button class="btn red" id="again2" type="button">Повторить →</button><button class="btn ghost" id="other" type="button">' + esc(back.label) + '</button></div>';
     const fbHost = $('#fb', res);
     const o = { mode: 'speak', task: task.prompt + (side ? ' (the learner argues ' + side + ' the motion)' : '') + (task.ctx ? '\n' + task.ctx : ''), text: x1.text, sec: x1.sec, words: x1.words, wpm: x1.wpm };
     const opts = { label: T.aiName() + ' читает ваш ответ…', onShadow: shadowModal, onResult: fb => {
@@ -101,7 +101,7 @@ T.speakTask = function (main, task, back) {
     } };
     if (T.aiReady() && T.set().autoCheck) T.feedbackFlow(fbHost, o, opts);
     else if (T.aiReady()) { fbHost.innerHTML = '<button class="btn" type="button">Разбор и образец от ' + esc(T.aiName()) + '</button>'; T.$('button', fbHost).addEventListener('click', () => T.feedbackFlow(fbHost, o, opts)); }
-    else fbHost.innerHTML = '<p class="small muted">' + (T.inClaude ? '' : 'С подключённым ИИ здесь будет ещё и разбор ошибок с сильной версией вашего ответа. <a href="#ai">Подключить бесплатно</a>') + '</p>';
+    else fbHost.innerHTML = '<p class="small muted">' + (T.inClaude ? '' : '<a href="#ai">Подключить ИИ</a>') + '</p>';
     $('#again2', res).addEventListener('click', retry);
     $('#other', res).addEventListener('click', () => back.go());
   }
@@ -110,23 +110,23 @@ T.speakTask = function (main, task, back) {
   function retry() {
     step(3); T.stopSpeak();
     $('#next', res).remove();
-    rep.innerHTML = '<div class="stage b rise" style="margin-top:22px"><p class="kicker">Шаг 4 · повтор</p><h2 class="disp">Та же тема ещё раз —</h2><p style="margin:8px 0 10px">Цель: вставить минимум два блока, говорить быстрее' + (x1.pauses ? ' и с меньшим числом пауз (было ' + x1.pauses.n + ')' : '') + '. Было ' + (x1.wpm || '—') + ' слов в минуту.</p>' +
+    rep.innerHTML = '<div class="stage b rise" style="margin-top:22px"><p class="kicker">Шаг 4 · повтор</p><h2 class="disp">Та же тема ещё раз</h2><p style="margin:8px 0 10px">Было: ' + (x1.wpm || '—') + ' слов/мин' + (x1.pauses ? ', пауз ' + x1.pauses.n : '') + '</p>' +
       '<div class="chips" style="margin:0 0 10px">' + targets.map(t => '<span class="tag y" lang="en">' + esc(t.en) + '</span>').join('') + '</div><div id="sb2"></div><div class="row" style="margin-top:14px"><button class="btn red" id="done2" type="button">Готово: сравнить</button></div></div><div id="cmp"></div>';
-    const sb2 = T.speakBox($('#sb2', rep), { defer: dinfo, limit: task.limit, big: true, onLimit: () => { T.toast('Время вышло. Нажмите «Готово: сравнить».'); } });
+    const sb2 = T.speakBox($('#sb2', rep), { defer: dinfo, limit: task.limit, big: true, onLimit: () => { T.toast('Время вышло.'); } });
     let fin2 = false;
     rep.scrollIntoView({ block: 'start', behavior: 'smooth' });
     $('#done2', rep).addEventListener('click', async () => {
       if (fin2) return;
       await sb2.stop();
       const x2 = measure(sb2);
-      if (x2.words < 3) { T.toast('Скажите хотя бы пару предложений.'); return; }
+      if (x2.words < 3) { T.toast('Скажите пару предложений.'); return; }
       fin2 = true; $('#done2', rep).disabled = true; sb2.ta.readOnly = true; T.undefer(dinfo.id);
       const a2 = T.addAttempt({ kind: 'speak', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: x2.text.slice(0, 4000), sec: x2.sec, words: x2.words, wpm: x2.wpm, pz: x2.pauses ? x2.pauses.n : null, side, rep: 2 });
       T.log('speak2'); T.log('words', x2.words);
       const gain = x1.wpm && x2.wpm ? Math.round((x2.wpm - x1.wpm) / x1.wpm * 100) : 0, goal = x2.chunks[0] >= Math.min(2, targets.length);
       const cmp = $('#cmp', rep);
       cmp.innerHTML = '<div class="rise"><p class="kicker" style="margin-top:22px">Вторая попытка против первой</p><h2 class="disp">' + (goal ? 'Цель достигнута —' : gain > 0 ? 'Темп вырос на ' + gain + '% —' : 'Готово —') + '</h2>' + T.fluStats(x2, x1) +
-        '<div id="chl2">' + chunkList(x2.text, false) + '</div><p class="small muted">' + (goal ? 'Блоки прозвучали в речи: так они переходят из «знаю» в «говорю».' : 'Блоков пока меньше двух. Повторите задание ещё раз: с каждой попыткой они встают на место.') + '</p>' +
+        '<div id="chl2">' + chunkList(x2.text, false) + '</div>' +
         '<div id="fb2"></div><div class="row" style="margin-top:18px">' + (T.aiReady() ? '<button class="btn" id="fbb2" type="button">Разбор второй попытки</button>' : '') + '<button class="btn red" id="again" type="button">Ещё раз эту же тему</button><button class="btn ghost" id="other2" type="button">' + esc(back.label) + '</button></div></div>';
       const fb2 = $('#fbb2', cmp);
       if (fb2) fb2.addEventListener('click', () => { fb2.remove(); T.feedbackFlow($('#fb2', cmp), { mode: 'speak', task: task.prompt, text: x2.text, sec: x2.sec, words: x2.words, wpm: x2.wpm }, { onShadow: shadowModal, onResult: fb => { a2.level = fb.level; a2.scores = fb.scores; a2.fb = fb; T.touch('attempts', a2.id); } }); });
@@ -137,7 +137,7 @@ T.speakTask = function (main, task, back) {
 };
 
 function shadowModal(text) {
-  T.modal('<p class="kicker">Образец</p><h2 class="disp">Прочитайте вслух —</h2><p class="hint" style="margin-top:10px">Прослушайте, затем прочитайте вслух два раза в том же темпе. После этого повторите задание: вторая попытка почти всегда лучше.</p><div class="better">' + esc(text) + '</div>' +
+  T.modal('<p class="kicker">Образец</p><h2 class="disp">Прочитайте вслух</h2><div class="better">' + esc(text) + '</div>' +
     '<div class="row" style="margin-top:14px">' + T.sayBtn(text, 'Listen') + '<button class="btn ghost sm" type="button" data-say="' + esc(text) + '" data-rate="0.8">Медленно</button><button class="btn sm" type="button" data-close>Закрыть</button></div>');
 }
 
@@ -153,8 +153,8 @@ function sprintRun(main, topic, short, back) {
   round();
   function round() {
     closing = false;
-    rd.innerHTML = '<div class="stage"><p class="kicker">Раунд ' + (r + 1) + ' из 3 · ' + T.fmtTime(lims[r]) + '</p><h2 class="disp">' + ['Расскажите всё, что можете', 'То же самое, но быстрее', 'Ещё быстрее и увереннее'][r] + ' —</h2>' +
-      '<p style="margin-top:10px">' + ['Не останавливайтесь, даже если ошибаетесь. Главное — говорить без пауз.', 'Тот же рассказ, меньше времени. Уберите лишнее, говорите быстрее.', 'Финальный раунд: самые удачные фразы, максимальный темп.'][r] + '</p><div id="sb"></div><div class="row" style="margin-top:14px"><button class="btn red" id="fin" type="button">Закончить раунд</button></div></div>';
+    rd.innerHTML = '<div class="stage"><p class="kicker">Раунд ' + (r + 1) + ' из 3 · ' + T.fmtTime(lims[r]) + '</p><h2 class="disp">' + ['Расскажите всё', 'Быстрее', 'Ещё быстрее'][r] + '</h2>' +
+      '<div id="sb"></div><div class="row" style="margin-top:14px"><button class="btn red" id="fin" type="button">Закончить раунд</button></div></div>';
     sb = T.speakBox($('#sb', rd), { defer: { id: 'sprint:' + topic.id, view: 'speak', ref: { sprint: topic, short }, title: '4/3/2: ' + String(topic.prompt).slice(0, 110), then: () => back.go() }, limit: lims[r], big: true, onLimit: finishRound });
     $('#fin', rd).addEventListener('click', finishRound);
   }
@@ -166,7 +166,7 @@ function sprintRun(main, topic, short, back) {
     r++;
     if (r < 3) {
       const x = rounds[r - 1];
-      rd.innerHTML = '<div class="card y rise"><p class="kicker">Раунд ' + r + ' готов</p><div class="stats"><div class="stat"><div class="num">' + x.words + '</div><p>слов</p></div><div class="stat"><div class="num">' + (x.wpm || '—') + '</div><p>слов в минуту</p></div>' + (x.pz != null ? '<div class="stat"><div class="num">' + x.pz + '</div><p>пауз дольше секунды</p></div>' : '') + '</div><p>Следующий раунд: то же самое за ' + T.fmtTime(lims[r]) + '.</p><button class="btn red" id="nx" type="button">Начать раунд ' + (r + 1) + '</button></div>';
+      rd.innerHTML = '<div class="card y rise"><p class="kicker">Раунд ' + r + ' готов</p><div class="stats"><div class="stat"><div class="num">' + x.words + '</div><p>слов</p></div><div class="stat"><div class="num">' + (x.wpm || '—') + '</div><p>слов в минуту</p></div>' + (x.pz != null ? '<div class="stat"><div class="num">' + x.pz + '</div><p>пауз дольше секунды</p></div>' : '') + '</div><button class="btn red" id="nx" type="button">Начать раунд ' + (r + 1) + '</button></div>';
       $('#nx', rd).addEventListener('click', round);
     } else results();
   }
@@ -177,7 +177,7 @@ function sprintRun(main, topic, short, back) {
     const gain = rounds[0].wpm ? Math.round((last.wpm - rounds[0].wpm) / rounds[0].wpm * 100) : 0;
     rd.innerHTML = '<div class="rise"><p class="kicker">Итог спринта</p><h2 class="disp">' + (gain > 0 ? 'Темп вырос на ' + gain + '% —' : 'Спринт завершён —') + '</h2>' +
       '<div class="hbars" style="margin:18px 0">' + rounds.map((x, i) => '<div class="hbar"><span>Раунд ' + (i + 1) + ' · ' + T.fmtTime(lims[i]) + '</span><span class="tr"><i style="width:' + Math.round(x.wpm / max * 100) + '%;background:' + ['var(--yellow)', 'var(--blue)', 'var(--red)'][i] + '"></i></span><b>' + x.wpm + '</b></div>').join('') + '</div>' +
-      '<p class="muted small">Слов в минуту по раундам. Всего сказано ' + totalW + ' слов.' + (rounds.every(x => x.pz != null) ? ' Пауз дольше секунды: ' + rounds.map(x => x.pz).join(' → ') + '.' : '') + '</p><div id="fb"></div><div class="row" style="margin-top:20px"><button class="btn red" id="fbb" type="button">Разбор последнего раунда</button><button class="btn ghost" id="bk" type="button">' + esc(back.label) + '</button></div></div>';
+      '<p class="muted small">Слов: ' + totalW + (rounds.every(x => x.pz != null) ? ' · пауз: ' + rounds.map(x => x.pz).join(' → ') : '') + '</p><div id="fb"></div><div class="row" style="margin-top:20px"><button class="btn red" id="fbb" type="button">Разбор последнего раунда</button><button class="btn ghost" id="bk" type="button">' + esc(back.label) + '</button></div></div>';
     $('#bk', rd).addEventListener('click', () => back.go());
     $('#fbb', rd).addEventListener('click', e => {
       e.target.remove();
@@ -215,7 +215,7 @@ function speakHome(main, tab) {
   const tries = {}; T.attemptsList('speak').forEach(a => { tries[a.task] = (tries[a.task] || 0) + 1; });
   const back = { label: 'Все темы', go: () => speakHome(main, tab) };
   const dom = T.set().domain || '', Q = T.byDomain(T.questions, dom), L = T.byDomain(T.longTurns, dom), D = T.byDomain(T.debates, dom);
-  main.innerHTML = T.hero({ kicker: 'Speaking', title: '→ Take<br>the floor', claim: 'Каждое задание идёт по шагам: подготовка, ответ по таймеру, образец с готовыми блоками, повтор той же темы. Вторая попытка — главный шаг: блоки и исправления закрепляются в речи.', pic: T.pic.speak(bestWpm()) }) +
+  main.innerHTML = T.hero({ kicker: 'Speaking', title: '→ Take<br>the floor', pic: T.pic.speak(bestWpm()) }) +
     '<div class="tabs" role="tablist">' + [['q', 'Questions'], ['long', 'Long turn'], ['debate', 'Debate'], ['uni', 'University'], ['sprint', '4/3/2 Sprint'], ['hist', 'История']].map(t => '<button role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>').join('') + '</div>' +
     (tab === 'hist' || tab === 'uni' ? '' : '<div id="domh" style="margin-bottom:16px">' + T.domainSeg() + '</div>') + '<div id="pane"></div>';
   main.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) speakHome(main, b.dataset.tab); });
@@ -223,35 +223,35 @@ function speakHome(main, tab) {
   const pane = $('#pane', main);
   const mark = id => tries[id] ? '<span class="tag b">' + tries[id] + '×</span>' : '';
   if (tab === 'q') {
-    pane.innerHTML = '<div class="row" style="margin-bottom:14px"><button class="btn red" id="rnd" type="button">Случайный вопрос</button><span class="muted small">45 секунд на ответ: мнение, причина, пример.</span></div><div class="list">' +
+    pane.innerHTML = '<div class="row" style="margin-bottom:14px"><button class="btn red" id="rnd" type="button">Случайный вопрос</button></div><div class="list">' +
       Q.map((q, i) => '<button type="button" class="li tile" data-i="' + i + '" style="background:none;border-bottom:1px solid var(--line)"><span class="tx en">' + esc(q[1]) + '</span>' + mark(q[0]) + '</button>').join('') + '</div>';
     pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) T.speakTask(main, taskFrom('q', Q[+b.dataset.i]), back); });
     $('#rnd', pane).addEventListener('click', () => { const fresh = Q.filter(q => !tries[q[0]]); T.speakTask(main, taskFrom('q', T.pick(fresh.length ? fresh : Q)), back); });
   } else if (tab === 'long') {
-    pane.innerHTML = '<p class="muted">Минута на подготовку, две минуты на рассказ по плану. Это формат IELTS Part 2 и короткого доклада на семинаре.</p><div class="grid">' +
+    pane.innerHTML = '<div class="grid">' +
       L.map((l, i) => '<button type="button" class="card tile' + ['r', 'b', 'y'][i % 3] + '" data-i="' + i + '"><span class="row" style="justify-content:space-between;width:100%"><b class="disp" style="font-size:17px">' + esc(l.title) + '</b>' + mark(l.id) + '</span><span class="muted">' + esc(l.prompt) + '</span></button>').join('') + '</div>';
     pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) T.speakTask(main, taskFrom('long', L[+b.dataset.i]), back); });
   } else if (tab === 'debate') {
-    pane.innerHTML = '<p class="muted">Выберите сторону и защищайте её 90 секунд: тезис, два аргумента, пример, вывод.</p><div class="list">' +
+    pane.innerHTML = '<div class="list">' +
       D.map((d, i) => '<button type="button" class="li tile" data-i="' + i + '" style="background:none;border-bottom:1px solid var(--line)"><span class="tx en">' + esc(d.motion) + '</span>' + mark(d.id) + '</button>').join('') + '</div>';
     pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) T.speakTask(main, taskFrom('debate', D[+b.dataset.i]), back); });
   } else if (tab === 'uni') {
-    pane.innerHTML = '<p class="muted">Короткие форматы из вузовских курсов английского для политологов и международников: брифинг за минуту, объяснение термина, краткое изложение, ответ на вопрос после доклада. Каждое задание идёт по шагам: подготовка → ответ → образец → повтор.</p><div class="list">' +
+    pane.innerHTML = '<div class="list">' +
       UNI.map((x, i) => '<button type="button" class="li tile" data-i="' + i + '" style="background:none;border-bottom:1px solid var(--line)"><span class="tx"><span class="tag ' + ({ brief: 'r', explain: 'b', sum: 'y', qa: 'o' })[x[1]] + '">' + esc(UNI_T[x[1]][0]) + '</span><br><span class="en">' + esc(x[2]) + '</span></span>' + mark(x[0]) + '</button>').join('') + '</div>';
     pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) T.speakTask(main, uniTask(UNI[+b.dataset.i]), back); });
   } else if (tab === 'sprint') {
     let short = true;
     const sq = T.questions.filter(q => !T.isG(q)).slice(0, 18).concat(T.questions.filter(T.isG).slice(0, 12));
     const topics = L.map(l => ({ id: 'sp-' + l.id, prompt: l.prompt, points: l.points })).concat(T.byDomain(sq, dom).map(q => ({ id: 'sp-' + q[0], prompt: q[1] })));
-    pane.innerHTML = '<div class="card r"><h3>Как это работает</h3><p>Одну и ту же тему вы рассказываете три раза подряд, каждый раз за меньшее время. Содержание уже готово, поэтому мозг тратит силы на скорость и связность. Это одна из самых проверенных техник развития беглости.</p>' +
-      '<div class="seg" id="len" style="margin-top:8px"><button type="button" data-l="1" aria-pressed="true">2 / 1,5 / 1 мин</button><button type="button" data-l="0" aria-pressed="false">4 / 3 / 2 мин</button></div><div class="row" style="margin-top:16px"><button class="btn red" id="rnd" type="button">Случайная тема</button></div></div>' +
+    pane.innerHTML = '<div class="card r">' +
+      '<div class="seg" id="len"><button type="button" data-l="1" aria-pressed="true">2 / 1,5 / 1 мин</button><button type="button" data-l="0" aria-pressed="false">4 / 3 / 2 мин</button></div><div class="row" style="margin-top:16px"><button class="btn red" id="rnd" type="button">Случайная тема</button></div></div>' +
       '<div class="list">' + topics.map((t, i) => '<button type="button" class="li tile" data-i="' + i + '" style="background:none;border-bottom:1px solid var(--line)"><span class="tx en">' + esc(t.prompt) + '</span>' + mark(t.id) + '</button>').join('') + '</div>';
     $('#len', pane).addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; short = b.dataset.l === '1'; T.$$('#len button', pane).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) sprintRun(main, topics[+b.dataset.i], short, back); });
     $('#rnd', pane).addEventListener('click', () => sprintRun(main, T.pick(topics), short, back));
   } else {
     const list = T.attemptsList().filter(a => a.kind === 'speak' || a.kind === 'write' || a.kind === 'talk').reverse().slice(0, 60);
-    pane.innerHTML = list.length ? '<div class="list">' + list.map(a => '<button type="button" class="li tile" data-a="' + esc(a.id) + '" style="background:none;border-bottom:1px solid var(--line)"><span class="dot ' + (a.kind === 'write' ? 'y' : a.kind === 'talk' ? 'b' : 'r') + '" style="width:40px;height:40px;font-size:12px">' + esc(a.level || '·') + '</span><span class="tx"><span class="en">' + esc(a.title || '') + '</span><br><span class="small muted">' + new Date(a.created).toLocaleDateString('ru-RU') + ' · ' + (a.words || 0) + ' слов' + (a.wpm ? ' · ' + a.wpm + ' слов/мин' : '') + '</span></span></button>').join('') + '</div>' : '<div class="empty">Здесь будут ваши попытки с разбором.</div>';
+    pane.innerHTML = list.length ? '<div class="list">' + list.map(a => '<button type="button" class="li tile" data-a="' + esc(a.id) + '" style="background:none;border-bottom:1px solid var(--line)"><span class="dot ' + (a.kind === 'write' ? 'y' : a.kind === 'talk' ? 'b' : 'r') + '" style="width:40px;height:40px;font-size:12px">' + esc(a.level || '·') + '</span><span class="tx"><span class="en">' + esc(a.title || '') + '</span><br><span class="small muted">' + new Date(a.created).toLocaleDateString('ru-RU') + ' · ' + (a.words || 0) + ' слов' + (a.wpm ? ' · ' + a.wpm + ' слов/мин' : '') + '</span></span></button>').join('') + '</div>' : '<div class="empty">Пока пусто.</div>';
     pane.addEventListener('click', e => {
       const b = e.target.closest('[data-a]'); if (!b) return; const a = T.S.attempts[b.dataset.a]; if (!a) return;
       T.modal('<p class="kicker">' + new Date(a.created).toLocaleString('ru-RU') + '</p><h2 class="disp" style="font-size:22px">' + esc(a.title || '') + '</h2><p class="answer" style="margin-top:12px">' + esc(a.text || '') + '</p><div id="mfb"></div><div class="row end" style="margin-top:14px"><button class="btn" data-close type="button">Закрыть</button></div>', box => {
@@ -280,7 +280,7 @@ T.views.speak = {
 function shadowHome(main) {
   const done = {}; Object.values(T.S.days).forEach(d => { (d.texts || []).forEach(id => { done[id] = 1; }); });
   const list = T.byDomain(T.texts, T.set().domain || '');
-  main.innerHTML = T.hero({ kicker: 'Shadowing', title: '→ Повторяй<br>за диктором', claim: 'Слушаете фразу и сразу повторяете её вслух с той же интонацией. Так ставится ритм, произношение и готовые конструкции. Затем пересказываете текст своими словами.', pic: T.pic.shadow(T.texts.length) }) +
+  main.innerHTML = T.hero({ kicker: 'Shadowing', title: '→ Повторяй<br>за диктором', pic: T.pic.shadow(T.texts.length) }) +
     '<div id="domh" style="margin-bottom:16px">' + T.domainSeg() + '</div>' +
     '<div class="grid" id="texts">' + list.map((t, i) => '<button type="button" class="card tile ' + ['r', 'b', 'y'][i % 3] + '" data-i="' + i + '"><span class="num" style="font-size:30px">' + esc(t.era) + '</span><b style="font-size:18px">' + esc(t.title) + '</b><span class="muted">' + esc(t.ru) + '</span>' + (done[t.id] ? '<span class="tag b" style="align-self:flex-start">пройден</span>' : '') + '</button>').join('') + '</div>';
   T.onDomain($('#domh', main), () => shadowHome(main));
@@ -301,7 +301,6 @@ function shadowText(main, t, mode) {
     let rate = 0.9; const tried = new Set();
     body.innerHTML = '<div class="row" style="margin-bottom:12px"><button class="btn red" id="all" type="button">' + T.icon.play + ' Весь текст</button><div class="seg" id="rate">' + [0.8, 0.9, 1].map(r => '<button type="button" data-r="' + r + '" aria-pressed="' + (r === rate) + '">' + r + '×</button>').join('') + '</div><button class="btn ghost sm" id="stop" type="button">' + T.icon.stop.replace('viewBox', 'width="16" height="16" viewBox') + ' Стоп</button></div>' +
       '<div class="row" style="margin-bottom:10px">' + T.deferBtn('listen') + T.deferBtn('speak') + '</div>' +
-      '<p class="hint">1) Прослушайте весь текст. 2) Нажимайте «Повторить» у каждого предложения: прослушайте и сразу скажите его вслух. 3) Перейдите на вкладку Retell и перескажите.</p>' +
       '<div>' + t.s.map((s, i) => '<div class="sent" data-i="' + i + '"><p class="en" style="margin:0 0 8px">' + esc(s) + '</p><div class="row"><button class="btn ghost sm" type="button" data-play="' + i + '">' + T.icon.play + '</button><button class="btn sm" type="button" data-try="' + i + '">Повторить</button><span class="small muted" data-sc="' + i + '"></span></div><div data-host="' + i + '"></div></div>').join('') + '</div>';
     $('#rate', body).addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; rate = +b.dataset.r; T.$$('#rate button', body).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $('#all', body).addEventListener('click', () => T.speak(t.s.join(' '), { rate }));
@@ -319,7 +318,7 @@ function shadowText(main, t, mode) {
       T.$$('.sent', body).forEach(s => s.classList.toggle('cur', +s.dataset.i === i));
       T.$$('[data-host]', body).forEach(h => { h.innerHTML = ''; });
       open = i; const host = $('[data-host="' + i + '"]', body);
-      box = T.answerBox(host, { placeholder: 'Скажите предложение вслух', onEnter: check, autofocus: false });
+      box = T.answerBox(host, { placeholder: 'Скажите вслух', onEnter: check, autofocus: false });
       const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '8px'; r.innerHTML = '<button class="btn red sm" type="button" data-check>Сравнить</button><div data-out style="flex-basis:100%"></div>'; host.appendChild(r);
       T.speak(t.s[i], { rate });
     }
@@ -336,21 +335,21 @@ function shadowText(main, t, mode) {
     }
   } else if (mode === 'rt') {
     body.innerHTML = '<p class="kicker">Ключевые слова</p><div class="chips" style="margin-bottom:14px">' + t.keys.map(k => '<span class="tag o" style="font-size:13px">' + esc(k) + '</span>').join('') + '</div>' +
-      '<p>Перескажите текст своими словами за 1–2 минуты, не подглядывая. Используйте ключевые слова и хотя бы одну связку из Phrasebook.</p><div class="stage"><div id="sb"></div><div class="row" style="margin-top:14px"><button class="btn red" id="done" type="button">Готово: разбор</button><button class="btn ghost" id="peek" type="button">Подсмотреть текст</button></div><p class="answer" id="orig" hidden style="margin-top:12px"></p></div><div id="res"></div>';
+      '<div class="stage"><div id="sb"></div><div class="row" style="margin-top:14px"><button class="btn red" id="done" type="button">Готово: разбор</button><button class="btn ghost" id="peek" type="button">Подсмотреть текст</button></div><p class="answer" id="orig" hidden style="margin-top:12px"></p></div><div id="res"></div>';
     const sb = T.speakBox($('#sb', body), { limit: 120, big: true, defer: { id: 'retell:' + t.id, view: 'shadow', ref: { text: t.id, mode: 'rt' }, title: 'Пересказ: ' + t.title, then: () => { shadowHome(main); window.scrollTo(0, 0); } } });
     $('#peek', body).addEventListener('click', () => { const o = $('#orig', body); o.hidden = !o.hidden; o.textContent = t.s.join(' '); });
     let fin = false;
     $('#done', body).addEventListener('click', async () => {
       if (fin) return; await sb.stop();
       const text = sb.text, sec = Math.max(1, sb.seconds), words = T.words(text), wpm = sec >= 10 ? Math.round(words / (sec / 60)) : null;
-      if (words < 3) { T.toast('Скажите хотя бы пару предложений.'); return; }
+      if (words < 3) { T.toast('Скажите пару предложений.'); return; }
       fin = true;
       const a = T.addAttempt({ kind: 'speak', sub: 'retell', task: t.id, title: 'Retell: ' + t.title, text: text.slice(0, 4000), sec, words, wpm });
       T.log('speak'); T.log('words', words); markText(t.id); T.undefer('retell:' + t.id);
       T.feedbackFlow($('#res', body), { mode: 'speak', task: 'Retell the text "' + t.title + '" in your own words, using the key words: ' + t.keys.join(', ') + '. Check the content too. The original text: ' + t.s.join(' '), text, sec, words, wpm }, { onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); }, onShadow: shadowModal });
     });
   } else {
-    body.innerHTML = '<p>Ответьте на вопрос за минуту: мнение, аргумент, пример из текста или из истории.</p><div class="list">' + t.qs.map((q, i) => '<button type="button" class="li tile" data-q="' + i + '" style="background:none;border-bottom:1px solid var(--line)"><span class="tx en">' + esc(q) + '</span><span class="tag r">60 сек</span></button>').join('') + '</div>';
+    body.innerHTML = '<div class="list">' + t.qs.map((q, i) => '<button type="button" class="li tile" data-q="' + i + '" style="background:none;border-bottom:1px solid var(--line)"><span class="tx en">' + esc(q) + '</span><span class="tag r">60 сек</span></button>').join('') + '</div>';
     body.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) T.speakTask(main, { kind: 'q', id: t.id + '-q' + b.dataset.q, label: 'Discuss · ' + t.title, prompt: t.qs[+b.dataset.q], limit: 60, ctx: 'Context: the learner has just studied a short text about ' + t.title + '.' }, back); });
   }
 }

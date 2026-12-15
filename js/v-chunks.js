@@ -21,11 +21,11 @@ function pickSet(grp, n) {
 function home(main, st) {
   st = st || { grp: T.set().focus === 'gen' ? 'talk' : 'disc' };
   const cnt = g => pool(g).length;
-  main.innerHTML = T.hero({ kicker: 'Chunks · готовые блоки', title: '→ Собери<br>и скажи', claim: 'Беглая речь строится из готовых блоков: «on the other hand», «that\'s a good question», «to strike a deal». Блок учат целиком: собрать из слов, вспомнить по началу, а потом вставить в свою речь.', pic: T.pic.cards(Object.values(T.S.cards).filter(c => c.deck === 'phrase' && !c.off).length, 'phrases in review') }) +
-    '<section class="card y"><p class="kicker">Шаг 1 · собери фразу</p><p style="margin:0 0 12px">8 фраз. Форматы чередуются: собрать фразу из слов или закончить её по началу. Ошибка — сначала подсказка и вторая попытка, потом ответ.</p>' +
+  main.innerHTML = T.hero({ kicker: 'Chunks · готовые блоки', title: '→ Собери<br>и скажи', pic: T.pic.cards(Object.values(T.S.cards).filter(c => c.deck === 'phrase' && !c.off).length, 'phrases in review') }) +
+    '<section class="card y"><p class="kicker">Шаг 1 · собери фразу</p>' +
     '<div class="chips" id="grp">' + GROUPS.map(g => '<button type="button" class="chip" data-g="' + g[0] + '" aria-pressed="' + (g[0] === st.grp) + '">' + esc(g[1]) + ' · ' + cnt(g[0]) + '</button>').join('') + '</div>' +
     '<div class="row" style="margin-top:16px"><button class="btn red" id="go" type="button">Начать</button></div></section>' +
-    '<section class="card r"><p class="kicker">Шаг 2 · монолог с блоками</p><p style="margin:0 0 12px">Вопрос и три блока. Ответьте за минуту и вставьте все три: приложение само найдёт их в вашей речи.</p><div class="row"><button class="btn red" id="mono" type="button">Монолог</button></div></section>';
+    '<section class="card r"><p class="kicker">Шаг 2 · монолог с блоками</p><div class="row"><button class="btn red" id="mono" type="button">Монолог</button></div></section>';
   $('#grp', main).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; st.grp = b.dataset.g; home(main, st); });
   $('#go', main).addEventListener('click', () => run(main, pickSet(st.grp, 8), st));
   $('#mono', main).addEventListener('click', () => mono(main, null, st));
@@ -89,7 +89,7 @@ function run(main, list, st) {
         if (fmt === 'build') {
           const a = T.canon(said).split(' '), b = T.canon(target).split(' ');
           let k = 0; while (k < b.length && a[k] === b[k]) k++;
-          hn = { msg: k ? 'Первые ' + k + ' ' + T.plural(k, 'слово стоит', 'слова стоят', 'слов стоят') + ' верно, дальше порядок другой.' : 'Начало другое: с какого слова начинается фраза?', mask: '' };
+          hn = { msg: k ? 'Верно слов: ' + k + '. Дальше порядок другой.' : 'Начало другое.', mask: '' };
           built = built.slice(0, k); T.$$('[data-k]', stage).forEach(c => { c.hidden = built.indexOf(+c.dataset.k) >= 0; });
           $('#built', stage).innerHTML = built.map((x, n) => '<button type="button" class="chip" lang="en" data-b="' + n + '">' + esc(w[x]) + '</button>').join('');
         } else { hn = T.hintFor(said, [target]); box.focus(); }
@@ -102,7 +102,7 @@ function run(main, list, st) {
       const id = 'ph:' + p[0], has = T.card(id) && !T.card(id).off;
       $('#out', stage).innerHTML = '<div class="verdict ' + (ok && !tries ? 'good">✓ Верно' : ok ? 'mid">✓ Верно со второй попытки' : 'bad">' + (skip ? 'Ответ' : '✗ Не совсем')) + '</div>' +
         (!ok && said ? '<p class="answer" lang="en">' + T.diffHTML(said, target) + '</p>' : '') +
-        '<div class="better" lang="en">' + esc(p[2]) + '</div><p style="margin-top:10px" lang="en">' + esc(p[4]) + '</p><p class="hint">Прослушайте пример и скажите его вслух: блок запоминается вместе с ситуацией.</p>' +
+        '<div class="better" lang="en">' + esc(p[2]) + '</div><p style="margin-top:10px" lang="en">' + esc(p[4]) + '</p>' +
         '<div class="row">' + T.sayBtn(p[4], 'Пример') + '<button class="btn red" type="button" id="nx">Дальше →</button>' + (has ? '' : '<button class="btn ghost sm" type="button" id="add">+ В карточки</button>') + '</div>';
       $('#nx', stage).addEventListener('click', next);
       const ad = $('#add', stage); if (ad) ad.addEventListener('click', () => { const c = T.card(id); if (c) { c.off = false; c.due = T.todayNum(); T.touch('cards', id); } else T.ensureCard(id, 'phrase'); ad.textContent = '✓ В повторении'; ad.disabled = true; });
@@ -117,7 +117,7 @@ function run(main, list, st) {
     T.keyFn = null;
     if (!res.length) return home(main, st);
     const ok = res.filter(x => x.ok && !x.hinted).length;
-    main.innerHTML = T.hero({ kicker: 'Chunks · итог', title: ok + ' из ' + res.length + '<br>с первого раза', claim: 'Теперь вставьте блоки в свою речь: монолог на минуту с тремя блоками — следующий шаг.', pic: T.pic.cards(res.length, 'phrases') }) +
+    main.innerHTML = T.hero({ kicker: 'Chunks · итог', title: ok + ' из ' + res.length + '<br>с первого раза', pic: T.pic.cards(res.length, 'phrases') }) +
       '<div class="list">' + res.map(x => '<div class="li"><span class="dot ' + (x.ok && !x.hinted ? 'done' : x.ok ? 'y' : 'r') + '" style="width:30px;height:30px;font-size:13px">' + (x.ok ? '✓' : '✗') + '</span><div class="tx"><div class="en"><b>' + esc(x.p[2]) + '</b></div><div class="ru">' + esc(x.p[3]) + '</div></div>' + T.sayBtn(T.chunkCore(x.p[2]), '') + '</div>').join('') + '</div>' +
       '<div class="row" style="margin-top:22px"><button class="btn red" id="mono" type="button">Монолог с этими блоками</button><button class="btn" id="more" type="button">Ещё 8 фраз</button><a class="btn ghost" href="#today">К плану</a></div>';
     $('#more', main).addEventListener('click', () => run(main, pickSet(st.grp, 8), st));
@@ -147,13 +147,13 @@ function mono(main, qid, st, given) {
   const drawCh = text => { chl.innerHTML = ch.map(p => { const u = text != null && T.chunkUsed(text, p[2]); return '<div class="li"><span class="dot ' + (text == null ? 'y' : u ? 'done' : 'o') + '" style="width:28px;height:28px;font-size:13px">' + (text == null ? '•' : u ? '✓' : '–') + '</span><div class="tx"><div class="en"><b>' + esc(p[2]) + '</b> <span class="ru">' + esc(p[3]) + '</span></div></div></div>'; }).join(''); };
   drawCh(null);
   const dinfo = { id: 'chunkmono:' + q[0], view: 'chunks', ref: { mono: q[0] }, title: 'Монолог с блоками: ' + String(q[1]).slice(0, 110), then: back };
-  const sb = T.speakBox($('#sb', main), { defer: dinfo, limit: 60, big: true, onInput: v => drawCh(v), onLimit: () => T.toast('Минута прошла. Нажмите «Готово».') });
+  const sb = T.speakBox($('#sb', main), { defer: dinfo, limit: 60, big: true, onInput: v => drawCh(v), onLimit: () => T.toast('Минута прошла.') });
   let fin = false;
   $('#done', main).addEventListener('click', async () => {
     if (fin) return;
     await sb.stop();
     const text = sb.text, sec = Math.max(1, sb.seconds), w = T.words(text);
-    if (w < 3) { T.toast('Скажите хотя бы пару предложений.'); return; }
+    if (w < 3) { T.toast('Скажите пару предложений.'); return; }
     fin = true; $('#done', main).disabled = true; sb.ta.readOnly = true; T.undefer(dinfo.id);
     const n = ch.filter(p => T.chunkUsed(text, p[2])).length, x = { sec, words: w, wpm: sec >= 10 ? Math.round(w / (sec / 60)) : null, pauses: sb.pauses, chunks: [n, ch.length] };
     const a = T.addAttempt({ kind: 'chunkmono', task: q[0], title: String(q[1]).slice(0, 160), text: text.slice(0, 4000), sec, words: w, wpm: x.wpm, used: n });
@@ -161,7 +161,7 @@ function mono(main, qid, st, given) {
     drawCh(text);
     const res = $('#res', main);
     res.innerHTML = '<div class="rise"><h2 class="disp" style="margin-top:22px">' + (n === ch.length ? 'Все блоки в речи —' : 'Блоков: ' + n + ' из ' + ch.length + ' —') + '</h2>' + T.fluStats(x) +
-      '<p class="small muted">' + (n === ch.length ? 'Отлично: блоки прозвучали в вашей речи.' : 'Не прозвучавшие блоки отмечены «–». Попробуйте ещё раз тот же вопрос: со второй попытки блоки встают на место.') + '</p><div id="fb"></div>' +
+      '<div id="fb"></div>' +
       '<div class="row" style="margin-top:18px"><button class="btn red" id="again" type="button">Ещё раз этот вопрос</button><button class="btn" id="new" type="button">Новый вопрос</button>' + (T.aiReady() ? '<button class="btn ghost" id="ai" type="button">Разбор от ' + esc(T.aiName()) + '</button>' : '') + '</div></div>';
     $('#again', res).addEventListener('click', () => { mono(main, q[0], st, ch); window.scrollTo(0, 0); });
     $('#new', res).addEventListener('click', () => { mono(main, null, st); window.scrollTo(0, 0); });

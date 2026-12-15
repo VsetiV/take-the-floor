@@ -156,14 +156,14 @@ function wordPop(word) {
   const st = w ? ((T.S.wk || {})[w[0]] ? 'знаю' : T.S.cards['wd:' + w[0]] ? 'учу' : '') : '';
   el.innerHTML = '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:nowrap"><div style="min-width:0"><b class="disp" lang="en" style="font-size:22px;word-break:break-word">' + esc(en) + '</b>' +
     (w ? ' <span class="small muted">' + esc(T.posLabel(w[2])) + (en !== word.toLowerCase() ? ' · ' + esc(word) : '') + '</span>' : '') + '</div><button type="button" class="btn ghost sm" data-x aria-label="Закрыть">✕</button></div>' +
-    (w ? '<p style="margin:6px 0 10px">' + esc(w[1]) + '</p>' : '<p class="small muted" style="margin:6px 0 10px">Этого слова нет в базе. Его можно сохранить в свои слова и перевести позже.</p>') +
+    (w ? '<p style="margin:6px 0 10px">' + esc(w[1]) + '</p>' : '<p class="small muted" style="margin:6px 0 10px">Нет в базе.</p>') +
     '<div class="row" style="gap:8px">' + T.sayBtn(en, ' ') + (st ? '<span class="tag o">' + st + '</span>' : w ? '<button type="button" class="btn blue sm" data-l>Учить</button><button type="button" class="btn ghost sm" data-k>Знаю</button>' : '<button type="button" class="btn blue sm" data-m>В свои слова</button>') + '</div>';
   document.body.appendChild(el);
   el.addEventListener('click', e => {
     if (e.target.closest('[data-x]')) return closePop();
     if (e.target.closest('[data-l]')) { T.ensureCard('wd:' + w[0], 'word'); T.log('wnew'); T.toast('В повторении: ' + w[0]); return closePop(); }
-    if (e.target.closest('[data-k]')) { T.markKnown(w[0], true); T.toast('Отмечено как знакомое'); return closePop(); }
-    if (e.target.closest('[data-m]')) { T.addPhrase(word, ''); T.toast('Сохранено в «Свои слова»'); return closePop(); }
+    if (e.target.closest('[data-k]')) { T.markKnown(w[0], true); T.toast('Знаю'); return closePop(); }
+    if (e.target.closest('[data-m]')) { T.addPhrase(word, ''); T.toast('Сохранено'); return closePop(); }
   });
 }
 function closePop() { T.$$('.wpop').forEach(x => x.remove()); }
@@ -182,8 +182,8 @@ T.views.texts = {
 function listView(main) {
   const st = { f: 'all', n: 12 };
   main.innerHTML = '<div id="hd"></div><div id="day"></div><div id="more"></div><div id="own"></div><div id="lic"></div>';
-  $('#hd', main).innerHTML = T.hero({ kicker: 'Texts · чтение', title: 'Тексты', claim: 'Каждый день — статья из открытых источников, примерно на пять минут, и аннотация научной статьи. Нажмите на слово — перевод; «Слушать» — озвучка; в конце — новые слова и пересказ вслух.', pic: T.pic.texts(readSet().length) });
-  $('#day', main).innerHTML = '<p class="muted">Загружаю статьи…</p>';
+  $('#hd', main).innerHTML = T.hero({ kicker: 'Texts · чтение', title: 'Тексты', pic: T.pic.texts(readSet().length) });
+  $('#day', main).innerHTML = '<p class="muted">Загрузка…</p>';
   own();
   loadLib().then(L => { if (!main.isConnected) return; day(L); more(L); lic(L); });
 
@@ -197,7 +197,7 @@ function listView(main) {
   }
   function day(L) {
     const D = $('#day', main);
-    if (L.none) { D.innerHTML = '<div class="note r">Статьи не загрузились. Проверьте интернет и откройте раздел ещё раз.</div>'; return; }
+    if (L.none) { D.innerHTML = '<div class="note r">Статьи не загрузились. Проверьте интернет.</div>'; return; }
     const p = T.readingOfDay(L);
     D.innerHTML = card(p.a, 'a') + card(p.r, 'r');
   }
@@ -220,13 +220,13 @@ function listView(main) {
   function own() {
     const list = T.texts || [];
     if (!list.length) return;
-    $('#own', main).innerHTML = '<h3 class="disp" style="font-size:22px;margin:30px 0 4px">Короткие тексты B1–B2</h3><p class="small muted" style="margin:0 0 10px">Тексты приложения по истории, политике и жизни: читать, слушать и пересказывать.</p><div class="list">' +
+    $('#own', main).innerHTML = '<h3 class="disp" style="font-size:22px;margin:30px 0 4px">Короткие тексты B1–B2</h3><div class="list">' +
       list.map(t => '<a class="li tile" style="text-decoration:none" href="#texts/own-' + encodeURIComponent(t.id) + '"><span class="tx"><b lang="en">' + esc(t.title) + '</b><br><span class="small muted">' + esc(t.ru || '') + (t.era ? ' · ' + esc(t.era) : '') + ' · ' + (t.s || []).length + ' ' + T.plural((t.s || []).length, 'предложение', 'предложения', 'предложений') + '</span></span>' +
         (isRead('own-' + t.id) ? '<span class="tag o" style="flex:none">✓</span>' : '') + '</a>').join('') + '</div>';
   }
   function lic(L) {
-    $('#lic', main).innerHTML = '<p class="small muted" style="margin:28px 0 0">Источники: The Conversation (CC BY-ND 4.0, статьи без изменений), Global Voices (CC BY 3.0), аннотации научных статей с лицензией CC BY (данные OpenAlex). Картинки из статей не показываются.' +
-      (L.snap ? ' Здесь показан набор статей на ' + fmtDay(L.updated) + '; новые приходят каждый день в установленном приложении.' : L.updated ? ' Обновлено: ' + fmtDay(L.updated) + '.' : '') + '</p>';
+    $('#lic', main).innerHTML = '<p class="small muted" style="margin:28px 0 0">Источники: The Conversation (CC BY-ND 4.0, статьи без изменений), Global Voices (CC BY 3.0), аннотации научных статей с лицензией CC BY (данные OpenAlex).' +
+      (L.updated ? ' Обновлено: ' + fmtDay(L.updated) + '.' : '') + '</p>';
   }
 }
 
@@ -239,11 +239,11 @@ function byline(it, short) {
 }
 
 async function reader(main, id) {
-  main.innerHTML = '<p class="muted">Открываю статью…</p>';
+  main.innerHTML = '<p class="muted">Загрузка…</p>';
   await loadLib();
   const it = await getArticle(id);
   if (!main.isConnected) return;
-  if (!it) { main.innerHTML = '<div class="note r">Статья не найдена или не загрузилась. Проверьте интернет.</div><a class="btn ghost" href="#texts">← Все тексты</a>'; return; }
+  if (!it) { main.innerHTML = '<div class="note r">Статья не загрузилась. Проверьте интернет.</div><a class="btn ghost" href="#texts">← Все тексты</a>'; return; }
   const ab = it.kind === 'abstract', tc = it.src === 'tc';
   const credit = tc ? 'Republished from <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">The Conversation</a> under a Creative Commons licence (CC BY-ND 4.0).'
     : it.src === 'gv' ? 'From <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">Global Voices</a>, CC BY 3.0. Images removed.'
@@ -254,10 +254,9 @@ async function reader(main, id) {
     '<p class="byline">' + esc(byline(it)) + '</p><p class="credit">' + credit + '</p>' +
     '<div class="row" id="ctl" lang="ru" style="margin:6px 0 18px"></div><div class="artbody" id="body"></div>' +
     (tc && it.counter ? '<img class="tcpx" src="' + esc(it.counter) + '" alt="" width="1" height="1" referrerpolicy="no-referrer-when-downgrade">' : '') + '</article>' +
-    '<p class="small muted" id="tapnote" style="margin:4px 0 0">Нажмите на любое слово — появится перевод. Ссылки в тексте открываются в новой вкладке.</p>' +
     '<section id="after" style="margin-top:30px"></section>' +
     '<p class="small muted" style="margin-top:26px">' + (tc ? 'This article is republished from The Conversation under a Creative Commons license. Read the <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">original article</a>. Licence: <a href="' + esc(it.licUrl) + '" target="_blank" rel="noopener noreferrer">CC BY-ND 4.0</a>.'
-      : 'Источник: <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(ab ? (it.journal || 'original') : it.source) + '</a>. Лицензия: <a href="' + esc(it.licUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(it.lic) + '</a>.' + (ab ? ' Текст аннотации восстановлен из базы OpenAlex; разбивка на абзацы может отличаться.' : '')) + '</p>';
+      : 'Источник: <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(ab ? (it.journal || 'original') : it.source) + '</a>. Лицензия: <a href="' + esc(it.licUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(it.lic) + '</a>.' + (ab ? '' : '')) + '</p>';
   const body = $('#body', main);
   body.appendChild(safeNode(it.html));
   wire(main, body, it, it.id, it.title, ab ? 'research abstract' : 'article');
@@ -271,7 +270,7 @@ function ownReader(main, tid) {
     '<article class="article" lang="en"><p class="kicker">Take the Floor · ' + esc(t.ru || '') + (t.era ? ' · ' + esc(t.era) : '') + '</p><h1 class="disp arttitle">' + esc(t.title) + '</h1>' +
     '<div class="row" id="ctl" lang="ru" style="margin:6px 0 18px"></div><div class="artbody" id="body"><p>' + (t.s || []).map(esc).join(' ') + '</p></div></article>' +
     ((t.keys || []).length ? '<p class="kicker" style="margin-top:18px">Ключевые слова</p><div class="chips">' + t.keys.map(k => '<span class="chip" lang="en" style="cursor:default">' + esc(k) + '</span>').join('') + '</div>' : '') +
-    '<p class="small muted" style="margin:14px 0 0">Нажмите на любое слово — появится перевод. <a href="#shadow">Shadowing</a> — повторять этот текст за диктором по фразам.</p><section id="after" style="margin-top:30px"></section>';
+    '<section id="after" style="margin-top:30px"></section>';
   wire(main, $('#body', main), { id: 'own-' + t.id, words, title: t.title, qs: t.qs }, 'own-' + t.id, t.title, 'text');
 }
 
@@ -308,17 +307,17 @@ function wire(main, body, it, id, title, what) {
   const words = newWords(body.textContent, 12);
   const qs = it.qs && it.qs.length ? it.qs : null;
   after.innerHTML = '<div class="row" style="align-items:center;gap:12px;margin-bottom:22px"><button type="button" class="btn red" id="done">' + (isRead(id) ? 'Прочитано ✓' : 'Я прочитал(а)') + '</button><span class="small muted" id="dn"></span></div>' +
-    (words.length ? '<div class="card y"><p class="kicker" style="margin:0 0 6px">Новые слова из текста</p><p class="small muted" style="margin:0 0 10px">Слова, которых нет в вашем словаре. «Учить» — в повторение, «Знаю» — больше не предлагать.</p><div class="list">' +
+    (words.length ? '<div class="card y"><p class="kicker" style="margin:0 0 6px">Новые слова</p><div class="list">' +
       words.map(w => '<div class="li" data-w="' + esc(w[0]) + '"><span class="tx"><b lang="en">' + esc(w[0]) + '</b> <span class="small muted">' + esc(T.posLabel(w[2])) + '</span><br><span class="small">' + esc(w[1]) + '</span></span>' +
         '<span class="row" style="gap:6px;flex:none">' + T.sayBtn(w[0], ' ') + '<button type="button" class="btn blue sm" data-learn>Учить</button><button type="button" class="btn ghost sm" data-know>Знаю</button></span></div>').join('') + '</div></div>' : '') +
-    '<div class="card r" style="margin-top:22px"><p class="kicker" style="margin:0 0 6px">Перескажите вслух</p><h3 class="disp" style="font-size:20px;margin:0 0 6px">О чём этот текст?</h3>' +
-    '<p class="small" style="margin:0 0 4px">' + (qs ? 'Ответьте на вопросы: ' + qs.map(esc).join(' ') : 'Главная мысль, два-три факта или аргумента и ваше мнение. Одна-две минуты, своими словами.') + '</p>' +
+    '<div class="card r" style="margin-top:22px"><p class="kicker" style="margin:0 0 6px">Пересказ</p><h3 class="disp" style="font-size:20px;margin:0 0 6px">О чём этот текст?</h3>' +
+    '<p class="small" style="margin:0 0 4px">' + (qs ? qs.map(esc).join(' ') : '') + '</p>' +
     '<p class="small muted" lang="en" style="margin:0 0 12px">Useful: <i>The article is about… · The author argues that… · According to… · What struck me was… · I (don’t) agree because…</i></p><div id="sb"></div>' +
-    '<div class="row" style="margin-top:10px"><button type="button" class="btn red" id="rt">Готово — разбор от ' + T.aiName() + '</button></div><div id="fb" style="margin-top:12px"></div></div>';
+    '<div class="row" style="margin-top:10px"><button type="button" class="btn red" id="rt">Разбор от ' + T.aiName() + '</button></div><div id="fb" style="margin-top:12px"></div></div>';
   const done = $('#done', after), dn = $('#dn', after);
-  done.addEventListener('click', () => { const ok = markRead(Object.assign({ id }, it)); done.textContent = 'Прочитано ✓'; if (ok) dn.textContent = 'Засчитано на сегодня.'; });
+  done.addEventListener('click', () => { const ok = markRead(Object.assign({ id }, it)); done.textContent = 'Прочитано ✓'; if (ok) dn.textContent = 'Засчитано'; });
   if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting && Date.now() - opened > Math.min(90e3, minutes(it.words) * 25e3)) { if (markRead(Object.assign({ id }, it))) { done.textContent = 'Прочитано ✓'; dn.textContent = 'Засчитано на сегодня.'; } io.disconnect(); } }); });
+    const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting && Date.now() - opened > Math.min(90e3, minutes(it.words) * 25e3)) { if (markRead(Object.assign({ id }, it))) { done.textContent = 'Прочитано ✓'; dn.textContent = 'Засчитано'; } io.disconnect(); } }); });
     io.observe(done);
   }
   after.querySelectorAll('[data-w]').forEach(r => {
@@ -327,7 +326,7 @@ function wire(main, body, it, id, title, what) {
     r.querySelector('[data-know]').addEventListener('click', () => { T.markKnown(w, true); r.querySelector('.row').innerHTML = '<span class="tag o">знаю</span>'; });
   });
   const dh = (location.hash || '').replace(/^#/, ''), did = 'retell-text:' + id;
-  const sb = T.speakBox($('#sb', after), { placeholder: 'Your retelling appears here. You can also type it.', defer: { id: did, view: 'texts', ref: { hash: dh }, title: 'Пересказ статьи: ' + title, then: () => T.go('texts') } });
+  const sb = T.speakBox($('#sb', after), { placeholder: 'Your retelling', defer: { id: did, view: 'texts', ref: { hash: dh }, title: 'Пересказ статьи: ' + title, then: () => T.go('texts') } });
   $('#rt', after).addEventListener('click', async () => {
     await sb.stop();
     const text = sb.text, sec = Math.max(1, sb.seconds), nw = T.words(text);

@@ -1,4 +1,4 @@
-/* Grammar: topics, rules and traps, exercises, diagnostic, extra exercises from Claude. */
+/* Grammar: topics, rules and traps, exercises, diagnostic, extra exercises from the AI. */
 (function () {
 'use strict';
 const T = window.TTF, esc = T.esc, $ = T.$;
@@ -32,9 +32,9 @@ function home(main) {
   const G = T.grammar || [], lv = G.map(g => gram(g.id).lv || 0), mastered = lv.filter(x => x >= 3).length;
   const diagDone = G.some(g => gram(g.id).diag !== undefined);
   const rec = weakest().slice(0, 3);
-  main.innerHTML = T.hero({ kicker: 'Grammar', title: '→ Грамматика<br>для речи', claim: G.length + ' ' + T.plural(G.length, 'тема', 'темы', 'тем') + ', где русскоязычные ошибаются чаще всего и которые нужны в живой речи. Примеры и из политологии, и из жизни. Коротко правило, затем ловушки и упражнения: выбор, пропуск, исправление ошибки и перевод вслух.', pic: T.pic.grammar(lv, mastered) }) +
-    '<div id="gwrap"><div class="card ' + (diagDone ? '' : 'r') + '"><div class="row" style="justify-content:space-between"><div><h3>Диагностика · ' + G.length + ' ' + T.plural(G.length, 'вопрос', 'вопроса', 'вопросов') + '</h3><p style="margin:0">' + (diagDone ? 'Можно пройти ещё раз, чтобы увидеть прогресс.' : 'Около десяти минут: по одному вопросу на тему. Покажет, с чего начать.') + '</p></div><button class="btn ' + (diagDone ? 'ghost' : 'red') + '" id="diag" type="button">' + (diagDone ? 'Пройти снова' : 'Начать диагностику') + '</button></div></div>' +
-    '<p class="kicker" style="margin-top:26px">Рекомендуем сейчас</p><div class="chips" style="margin-bottom:24px">' + rec.map(g => '<button type="button" class="chip" data-t="' + g.id + '">' + esc(g.title) + '</button>').join('') + '</div>' +
+  main.innerHTML = T.hero({ kicker: 'Grammar', title: '→ Грамматика<br>для речи', pic: T.pic.grammar(lv, mastered) }) +
+    '<div id="gwrap"><div class="card ' + (diagDone ? '' : 'r') + '"><div class="row" style="justify-content:space-between"><div><h3>Диагностика · ' + G.length + ' ' + T.plural(G.length, 'вопрос', 'вопроса', 'вопросов') + '</h3></div><button class="btn ' + (diagDone ? 'ghost' : 'red') + '" id="diag" type="button">' + (diagDone ? 'Пройти снова' : 'Начать') + '</button></div></div>' +
+    '<p class="kicker" style="margin-top:26px">Сначала</p><div class="chips" style="margin-bottom:24px">' + rec.map(g => '<button type="button" class="chip" data-t="' + g.id + '">' + esc(g.title) + '</button>').join('') + '</div>' +
     '<div class="grid" id="tps">' + G.map((g, i) => {
       const s = gram(g.id), best = s.best || 0;
       return '<button type="button" class="card tile ' + (COL[g.color] || '') + '" data-t="' + g.id + '"><span class="row" style="justify-content:space-between;width:100%"><span class="num" style="font-size:26px;color:var(--muted)">' + String(i + 1).padStart(2, '0') + '</span>' +
@@ -52,11 +52,11 @@ function topicPage(main, tp) {
   window.scrollTo(0, 0);
   const n = (T.grammar || []).indexOf(tp) + 1, s = gram(tp.id);
   main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:6px"><p class="kicker" style="margin:0">Grammar · ' + String(n).padStart(2, '0') + '</p><button class="btn ghost sm" id="back" type="button">← Все темы</button></div>' +
-    T.hero({ kicker: tp.ru, title: '→ ' + esc(tp.title), claim: tp.lead, pic: topicPic(n, tp.color), extra: '<div class="row" style="margin-top:20px"><button class="btn red" id="prac" type="button">Упражнения · ' + tp.ex.length + '</button>' + (s.n ? '<span class="muted small">лучший результат ' + (s.best || 0) + '%</span>' : '') + '</div>' }) +
-    tp.sec.map((x, i) => '<section style="margin:0 0 30px"><div class="bar ' + ['r', 'b', 'y'][i % 3] + '" style="width:64px"></div><h2 class="disp">' + esc(x[0]) + ' —</h2><p style="margin-top:12px;font-size:18px">' + esc(x[1]) + '</p>' +
+    T.hero({ kicker: tp.ru, title: '→ ' + esc(tp.title), pic: topicPic(n, tp.color), extra: '<p style="margin:14px 0 0">' + esc(tp.lead || '') + '</p><div class="row" style="margin-top:20px"><button class="btn red" id="prac" type="button">Упражнения · ' + tp.ex.length + '</button>' + (s.n ? '<span class="muted small">лучший результат ' + (s.best || 0) + '%</span>' : '') + '</div>' }) +
+    tp.sec.map((x, i) => '<section style="margin:0 0 30px"><div class="bar ' + ['r', 'b', 'y'][i % 3] + '" style="width:64px"></div><h2 class="disp">' + esc(x[0]) + '</h2><p style="margin-top:12px;font-size:18px">' + esc(x[1]) + '</p>' +
       (x[2] && x[2].length ? '<div class="list" style="margin-top:12px">' + x[2].map(e => '<div class="li"><div class="tx"><div class="en"><b>' + esc(e[0]) + '</b></div><div class="ru">' + esc(e[1]) + '</div></div>' + T.sayBtn(e[0], '') + '</div>').join('') + '</div>' : '') + '</section>').join('') +
     (tp.traps && tp.traps.length ? '<section class="card r"><p class="kicker">Ловушки для русскоязычных</p><div>' + tp.traps.map(t => '<div class="edit"><div class="w"><del>' + esc(t[0]) + '</del> → <ins>' + esc(t[1]) + '</ins></div><div class="why">' + esc(t[2]) + '</div></div>').join('') + '</div></section>' : '') +
-    '<div class="row" style="margin-top:8px"><button class="btn red" id="prac2" type="button">Упражнения · ' + tp.ex.length + '</button><button class="btn ghost" id="more" type="button">Ещё 8 упражнений от ' + T.aiName() + '</button><button class="btn ghost" id="intr" type="button">Перевод фраз на эту тему</button>' +
+    '<div class="row" style="margin-top:8px"><button class="btn red" id="prac2" type="button">Упражнения · ' + tp.ex.length + '</button><button class="btn ghost" id="more" type="button">Ещё 8 от ' + T.aiName() + '</button><button class="btn ghost" id="intr" type="button">Перевод фраз</button>' +
     (T.drillsFor ? T.drillsFor(tp.id) : []).map(d => '<button class="btn ghost" type="button" data-drill="' + d.id + '">Тренажёр: ' + esc(d.title) + '</button>').join('') + '</div>';
   T.$$('[data-drill]', main).forEach(b => b.addEventListener('click', () => T.start('drills', { set: b.dataset.drill })));
   const back = { label: tp.title, go: () => topicPage(main, tp) };
@@ -81,9 +81,9 @@ function runEx(main, items, opts) {
     const why = String((kind === 'mc' ? ex[4] : ex[3]) || '');
     $('#cnt', main).textContent = (i + 1) + ' / ' + items.length; $('#pg', main).style.width = (i / items.length * 100) + '%';
     let h = '<div class="stage ' + (COL[tp.color] || '') + ' rise">' + (opts.mixed ? '<span class="tag" style="margin-bottom:12px;display:inline-block">' + esc(tp.title || '') + '</span>' : '');
-    if (kind === 'mc') h += '<p class="kicker">Выберите вариант</p><p class="prompt">' + gapHTML(ex[1]) + '</p><div class="opts">' + ex[2].map((o, k) => '<button type="button" class="opt" data-o="' + k + '"><span class="tag o">' + (k + 1) + '</span> ' + esc(o === '—' ? '— (ничего)' : o) + '</button>').join('') + '</div>';
-    else if (kind === 'gap') h += '<p class="kicker">Вставьте пропущенное</p><p class="prompt">' + gapHTML(ex[1]) + '</p><input type="text" id="gi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Missing word">';
-    else h += '<p class="kicker">' + (kind === 'fix' ? 'Найдите и исправьте ошибку' : 'Переведите на английский') + '</p><p class="prompt">' + esc(ex[1]) + '</p><div id="ab"></div>';
+    if (kind === 'mc') h += '<p class="kicker">Выберите</p><p class="prompt">' + gapHTML(ex[1]) + '</p><div class="opts">' + ex[2].map((o, k) => '<button type="button" class="opt" data-o="' + k + '"><span class="tag o">' + (k + 1) + '</span> ' + esc(o === '—' ? '— (ничего)' : o) + '</button>').join('') + '</div>';
+    else if (kind === 'gap') h += '<p class="kicker">Вставьте слово</p><p class="prompt">' + gapHTML(ex[1]) + '</p><input type="text" id="gi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Missing word">';
+    else h += '<p class="kicker">' + (kind === 'fix' ? 'Исправьте ошибку' : 'Переведите') + '</p><p class="prompt">' + esc(ex[1]) + '</p><div id="ab"></div>';
     if (kind !== 'mc') h += '<div class="row" id="acts" style="margin-top:12px"><button class="btn red" id="chk" type="button">Проверить</button><button class="btn ghost" id="skip" type="button">Не знаю</button></div>';
     h += '<div id="out" style="margin-top:8px"></div></div>';
     stage.innerHTML = h;
@@ -119,13 +119,13 @@ function runEx(main, items, opts) {
       } else {
         await box.stop(); user = box.text;
         if (!user && !skip) { box.focus(); return; }
-        if (!skip && kind === 'fix' && T.check(user, [ex[1]]).ok) { T.toast('Предложение не изменилось: найдите ошибку или нажмите «Не знаю».'); return; }
+        if (!skip && kind === 'fix' && T.check(user, [ex[1]]).ok) { T.toast('Предложение не изменилось.'); return; }
         done = true; box.lock(true); $('#acts', stage).hidden = true;
         const best = T.check(user, ex[2], { syn: kind === 'tr' }); right = best.ans;
         if (skip) verdict = 'skip';
         else if (best.ok) { verdict = 'correct'; fixes = best.fixes; syn = best.syn || []; }
         else if (T.aiReady() && T.set().autoCheck) {
-          $('#out', stage).innerHTML = T.thinking(T.aiName() + ' проверяет…');
+          $('#out', stage).innerHTML = T.thinking('Проверяю…');
           try {
             const j = await T.ask('You check a Russian-speaking student\'s answer in an English grammar exercise on "' + (tp.title || '') + '".\n' + (kind === 'fix' ? 'Task: correct the mistake in this sentence: ' : 'Task: translate into English: ') + ex[1] + '\nReference answers: ' + ex[2].join(' | ') + '\nStudent\'s answer' + (box.spoken ? ' (spoken, transcribed by speech recognition: ignore punctuation, capitalisation and recognition errors)' : ' (ignore punctuation and capitalisation)') + ': ' + user +
               '\n\nReturn only JSON: {"verdict": "correct" | "minor" | "wrong", "corrected": "the student\'s sentence with minimal corrections", "note": "1-2 short sentences in ' + T.explainLang() + '; empty if correct", "typos": []}\nAny natural correct wording counts as correct; "wrong" means the practised grammar is wrong or the meaning differs.\n' + T.TYPO_RULE, { tier: 'quick' }) || {};
@@ -168,10 +168,10 @@ function runEx(main, items, opts) {
       const by = {}; res.forEach(r => { by[r.it.topic] = r.verdict === 'correct'; });
       Object.keys(by).forEach(id => saveGram(id, { diag: by[id], lv: Math.max(gram(id).lv || 0, by[id] ? 1 : 0) }));
     }
-    T.log('grammar');
+    T.log('grammar'); if (opts.topic) { const tp = (T.grammar || []).find(g => g.id === opts.topic); T.logResult('grammar', opts.topic, tp ? tp.title : opts.title, pct, res.length); }
     const wrong = res.filter(r => r.verdict !== 'correct');
     window.scrollTo(0, 0);
-    main.innerHTML = T.hero({ kicker: esc(opts.title) + ' · итог', title: pct + '%<br>' + (pct >= 85 ? 'отлично —' : pct >= 60 ? 'неплохо —' : 'есть над чем работать —'), claim: opts.diag ? 'Темы с ошибками отмечены как слабые места: начните с них.' : wrong.length ? 'Ошибки добавлены в колоду повторения: через день-два они вернутся в Review.' : 'Без ошибок. Закрепите тему переводом фраз вслух.', pic: T.pic.grammar((T.grammar || []).map(g => gram(g.id).lv || 0), (T.grammar || []).filter(g => (gram(g.id).lv || 0) >= 3).length) }) +
+    main.innerHTML = T.hero({ kicker: esc(opts.title) + ' · итог', title: pct + '%<br>' + (pct >= 85 ? 'отлично —' : pct >= 60 ? 'неплохо —' : 'есть над чем работать —'), pic: T.pic.grammar((T.grammar || []).map(g => gram(g.id).lv || 0), (T.grammar || []).filter(g => (gram(g.id).lv || 0) >= 3).length) }) +
       (wrong.length ? '<p class="kicker">Ошибки</p><div class="list">' + wrong.map(r => { const ex = r.it.ex; return '<div class="li"><div class="tx"><div class="en">' + esc(ex[0] === 'tr' ? ex[1] : ex[0] === 'mc' ? fill(ex[1], ex[2][ex[3]]) : ex[0] === 'gap' ? fill(ex[1], ex[2][0]) : ex[2][0]) + '</div>' + (opts.diag || opts.mixed ? '<div class="ru">' + esc((T.topicById[r.it.topic] || {}).title || '') + '</div>' : '') + '</div></div>'; }).join('') + '</div>' : '') +
       '<div class="row" style="margin-top:22px">' + (opts.topic ? '<button class="btn red" id="again" type="button">Ещё раз</button>' : '') + '<button class="btn" id="bk" type="button">' + esc(opts.back.label) + '</button>' + (opts.back.label === 'Все темы' ? '' : '<button class="btn ghost" id="all" type="button">Все темы</button>') + '</div>';
     const a = $('#again', main); if (a) a.addEventListener('click', () => runEx(main, T.shuffle(items), opts));
@@ -193,7 +193,7 @@ function validEx(x) {
 }
 async function moreEx(main, tp, back, btn) {
   if (!T.aiReady()) { T.toast(T.aiBlockMsg(), 4500); return; }
-  const label = btn.innerHTML; btn.disabled = true; btn.innerHTML = T.aiName() + ' составляет упражнения…';
+  const label = btn.innerHTML; btn.disabled = true; btn.innerHTML = 'Составляю…';
   const L = T.explainLang();
   const p = 'Create 8 new grammar exercises for a Russian-speaking B1 student of political science on this English topic: ' + tp.title + ' (' + tp.ru + ').\n' +
     'Mix contexts: about half from politics, history and international relations, half from everyday life (study, work, travel, friends, shopping, plans). Mix the four formats below, at least one of each. Make the traps typical for Russian speakers.\nReturn only a JSON array. Each item is one of:\n' +

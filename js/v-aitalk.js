@@ -49,14 +49,14 @@ function pic(n) {
 function home(main) {
   const st = load(), g = GROUPS.some(x => x[0] === st.group) ? st.group : 'pol';
   const own = !T.inClaude;
-  main.innerHTML = T.hero({ kicker: 'AI talk · ' + (own ? 'бесплатно · ' : '') + T.modelName(), title: '→ Разговор<br>с ИИ голосом', claim: 'Выберите тему и говорите: ИИ отвечает коротко, по-английски, вслух и задаёт вопрос. В конце — короткий разбор: ошибки уйдут в повторение, а три полезные фразы — в карточки по желанию. Каждая реплика — один запрос из дневного лимита.', pic: pic(T.attemptsList('talk').length) }) +
+  main.innerHTML = T.hero({ kicker: 'AI talk · ' + (own ? 'бесплатно · ' : '') + T.modelName(), title: '→ Разговор<br>с ИИ голосом', pic: pic(T.attemptsList('talk').length) }) +
     (!T.aiReady() ? '<div class="note ' + (T.aiBlock() === 'no_key' ? 'b' : 'r') + '">' + esc(T.aiBlockMsg()) + (own && T.aiBlock() === 'no_key' ? '<div class="row" style="margin-top:8px"><a class="btn red sm" href="#ai">Подключить бесплатно</a></div>' : '') + '</div>' : '') +
     (st.cur && st.cur.mine && st.cur.mine.length ? '<div class="card b" style="margin-bottom:22px"><p class="kicker">Незаконченный разговор</p><p style="margin:0 0 12px">' + esc(st.cur.tp.en || 'Свободная тема') + ' · ' + st.cur.mine.length + ' ' + T.plural(st.cur.mine.length, 'реплика', 'реплики', 'реплик') + '</p><div class="row"><button class="btn red sm" type="button" id="resume">Продолжить</button><button class="btn ghost sm" type="button" id="drop">Начать заново</button></div></div>' : '') +
     '<div class="row" style="margin-bottom:16px"><div class="seg" id="grp">' + GROUPS.map(x => '<button type="button" data-g="' + x[0] + '" aria-pressed="' + (x[0] === g) + '">' + x[1] + '</button>').join('') + '</div></div>' +
     '<div id="tl"></div>';
   const tl = $('#tl', main);
   const draw = grp => {
-    if (grp === 'free') { tl.innerHTML = '<div class="card y"><p style="margin:0 0 12px">ИИ спросит, о чём вы хотите поговорить: учёба, новости, история, жизнь.</p><button class="btn red" type="button" data-free>Начать разговор</button></div>'; return; }
+    if (grp === 'free') { tl.innerHTML = '<div class="card y"><button class="btn red" type="button" data-free>Начать разговор</button></div>'; return; }
     const all = T.shuffle(topics(grp));
     tl.innerHTML = '<div class="opts" style="display:grid;gap:10px">' + all.slice(0, 6).map(t => '<button type="button" class="opt" data-t="' + esc(t.id) + '"><span style="flex:1">' + esc(t.en) + '</span><b aria-hidden="true">→</b></button>').join('') + '</div>' +
       '<div class="row" style="margin-top:12px"><button class="btn ghost sm" type="button" data-more>Другие темы</button></div>';
@@ -82,8 +82,7 @@ function talk(main, tp, saved) {
   if (T.speech && T.speech.setHint) T.speech.setHint(tp.en ? 'Conversation about: ' + tp.en : '');
   main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">AI talk · ' + esc(T.modelName()) + '</p><div class="row"><button class="btn ghost sm" id="mute" type="button" aria-pressed="' + muted() + '"></button><button class="btn ghost sm" id="back" type="button">← Темы</button></div></div>' +
     '<h2 class="disp" style="margin:0 0 8px">' + esc(tp.en || 'Свободная тема') + '</h2>' +
-    '<p class="muted" style="margin:0 0 16px">Нажмите микрофон, скажите 2–3 предложения и нажмите ещё раз: реплика уйдёт сама. Можно и напечатать. Под репликой ИИ иногда покажет одну исправленную ошибку.</p>' +
-    '<div class="chat" id="chat" aria-live="polite"></div><div class="stage b" id="inp"></div><div class="row" id="endrow"><button class="btn" id="end" type="button">Завершить и получить разбор</button><span class="tag r" id="left"></span></div><div id="res" style="margin-top:22px"></div>';
+        '<div class="chat" id="chat" aria-live="polite"></div><div class="stage b" id="inp"></div><div class="row" id="endrow"><button class="btn" id="end" type="button">Завершить и получить разбор</button><span class="tag r" id="left"></span></div><div id="res" style="margin-top:22px"></div>';
   const log = $('#chat', main), inp = $('#inp', main), muteB = $('#mute', main);
   const drawMute = () => { const m = muted(); muteB.textContent = m ? 'Голос ИИ: выкл' : 'Голос ИИ: вкл'; muteB.setAttribute('aria-pressed', m); };
   drawMute();
@@ -106,9 +105,9 @@ function talk(main, tp, saved) {
     /* by voice: the reply goes as soon as recognition has finished */
     onSpoken: () => setTimeout(() => { const d = T.cap.dictation; if (!busy && !ended && !(d && d.active())) send(); }, 60) });
   const sendRow = document.createElement('div'); sendRow.className = 'row'; sendRow.style.marginTop = '10px';
-  sendRow.innerHTML = '<button class="btn red" type="button" id="send">Отправить</button><button class="btn ghost sm defer" type="button" id="nolisten" title="Ответы ИИ только текстом, без голоса: в этом разговоре и без штрафа">' + ((T.icoNames || []).indexOf('headphones-off') >= 0 ? T.ico('headphones-off', 18) + ' ' : '') + 'Не могу слушать</button>'; inp.appendChild(sendRow);
+  sendRow.innerHTML = '<button class="btn red" type="button" id="send">Отправить</button><button class="btn ghost sm defer" type="button" id="nolisten">' + ((T.icoNames || []).indexOf('headphones-off') >= 0 ? T.ico('headphones-off', 18) + ' ' : '') + 'Не могу слушать</button>'; inp.appendChild(sendRow);
   const syncListen = () => { const b = $('#nolisten', inp); if (b) b.hidden = !T.canSpeak() || muted(); };
-  $('#nolisten', inp).addEventListener('click', () => { mutedHere = true; T.stopSpeak(); drawMute(); syncListen(); T.toast('Ответы ИИ теперь только текстом, в этом разговоре. Ничего не отложено и не записано.', 3200); });
+  $('#nolisten', inp).addEventListener('click', () => { mutedHere = true; T.stopSpeak(); drawMute(); syncListen(); T.toast('Голос ИИ выключен.', 3200); });
   syncListen();
   $('#send', inp).addEventListener('click', send);
   $('#end', main).addEventListener('click', end);
@@ -137,7 +136,7 @@ function talk(main, tp, saved) {
       if (fix) { um.fix = fix; me.after(fixEl(fix)); T.addMistake(fix.original, fix.corrected, fix.note, 'conversation', 'AI talk: ' + (tp.en || 'free talk')); }
       them(reply); say(reply);
       T.log('tutor'); save();
-      if (mine.length === 8) T.toast('Отличный разговор! Можно завершить и получить разбор.', 3500);
+      if (mine.length === 8) T.toast('Можно завершить и получить разбор.', 3500);
     } catch (e) {
       wait.remove(); me.remove(); msgs.pop(); mine.pop(); box.text = text;
       if (!(e && (e.code === 'cancelled' || e.name === 'AbortError'))) T.toast(T.aiError(e).replace('Нажмите «Повторить».', 'Нажмите «Отправить» ещё раз.'), 5000);
@@ -145,7 +144,7 @@ function talk(main, tp, saved) {
   }
   function end() {
     if (ended) return;
-    if (!mine.length) { T.toast('Сначала скажите хотя бы пару реплик.'); return; }
+    if (!mine.length) { T.toast('Скажите хотя бы пару реплик.'); return; }
     ended = true; T.undefer(dinfo.id); box.lock(true); $('#send', inp).disabled = true; $('#endrow', main).hidden = true; T.stopSpeak();
     const text = mine.join('\n'), words = T.words(text);
     const a = T.addAttempt({ kind: 'talk', sub: 'ai', task: tp.id, title: 'AI talk: ' + (tp.en || 'free talk'), text: text.slice(0, 8000), words });
@@ -155,7 +154,7 @@ function talk(main, tp, saved) {
   function runFb(a) {
     const res = $('#res', main), words = T.words(mine.join(' '));
     const again = host => { const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '20px'; r.innerHTML = '<button class="btn red" type="button">Новый разговор</button>'; r.firstChild.addEventListener('click', () => { home(main); window.scrollTo(0, 0); }); host.appendChild(r); };
-    if (words < 3 || !T.aiReady()) { res.innerHTML = '<div class="note b">' + esc(words < 3 ? 'Слишком мало слов для разбора.' : T.aiBlockMsg()) + '</div>'; again(res); return; }
+    if (words < 3 || !T.aiReady()) { res.innerHTML = '<div class="note b">' + esc(words < 3 ? 'Слишком мало слов.' : T.aiBlockMsg()) + '</div>'; again(res); return; }
     res.innerHTML = T.thinking(T.aiName() + ' разбирает разговор…');
     abort = new AbortController();
     T.ask(fbPrompt(tp, mine), { tier: 'default', signal: abort.signal }).then(raw => {

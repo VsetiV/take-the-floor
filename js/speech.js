@@ -16,9 +16,9 @@ const LS = 'take-the-floor.stt';
 const CACHE = 'transformers-cache';
 
 T.STT_MODELS = {
-  'whisper-base': { key: 'whisper-base', id: 'onnx-community/whisper-base.en', kind: 'whisper', name: 'Whisper Base', size: '≈ 105 МБ', note: 'Рекомендуется. Хорошо понимает английский с акцентом, нормально работает на iPhone.' },
-  'moonshine-base': { key: 'moonshine-base', id: 'onnx-community/moonshine-base-ONNX', kind: 'moonshine', name: 'Moonshine Base', size: '≈ 90 МБ', note: 'Быстрее всех на коротких фразах. Акцент понимает чуть хуже, чем Whisper.' },
-  'whisper-small': { key: 'whisper-small', id: 'onnx-community/whisper-small.en', kind: 'whisper', name: 'Whisper Small', size: '≈ 280 МБ', note: 'Самая точная, но тяжёлая и медленная на телефоне. Для компьютера.' }
+  'whisper-base': { key: 'whisper-base', id: 'onnx-community/whisper-base.en', kind: 'whisper', name: 'Whisper Base', size: '≈ 105 МБ', note: 'Рекомендуется' },
+  'moonshine-base': { key: 'moonshine-base', id: 'onnx-community/moonshine-base-ONNX', kind: 'moonshine', name: 'Moonshine Base', size: '≈ 90 МБ', note: 'Быстрая' },
+  'whisper-small': { key: 'whisper-small', id: 'onnx-community/whisper-small.en', kind: 'whisper', name: 'Whisper Small', size: '≈ 280 МБ', note: 'Точная, для компьютера' }
 };
 
 const ua = navigator.userAgent || '';
@@ -227,7 +227,7 @@ function onSegment(a, sp) {
     if (t) emit('f', { text: ' ' + t });
   }, e => {
     console.warn('stt', e);
-    T.toast && T.toast(e && e.code === 'model_error' && !W.loaded ? 'Модель распознавания не загрузилась. Проверьте интернет и VPN, затем повторите.' : 'Не удалось распознать фразу. Попробуйте ещё раз.', 4500);
+    T.toast && T.toast(e && e.code === 'model_error' && !W.loaded ? 'Модель не загрузилась. Проверьте интернет и VPN.' : 'Не удалось распознать фразу. Попробуйте ещё раз.', 4500);
   }).then(() => { L.pending--; emit('p', { text: L.pending ? '… распознаю' : '' }); });
 }
 const local = {
@@ -520,25 +520,24 @@ const fmtMB = b => (b / 1048576).toFixed(b > 104857600 ? 0 : 1).replace('.', ','
 T.sttSetup = function (after) {
   if (T.inClaude || !canLocal) return;
   const m = curModel();
-  T.modal('<h2 class="disp">Речь —</h2>' +
-    '<p style="margin-top:10px">Чтобы приложение понимало, что вы говорите, нужна модель распознавания речи <b>' + esc(m.name) + '</b>. Она работает прямо на этом ' + (isIOS ? 'iPhone' : 'устройстве') + ': запись никуда не отправляется, а после загрузки всё работает без интернета.</p>' +
-    '<p>Модель скачивается один раз: <b>' + esc(m.size) + '</b>. Лучше по Wi-Fi и с включённым VPN: файлы лежат на Hugging Face и jsDelivr.</p>' +
+  T.modal('<h2 class="disp">Речь</h2>' +
+    '<p style="margin-top:10px">Модель распознавания речи: <b>' + esc(m.name) + '</b> · ' + esc(m.size) + '</p>' +
     '<div class="prog" id="sp" hidden><i style="width:0%"></i></div><p class="small" id="ss" role="status" style="min-height:1.5em"></p>' +
     '<div class="row end"><button class="btn ghost" type="button" data-close>Позже</button><button class="btn red" type="button" id="sgo">Скачать модель</button></div>', (box, close) => {
     const go = T.$('#sgo', box), bar = T.$('#sp', box), st = T.$('#ss', box);
     const onP = e => {
       if (!box.isConnected) { T.off('stt', onP); return; }
-      if (e.kind === 'progress') { bar.hidden = false; T.$('i', bar).style.width = e.pct + '%'; st.textContent = 'Загружаю: ' + e.pct + '%' + (e.total ? ' (' + fmtMB(e.loaded) + ' из ' + fmtMB(e.total) + ')' : ''); }
+      if (e.kind === 'progress') { bar.hidden = false; T.$('i', bar).style.width = e.pct + '%'; st.textContent = 'Загрузка: ' + e.pct + '%' + (e.total ? ' (' + fmtMB(e.loaded) + ' из ' + fmtMB(e.total) + ')' : ''); }
     };
     T.on('stt', onP);
     go.addEventListener('click', () => {
-      go.disabled = true; st.textContent = 'Подключаюсь…'; bar.hidden = false;
+      go.disabled = true; st.textContent = 'Подключение…'; bar.hidden = false;
       load(m).then(() => {
         T.off('stt', onP); T.$('i', bar).style.width = '100%';
-        st.innerHTML = '<b>Готово.</b> Модель на устройстве' + (W.gpu ? ' и работает на видеочипе' : '') + '. Нажмите микрофон и говорите по-английски.';
+        st.innerHTML = '<b>Готово.</b>';
         go.textContent = 'Закрыть'; go.disabled = false; go.onclick = () => { close(); if (after) after(); };
       }, e => {
-        st.textContent = 'Не получилось загрузить модель. Проверьте интернет и VPN и нажмите «Повторить».' + (e && e.message ? ' (' + String(e.message).slice(0, 120) + ')' : '');
+        st.textContent = 'Не загрузилось. Проверьте интернет и VPN.' + (e && e.message ? ' (' + String(e.message).slice(0, 120) + ')' : '');
         go.disabled = false; go.textContent = 'Повторить';
       });
     });
@@ -547,7 +546,7 @@ T.sttSetup = function (after) {
 
 /* ---------- settings block (Preferences → Речь) ---------- */
 T.sttPrefs = function (host) {
-  if (T.inClaude) { host.innerHTML = '<p class="small muted" style="margin:0">В Claude микрофоном управляет сам Claude. В установленном приложении здесь можно выбрать модель распознавания речи.</p>'; return; }
+  if (T.inClaude) { host.innerHTML = ''; return; }
   const draw = async () => {
     if (!host.isConnected) return;
     const p = prefs(), m = curModel(), md = mode(), have = canLocal ? await isCached(m) : false;
@@ -555,13 +554,13 @@ T.sttPrefs = function (host) {
       .map(o => '<button type="button" data-v="' + o[0] + '" aria-pressed="' + (p.engine === o[0]) + '">' + o[1] + '</button>').join('') + '</div>';
     const modelList = Object.keys(T.STT_MODELS).map(k => { const x = T.STT_MODELS[k]; return '<button type="button" class="opt" data-sttm="' + k + '" aria-pressed="' + (m.key === k) + '" style="' + (m.key === k ? 'border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red)' : '') + '"><span style="flex:1"><b>' + esc(x.name) + '</b> · ' + esc(x.size) + '<br><span class="small muted">' + esc(x.note) + '</span></span>' + (m.key === k ? '<span class="tag r">выбрана</span>' : '') + '</button>'; }).join('');
     const gk = T.groqKey ? T.groqKey() : '';
-    const gnote = p.engine === 'groq' && md !== 'groq' ? (!gk ? ' Для Groq нужен бесплатный ключ: <a href="#ai">страница AI</a>.' : ' Groq сейчас недоступен (нет сети или ключ не подошёл), поэтому работает запасной способ.') : '';
-    const now = md === 'groq' ? 'Сейчас: <b>Groq, модель Whisper large-v3-turbo в облаке</b>. Бесплатно по вашему ключу: до 20 записей в минуту и 2000 в день. Нужен интернет, из России — с VPN. Если Groq не ответит, запись распознает модель на устройстве (если она скачана).'
-      : md === 'local' ? 'Сейчас: <b>модель ' + esc(m.name) + ' на этом устройстве</b>' + (have ? (W.loaded && W.key === m.key ? ' · загружена' + (W.gpu ? ', работает на видеочипе' : ', работает на процессоре') : ' · скачана') : ' · <b>ещё не скачана</b>') + '.'
-      : md === 'web' ? 'Сейчас: <b>сервис распознавания браузера</b> (нужен интернет).' : 'На этом устройстве распознавание речи недоступно: можно печатать.';
+    const gnote = p.engine === 'groq' && md !== 'groq' ? (!gk ? ' Нужен ключ: <a href="#ai">AI</a>.' : ' Groq недоступен.') : '';
+    const now = md === 'groq' ? 'Сейчас: <b>Groq</b>'
+      : md === 'local' ? 'Сейчас: <b>' + esc(m.name) + '</b>' + (have ? (W.loaded && W.key === m.key ? ' · загружена' : ' · скачана') : ' · <b>не скачана</b>')
+      : md === 'web' ? 'Сейчас: <b>браузер</b>' : 'Распознавание недоступно.';
     const nowAll = now + gnote;
-    host.innerHTML = '<div class="prefrow"><div><h3>Как распознавать речь</h3><p class="small" style="margin:0">«Авто»: если сохранён ключ Groq — Groq (точнее всего и бесплатно). Без ключа на iPhone — модель в приложении, на компьютере — сервис браузера, а если он недоступен, то модель.</p></div><div>' + engSeg + '</div></div>' +
-      (canLocal ? '<div class="prefrow" style="grid-template-columns:1fr"><div><h3>Модель на устройстве</h3><p class="small" style="margin:0 0 10px">Открытые модели, которые работают прямо на устройстве, без интернета. Скачиваются один раз. С ключом Groq это запасной вариант.</p><div class="opts">' + modelList + '</div></div></div>' : '') +
+    host.innerHTML = '<div class="prefrow"><div><h3>Как распознавать речь</h3></div><div>' + engSeg + '</div></div>' +
+      (canLocal ? '<div class="prefrow" style="grid-template-columns:1fr"><div><h3>Модель на устройстве</h3><div class="opts">' + modelList + '</div></div></div>' : '') +
       '<p class="small" id="sttnow" style="margin:12px 0 10px">' + nowAll + '</p>' +
       '<div class="row">' + (canLocal && !have ? '<button class="btn red sm" type="button" id="sttdl">Скачать модель</button>' : '') +
       '<button class="btn sm" type="button" id="stttest">' + T.icon.mic + ' Проверить распознавание</button>' +
@@ -573,7 +572,7 @@ T.sttPrefs = function (host) {
     const mb = e.target.closest('[data-sttm]');
     if (mb) { savePrefs({ model: mb.dataset.sttm }); draw(); return; }
     if (e.target.closest('#sttdl')) { T.sttSetup(draw); return; }
-    if (e.target.closest('#sttdel')) { removeModel(curModel()).then(() => { T.toast('Модель удалена с устройства'); draw(); }); return; }
+    if (e.target.closest('#sttdel')) { removeModel(curModel()).then(() => { T.toast('Модель удалена'); draw(); }); return; }
     if (e.target.closest('#stttest')) { T.sttTest(); }
   });
   T.viewOn('stt', e => { if (e && (e.kind === 'ready' || e.kind === 'removed' || e.kind === 'prefs')) draw(); });
@@ -582,9 +581,9 @@ T.sttPrefs = function (host) {
 
 /* ---------- quick test: say a phrase, see what the model heard and how fast ---------- */
 T.sttTest = function () {
-  if (!T.cap.dictation) { T.toast('Здесь распознавание речи недоступно.'); return; }
+  if (!T.cap.dictation) { T.toast('Распознавание недоступно.'); return; }
   const phrase = T.pick(['The government has announced new sanctions against the regime.', 'I believe that diplomacy is more effective than military pressure.', 'Could you tell me where the nearest metro station is?', 'In my opinion, the election results reflect deep social divisions.']);
-  T.modal('<h2 class="disp">Проверка —</h2><p style="margin-top:10px">Нажмите микрофон и прочитайте вслух по-английски:</p><p class="en"><b>' + esc(phrase) + '</b></p>' +
+  T.modal('<h2 class="disp">Проверка</h2><p class="en"><b>' + esc(phrase) + '</b></p>' +
     '<div class="microw"><button class="mic" type="button" id="tmic" aria-label="Start speaking">' + T.icon.mic + '</button><div class="small" id="tst" role="status">' + esc(T.speech.label().replace(/^./, c => c.toUpperCase())) + '</div></div>' +
     '<div class="partial" id="tpart"></div><div class="answer" id="tout" style="min-height:2em;margin:8px 0"></div><p class="small muted" id="tinfo"></p><div class="row end"><button class="btn ghost" type="button" data-close>Закрыть</button></div>', (box, close) => {
     const mic = T.$('#tmic', box), st = T.$('#tst', box), out = T.$('#tout', box), part = T.$('#tpart', box), info = T.$('#tinfo', box);
@@ -595,10 +594,10 @@ T.sttTest = function () {
       state(s, reason) {
         const on = s === 'listening' || s === 'starting';
         mic.classList.toggle('on', on); mic.innerHTML = on ? T.icon.stop : T.icon.mic;
-        st.textContent = s === 'starting' ? 'Включаю микрофон…' : s === 'listening' ? 'Говорите… Нажмите ещё раз, чтобы закончить.' : s === 'finishing' ? 'Распознаю…' : st.textContent;
+        st.textContent = s === 'starting' ? 'Включаю микрофон…' : s === 'listening' ? 'Говорите…' : s === 'finishing' ? 'Распознаю…' : st.textContent;
         if (s === 'finishing') t0 = Date.now();
         if (s === 'idle' && !reason) {
-          st.textContent = text ? 'Готово.' : 'Ничего не распознано. Говорите громче и ближе к микрофону.';
+          st.textContent = text ? 'Готово.' : 'Ничего не распознано.';
           if (text) {
             const ck = T.check(text, [phrase]), sim = Math.round(T.similarity(text, phrase) * 100);
             out.innerHTML = T.diffHTML(text, phrase);
@@ -617,16 +616,16 @@ T.sttTest = function () {
 
 T.sttError = code => ({
   need_model: 'Сначала скачайте модель распознавания речи.',
-  mic_denied: isIOS ? 'Нет доступа к микрофону. Нажмите микрофон ещё раз и выберите «Разрешить». Если окно не появляется: Настройки → Приложения → Safari → Микрофон → «Спросить».' : 'Нет доступа к микрофону. Разрешите его в настройках сайта (значок замка в адресной строке) и нажмите ещё раз.',
+  mic_denied: isIOS ? 'Нет доступа к микрофону. Выберите «Разрешить». Если окно не появляется: Настройки → Приложения → Safari → Микрофон → «Спросить».' : 'Нет доступа к микрофону. Разрешите его в настройках сайта (значок замка в адресной строке) и нажмите ещё раз.',
   mic_missing: 'Микрофон не найден или занят другим приложением.',
-  web_off: 'Распознавание браузера здесь не работает, включаю распознавание прямо в приложении. Нажмите микрофон ещё раз.',
-  model_error: 'Модель не загрузилась. Проверьте интернет и VPN и повторите.',
+  web_off: 'Распознавание браузера не работает. Нажмите микрофон ещё раз.',
+  model_error: 'Модель не загрузилась. Проверьте интернет и VPN.',
   web_error: 'Сервис распознавания браузера не ответил. Нажмите ещё раз.',
   not_granted: 'Микрофон не разрешён.',
   unavailable: 'Распознавание речи здесь недоступно: можно печатать.',
   dismissed: 'Нажмите ещё раз, чтобы разрешить микрофон.',
   groq_key: 'Ключ Groq не подошёл: проверьте его на странице AI.',
-  groq_limit: 'Бесплатный лимит Groq на распознавание исчерпан (20 записей в минуту, 2000 в день). Подождите минуту.',
+  groq_limit: 'Лимит Groq исчерпан. Подождите минуту.',
   groq_net: 'Нет связи с Groq. Проверьте интернет и включите VPN.',
   groq_error: 'Groq не смог распознать запись. Нажмите ещё раз.'
 })[code] || 'Не удалось включить микрофон. Нажмите ещё раз.';

@@ -41,21 +41,19 @@ T.views.mistakes = {
     refresh();
 
     function practice(ids) {
-      if (!ids.length) { T.toast('Здесь нечего тренировать.'); return; }
+      if (!ids.length) { T.toast('Нечего тренировать.'); return; }
       T.start('review', { ids: T.shuffle(ids).slice(0, 20), back: 'mistakes' });
     }
     function refresh() {
       items = all();
       const due = T.mistakesDue().length, active = items.filter(c => !c.off), fixed = items.filter(c => statusOf(c) === 'fixed').length;
       const again = items.filter(c => statusOf(c) === 'again').length, dm = drillMisses();
-      const where = T.inClaude ? 'Ошибки хранятся в вашем аккаунте Claude и одинаковы на всех устройствах.' : 'Ошибки хранятся на этом устройстве вместе со всем прогрессом. Перенести на другое устройство: Настройки → «Скопировать копию».';
-      $('#hd', main).innerHTML = T.hero({ kicker: 'Mistakes · работа над ошибками', title: 'Ошибки', claim: 'Все ошибки из перевода, речи, письма, разговоров и упражнений. Каждая возвращается в повторение, пока вы не исправите её несколько раз подряд. Повторилась — вернётся сегодня же.',
+      $('#hd', main).innerHTML = T.hero({ kicker: 'Mistakes · работа над ошибками', title: 'Ошибки',
         pic: T.pic.mistakes(active.length, fixed),
-        extra: '<div class="row" style="margin-top:16px">' + (due ? '<button type="button" class="btn red" id="rv">Исправить ошибки (' + due + ')</button>' : active.length ? '<span class="tag o">на сегодня всё повторено</span><button type="button" class="btn ghost" id="allp">Потренировать ещё</button>' : '') +
+        extra: '<div class="row" style="margin-top:16px">' + (due ? '<button type="button" class="btn red" id="rv">Исправить ошибки (' + due + ')</button>' : active.length ? '<span class="tag o">Всё повторено</span><button type="button" class="btn ghost" id="allp">Потренировать ещё</button>' : '') +
           (dm ? '<button type="button" class="btn ghost" id="dm">Задания с ошибками (' + dm + ')</button>' : '') + '</div>' }) +
         (items.length ? '<div class="stats"><div class="stat"><div class="num">' + active.length + '</div><p>в работе</p></div><div class="stat"><div class="num">' + due + '</div><p>к повтору сегодня</p></div>' +
-          '<div class="stat"><div class="num">' + again + '</div><p>повторяются</p></div><div class="stat"><div class="num">' + fixed + '</div><p>исправлено</p></div></div>' : '') +
-        '<p class="small muted" style="margin:0 0 6px">' + where + '</p>';
+          '<div class="stat"><div class="num">' + again + '</div><p>повторяются</p></div><div class="stat"><div class="num">' + fixed + '</div><p>исправлено</p></div></div>' : '');
       const rv = $('#rv', main); if (rv) rv.addEventListener('click', () => T.start('review', { decks: ['mistake'], back: 'mistakes' }));
       const ap = $('#allp', main); if (ap) ap.addEventListener('click', () => practice(active.slice().sort((a, b) => times(b) - times(a) || (a.ease || 2.5) - (b.ease || 2.5)).slice(0, 40).map(c => c.id)));
       const d = $('#dm', main); if (d) d.addEventListener('click', () => T.start('drills', { set: 'miss', n: 12 }));
@@ -84,7 +82,7 @@ T.views.mistakes = {
       else v.sort((a, b) => (b.data.last || b.created || 0) - (a.data.last || a.created || 0));
       $('#cnt', main).textContent = v.length + ' ' + T.plural(v.length, 'ошибка', 'ошибки', 'ошибок') + (st.q ? ' по запросу «' + st.q + '»' : '');
       const L = $('#lst', main);
-      if (!items.length) L.innerHTML = '<div class="empty"><p><b>Ошибок пока нет.</b></p><p>Они появляются здесь сами: из перевода в Interpret, разбора речи и письма, разговоров с ' + T.aiName() + ', грамматики и тренажёров. Чтобы ошибок стало больше, нужно больше говорить и писать.</p><p class="row"><a class="btn red" href="#interpret">Interpret</a><a class="btn ghost" href="#drills">Тренажёры</a></p></div>';
+      if (!items.length) L.innerHTML = '<div class="empty"><p><b>Ошибок пока нет.</b></p><p class="row"><a class="btn red" href="#interpret">Interpret</a><a class="btn ghost" href="#drills">Тренажёры</a></p></div>';
       else if (!v.length) L.innerHTML = '<p class="muted">Ничего не найдено.</p>';
       else L.innerHTML = '<div class="list">' + v.slice(0, st.n).map(c => {
         const s = STATUS[statusOf(c)], src = srcName(c.data.src), n = times(c);
@@ -98,17 +96,17 @@ T.views.mistakes = {
     function detail(id) {
       const c = T.S.cards[id]; if (!c) return;
       const d = c.data, src = srcName(d.src), nd = c.off ? '—' : c.due <= T.todayNum() ? 'сегодня' : T.addDays(T.today(), c.due - T.todayNum()).split('-').reverse().join('.');
-      T.modal('<p class="kicker">' + esc(typeName(typeKey(c))) + (src ? ' · ' + esc(src) : '') + '</p><h2 class="disp">Ошибка —</h2>' +
+      T.modal('<p class="kicker">' + esc(typeName(typeKey(c))) + (src ? ' · ' + esc(src) : '') + '</p><h2 class="disp">Ошибка</h2>' +
         '<p class="answer" lang="en" style="margin-top:12px"><del>' + esc(d.wrong) + '</del></p><p class="answer" lang="en"><ins>' + esc(d.right) + '</ins></p>' +
         (d.why ? '<div class="note" style="margin-top:10px">' + esc(d.why) + '</div>' : '') + (d.ctx ? '<p class="small muted" style="margin-top:8px">Контекст: ' + esc(d.ctx) + '</p>' : '') +
         '<div class="kv"><span>Встречалась</span><b>' + times(c) + ' ' + T.plural(times(c), 'раз', 'раза', 'раз') + '</b></div><div class="kv"><span>Впервые</span><b>' + fmtDate(d.first || c.created) + '</b></div>' +
         '<div class="kv"><span>Последний раз</span><b>' + fmtDate(d.last || c.created) + '</b></div><div class="kv"><span>Исправлено подряд</span><b>' + (c.reps || 0) + '</b></div>' +
         '<div class="kv"><span>Статус</span><b>' + STATUS[statusOf(c)][0] + '</b></div><div class="kv"><span>Следующий повтор</span><b>' + nd + '</b></div>' +
         '<div class="row" style="margin-top:16px">' + T.sayBtn(d.right, 'Listen') + '<button type="button" class="btn red" id="now">Исправить сейчас</button>' +
-        '<button type="button" class="btn ghost" id="rst" title="Начать с нуля: повтор сегодня">Учить заново</button><button type="button" class="btn ghost" id="off">' + (c.off ? 'Вернуть в повторение' : 'Не повторять') + '</button>' +
+        '<button type="button" class="btn ghost" id="rst">Учить заново</button><button type="button" class="btn ghost" id="off">' + (c.off ? 'Вернуть в повторение' : 'Не повторять') + '</button>' +
         '<button type="button" class="btn ghost" id="del" style="border-color:var(--red);color:var(--red)">Удалить</button><button type="button" class="btn" data-close>Закрыть</button></div>', (box, close) => {
         $('#now', box).addEventListener('click', () => { close(); practice([id]); });
-        $('#rst', box).addEventListener('click', () => { c.reps = 0; c.ivl = 0; c.due = T.todayNum(); c.off = false; T.touch('cards', id); close(); T.toast('Ошибка вернётся в повторение сегодня'); refresh(); });
+        $('#rst', box).addEventListener('click', () => { c.reps = 0; c.ivl = 0; c.due = T.todayNum(); c.off = false; T.touch('cards', id); close(); T.toast('Вернётся сегодня'); refresh(); });
         $('#off', box).addEventListener('click', () => { c.off = !c.off; if (!c.off && c.due < T.todayNum()) c.due = T.todayNum(); T.touch('cards', id); close(); refresh(); });
         const del = $('#del', box);
         del.addEventListener('click', () => {
