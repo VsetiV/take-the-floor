@@ -12,67 +12,66 @@ const ext = (href, html) => '<a href="' + href + '" target="_blank" rel="noopene
 let testOnRender = '';
 
 const STEPS = () => [
-  ['b', 'Включите VPN', 'Нужен и для ключа, и во время занятий.'],
-  ['y', 'Зарегистрируйтесь', ext('https://console.groq.com', 'console.groq.com') + ' — через Google или почту. Бесплатно.'],
-  ['r', 'Создайте ключ', ext(GROQ_CONSOLE, '<b>API Keys</b>') + ' → <b>Create API Key</b>. Ключ начинается с <b>gsk_</b>.'],
-  ['b', 'Вставьте ключ', 'В поле ниже, затем «Сохранить».']
+  ['b', 'Turn on VPN', 'Needed for the key and while practising.'],
+  ['y', 'Sign up', ext('https://console.groq.com', 'console.groq.com') + ', with Google or email. Free.'],
+  ['r', 'Create a key', ext(GROQ_CONSOLE, '<b>API Keys</b>') + ' → <b>Create API Key</b>. It starts with <b>gsk_</b>.'],
+  ['b', 'Paste the key', 'In the field below, then save.']
 ];
 const stepsHTML = () => '<div class="method">' + STEPS().map((m, i) => '<div class="step"><span class="dot ' + m[0] + '">' + (i + 1) + '</span><div><h3>' + esc(m[1]) + '</h3><p style="margin:0">' + m[2] + '</p></div></div>').join('') + '</div>';
 
 function keyBox(id, key, placeholder, label, note) {
-  return '<div class="keyrow"><input type="password" id="' + id + 'key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="' + (key ? esc(T.keyHint(key)) + ' (сохранён)' : placeholder) + '" aria-label="' + esc(label) + '">' +
-    '<button class="btn ghost sm" type="button" data-show="' + id + '">Показать</button><button class="btn sm red" type="button" data-save="' + id + '">Сохранить</button></div>' +
-    '<div class="row" style="margin-top:10px"><button class="btn ghost sm" type="button" data-test="' + id + '"' + (key ? '' : ' disabled') + '>Проверить ключ</button>' +
-    '<button class="btn ghost sm" type="button" data-del="' + id + '"' + (key ? '' : ' disabled') + ' style="border-color:var(--red);color:var(--red)">Удалить ключ</button></div>' +
-    '<p class="small" id="' + id + 'st" role="status" style="margin:10px 0 0">' + (key ? 'Ключ сохранён на этом устройстве: ' + esc(T.keyHint(key)) : note) + '</p>';
+  return '<div class="keyrow"><input type="password" id="' + id + 'key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="' + (key ? esc(T.keyHint(key)) + ' (saved)' : placeholder) + '" aria-label="' + esc(label) + '">' +
+    '<button class="btn ghost sm" type="button" data-show="' + id + '">show</button><button class="btn sm" type="button" data-save="' + id + '">save</button></div>' +
+    '<div class="row" style="margin-top:10px"><button class="btn ghost sm" type="button" data-test="' + id + '"' + (key ? '' : ' disabled') + '>test key</button>' +
+    '<button class="btn ghost sm" type="button" data-del="' + id + '"' + (key ? '' : ' disabled') + '>delete key</button></div>' +
+    '<p class="small" id="' + id + 'st" role="status" style="margin:10px 0 0">' + (key ? 'Key saved on this device: ' + esc(T.keyHint(key)) : note) + '</p>';
 }
 
 const usageHTML = () => {
   const u = T.aiUsed(), l = T.aiLimit();
-  return '<p class="small" style="margin:0 0 6px">Сегодня: <b>' + u + '</b> из ' + l + ' запросов</p><div class="prog"><i style="width:' + Math.min(100, Math.round(u / l * 100)) + '%"></i></div>';
+  return '<p class="small" style="margin:0 0 6px">Today: <b>' + u + '</b> of ' + l + ' requests</p><div class="prog"><i style="--p:' + Math.min(1, u / l).toFixed(2) + '"></i></div>';
 };
 
 /* outside Claude: which free model answers */
 function freeSettingsHTML() {
   const p = T.aiPrefs(), U = T.prefUI, s = T.set();
   const prov = [['groq', 'Groq'], ['openrouter', 'Kimi (OpenRouter)']];
-  return U.row('Кто отвечает', '', '<div class="seg" data-ai="provider">' + prov.map(o => '<button type="button" data-v="' + o[0] + '" aria-pressed="' + (p.provider === o[0]) + '">' + o[1] + '</button>').join('') + '</div>') +
-    U.row('Модель Groq', '', '<div class="seg" data-ai="model">' + [['gpt-oss-120b', '120B'], ['gpt-oss-20b', '20B']].map(o => '<button type="button" data-v="' + o[0] + '" aria-pressed="' + (p.model === o[0]) + '">' + o[1] + '</button>').join('') + '</div>') +
-    U.row('Лимит запросов в день', '', U.seg('aiLimit', [[20, '20'], [30, '30'], [50, '50']], s.aiLimit)) +
-    U.row('Проверять ответы автоматически', '', U.sw('autoCheck', s.autoCheck));
+  return U.row('Provider', '', '<div class="seg" data-ai="provider">' + prov.map(o => '<button type="button" data-v="' + o[0] + '" aria-pressed="' + (p.provider === o[0]) + '">' + o[1] + '</button>').join('') + '</div>') +
+    U.row('Groq model', '', '<div class="seg" data-ai="model">' + [['gpt-oss-120b', '120B'], ['gpt-oss-20b', '20B']].map(o => '<button type="button" data-v="' + o[0] + '" aria-pressed="' + (p.model === o[0]) + '">' + o[1] + '</button>').join('') + '</div>') +
+    U.row('Daily request limit', '', U.seg('aiLimit', [[20, '20'], [30, '30'], [50, '50']], s.aiLimit)) +
+    U.row('Check answers automatically', '', U.sw('autoCheck', s.autoCheck));
 }
 /* inside Claude: the person's Claude account, as before */
 function claudeSettingsHTML() {
   const s = T.set(), U = T.prefUI;
-  return U.row('Модель', '', U.seg('model', [['haiku', 'Haiku 5.5'], ['sonnet', 'Sonnet 5.5']], s.model)) +
-    U.row('Лимит запросов в день', '', U.seg('aiLimit', [[20, '20'], [30, '30'], [50, '50']], s.aiLimit)) +
-    U.row('Проверять ответы автоматически', '', U.sw('autoCheck', s.autoCheck));
+  return U.row('Model', '', U.seg('model', [['haiku', 'Haiku 5.5'], ['sonnet', 'Sonnet 5.5']], s.model)) +
+    U.row('Daily request limit', '', U.seg('aiLimit', [[20, '20'], [30, '30'], [50, '50']], s.aiLimit)) +
+    U.row('Check answers automatically', '', U.sw('autoCheck', s.autoCheck));
 }
 
-const faqHTML = () => '<details class="more"><summary>Не работает</summary><ul style="margin:8px 0 0;padding-left:1.2em">' +
-  '<li><b>Нет связи</b> — включите VPN.</li>' +
-  '<li><b>Ключ не подошёл</b> — вставьте его заново и целиком.</li>' +
-  '<li><b>Лимит исчерпан</b> — подождите минуту.</li>' +
-  '<li><b>Модель недоступна</b> — выберите другую или Kimi.</li></ul></details>' +
-  '<details class="more"><summary>Kimi через OpenRouter</summary><p>' + ext('https://openrouter.ai', 'openrouter.ai') + ' → ' + ext(OR_KEYS, '<b>Keys</b>') + ' → <b>Create Key</b>. Ключ начинается с <b>sk-or-</b>. Бесплатно, около 50 запросов в день.</p></details>';
+const faqHTML = () => '<details class="more"><summary>Not working?</summary><ul style="margin:8px 0 0;padding-left:1.2em">' +
+  '<li><b>No connection:</b> turn on VPN.</li>' +
+  '<li><b>Key rejected:</b> paste it again, in full.</li>' +
+  '<li><b>Rate limit:</b> wait a minute.</li>' +
+  '<li><b>Model unavailable:</b> pick another or Kimi.</li></ul></details>' +
+  '<details class="more"><summary>Kimi via OpenRouter</summary><p>' + ext('https://openrouter.ai', 'openrouter.ai') + ' → ' + ext(OR_KEYS, '<b>Keys</b>') + ' → <b>Create Key</b>. It starts with <b>sk-or-</b>. Free, about 50 requests a day.</p></details>';
 
 function view(main) {
   const own = !T.inClaude, gk = own && T.groqKey(), ok = own && T.orKey();
   const prov = own ? T.aiProvider() : '', bad = own && !!prov && T.keyBad(prov), lim = (own ? !!prov : !!T.cap.sample) && T.aiLeft() <= 0;
   const on = (own ? !!prov : !!T.cap.sample && !T.ai.off) && !bad;
-  const pic = (T.pic.ai || T.pic.claude)(on);
-  main.innerHTML = '<div id="cv">' + T.hero({ kicker: (own ? 'AI · бесплатно · ' : 'AI · ' + T.aiName() + ' · ') + (bad ? 'ключ не подошёл' : on ? 'подключён' : 'не подключён'), title: bad ? '→ Ключ<br>не подошёл' : on ? '→ ИИ<br>подключён' : '→ Подключить<br>ИИ', pic,
+  main.innerHTML = '<div id="cv">' + T.hero({ title: bad ? 'key rejected' : on ? 'ai connected' : 'connect ai',
     extra: on ? '<div style="max-width:420px;margin-top:18px" id="usage">' + usageHTML() + '</div>' : '' }) +
-    (bad ? '<div class="note r" style="margin-bottom:22px"><b>Ключ не подошёл.</b> Вставьте новый.</div>' : '') +
-    (lim && !bad ? '<div class="note r" style="margin-bottom:22px"><b>Дневной лимит исчерпан.</b> Завтра обновится или поднимите лимит ниже.</div>' : '') +
+    (bad ? '<div class="note r" style="margin-bottom:22px"><b>Key rejected.</b> Paste a new one.</div>' : '') +
+    (lim && !bad ? '<div class="note r" style="margin-bottom:22px"><b>Daily limit reached.</b> It resets tomorrow, or raise it below.</div>' : '') +
     (own ? (gk
-      ? '<section class="card b" style="margin-bottom:30px"><p class="kicker">Ключ Groq</p>' + keyBox('g', gk, 'gsk_…', 'Ключ Groq', '') + '</section>'
-      : '<section style="margin-bottom:30px"><div class="bar r" style="width:64px"></div><h2 class="disp">Бесплатный ключ</h2>' + stepsHTML() +
-        '<div class="card b" style="margin-top:20px"><p class="kicker">Шаг 4 · Вставьте ключ Groq</p>' + keyBox('g', '', 'gsk_…', 'Ключ Groq', 'Ключа нет.') + '</div></section>') +
-      '<section class="card y" style="margin-bottom:30px"><p class="kicker">Необязательно · Kimi через OpenRouter</p>' + keyBox('o', ok, 'sk-or-…', 'Ключ OpenRouter', 'Ключа нет.') + '</section>'
+      ? '<section class="card b" style="margin-bottom:30px"><p class="kicker">groq key</p>' + keyBox('g', gk, 'gsk_…', 'Groq key', '') + '</section>'
+      : '<section style="margin-bottom:30px"><div class="bar r" style="width:64px"></div><h2 class="disp">free key</h2>' + stepsHTML() +
+        '<div class="card b" style="margin-top:20px"><p class="kicker">step 4 · paste your groq key</p>' + keyBox('g', '', 'gsk_…', 'Groq key', 'No key yet.') + '</div></section>') +
+      '<section class="card y" style="margin-bottom:30px"><p class="kicker">optional · kimi via openrouter</p>' + keyBox('o', ok, 'sk-or-…', 'OpenRouter key', 'No key yet.') + '</section>'
       : '') +
-    '<section style="margin-bottom:30px"><div class="bar b" style="width:64px"></div><h2 class="disp">Настройки</h2>' + (own ? freeSettingsHTML() : claudeSettingsHTML()) + '</section>' +
-    (own ? '<section style="margin-bottom:30px">' + (gk ? '<details class="more"><summary>Как получить новый ключ Groq</summary><div style="margin-top:8px">' + stepsHTML() + '</div></details>' : '') + faqHTML() + '</section>'
+    '<section style="margin-bottom:30px"><div class="bar b" style="width:64px"></div><h2 class="disp">settings</h2>' + (own ? freeSettingsHTML() : claudeSettingsHTML()) + '</section>' +
+    (own ? '<section style="margin-bottom:30px">' + (gk ? '<details class="more"><summary>Get a new Groq key</summary><div style="margin-top:8px">' + stepsHTML() + '</div></details>' : '') + faqHTML() + '</section>'
       : '') + '</div>';
 
   const root = $('#cv', main);
@@ -90,22 +89,22 @@ function view(main) {
     const w = e.target.closest('[data-sw]');
     if (w) { const k = w.dataset.sw, v = w.getAttribute('aria-checked') !== 'true'; w.setAttribute('aria-checked', v); T.saveSettings({ [k]: v }); return; }
     const sh = e.target.closest('[data-show]');
-    if (sh) { const i = $('#' + sh.dataset.show + 'key', root); i.type = i.type === 'password' ? 'text' : 'password'; sh.textContent = i.type === 'password' ? 'Показать' : 'Скрыть'; return; }
+    if (sh) { const i = $('#' + sh.dataset.show + 'key', root); i.type = i.type === 'password' ? 'text' : 'password'; sh.textContent = i.type === 'password' ? 'show' : 'hide'; return; }
     const sv = e.target.closest('[data-save]'); if (sv) { save(sv.dataset.save); return; }
     const d = e.target.closest('[data-del]');
     if (d) {
-      if (!d.dataset.sure) { d.dataset.sure = '1'; d.textContent = 'Точно удалить?'; return; }
+      if (!d.dataset.sure) { d.dataset.sure = '1'; d.textContent = 'sure?'; return; }
       if (d.dataset.del === 'g') T.setGroqKey(''); else T.setOrKey('');
-      T.toast('Ключ удалён с этого устройства'); T.rerender(); return;
+      T.toast('Key removed from this device'); T.rerender(); return;
     }
     const t = e.target.closest('[data-test]'); if (t) runTest(root, t.dataset.test);
   });
   T.$$('.keyrow input', root).forEach(inp => inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(inp.id.charAt(0)); } }));
   function save(id) {
     const v = ($('#' + id + 'key', root).value || '').replace(/\s+/g, '');
-    if (!v) { T.toast('Вставьте ключ в поле.'); return; }
-    if (id === 'g' && !/^gsk_/.test(v)) { T.toast('Ключ Groq начинается с gsk_.', 4500); return; }
-    if (id === 'o' && !/^sk-or-/.test(v)) { T.toast('Ключ OpenRouter начинается с sk-or-.', 4500); return; }
+    if (!v) { T.toast('Paste the key in the field.'); return; }
+    if (id === 'g' && !/^gsk_/.test(v)) { T.toast('A Groq key starts with gsk_.', 4500); return; }
+    if (id === 'o' && !/^sk-or-/.test(v)) { T.toast('An OpenRouter key starts with sk-or-.', 4500); return; }
     if (id === 'g') T.setGroqKey(v); else { T.setOrKey(v); }
     testOnRender = id; T.rerender();
   }
@@ -118,15 +117,15 @@ function view(main) {
 function runTest(root, id, fresh) {
   const st = $('#' + id + 'st', root), b = $('[data-test="' + id + '"]', root); if (!st || !b) return;
   const prov = id === 'o' ? 'openrouter' : 'groq', who = id === 'o' ? 'Kimi' : 'Groq';
-  b.disabled = true; st.textContent = (fresh ? 'Ключ сохранён. ' : '') + 'Проверяю ' + who + '…';
+  b.disabled = true; st.textContent = (fresh ? 'Key saved. ' : '') + 'Testing ' + who + '…';
   const t0 = Date.now();
   T.testApiKey(prov).then(() => {
     T.markKey(prov, false);
-    const sec = ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',');
-    st.innerHTML = '<b style="color:var(--ok)">✓ Ключ работает.</b> ' + esc(who) + ' ответил за ' + sec + ' с.';
+    const sec = ((Date.now() - t0) / 1000).toFixed(1);
+    st.innerHTML = '<b>✓ Key works.</b> ' + esc(who) + ' replied in ' + sec + ' s.';
   }, err => {
-    if (err && err.code === 'bad_key') { T.markKey(prov, true); const k = $('.hero .kicker', root), h = $('.hero h1', root); if (k) k.textContent = k.textContent.replace(/не подключён|подключён/, 'ключ не подошёл'); if (h) h.innerHTML = '→ Ключ<br>не подошёл'; }
-    st.innerHTML = '<b style="color:var(--red)">✗ Не получилось.</b> ' + esc(T.aiError(Object.assign({ provider: prov }, err)));
+    if (err && err.code === 'bad_key') { T.markKey(prov, true); const k = $('.hero .kicker', root), h = $('.hero h1', root); if (k) k.textContent = k.textContent.replace(/not connected|connected/, 'key rejected'); if (h) h.innerHTML = 'key rejected'; }
+    st.innerHTML = '<b>✗ Failed.</b> ' + esc(T.aiError(Object.assign({ provider: prov }, err)));
   }).then(() => { if (b.isConnected) b.disabled = false; });
 }
 

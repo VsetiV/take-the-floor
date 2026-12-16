@@ -1,78 +1,71 @@
-/* Section icons, v3: a Bauhaus set on a 24px grid, drawn like the app's posters.
-   Only flat solid primitives: circle, square, triangle, half and quarter circles, bars.
-   Rules: bars are 3px thick with square ends, no rounded corners, no outlines;
-   ink (currentColor) carries the form, one accent (red, blue or yellow) carries the idea.
-   The 4-point star of quarter circles marks Claude / AI everywhere.
-   T.ico(name, size) returns inline SVG; colours are CSS variables, so the dark theme works. */
+/* Section icons, v4.1: one Bauhaus set on a 120px grid.
+   Flat circles, squares, triangles and bars in red, blue, yellow and ink, each tied to its section:
+   today = sunrise, grammar = a letter, words = books, cards = cards, texts = a newspaper, speak = a microphone…
+   The same drawing is used big on the five main screens, small in the bottom bar and in the menu.
+   T.ico(name, size, cls) returns inline SVG. */
 (function () {
 'use strict';
 const T = window.TTF;
-const C = { r: 'var(--red)', b: 'var(--blue)', y: 'var(--yellow)', k: 'currentColor' };
-/* 4-point star of four quarter circles, centre (x,y), half-size s */
-const star = (x, y, s) => '<path d="M' + x + ' ' + (y - s) + 'A' + s + ' ' + s + ' 0 0 0 ' + (x + s) + ' ' + y + 'A' + s + ' ' + s + ' 0 0 0 ' + x + ' ' + (y + s) + 'A' + s + ' ' + s + ' 0 0 0 ' + (x - s) + ' ' + y + 'A' + s + ' ' + s + ' 0 0 0 ' + x + ' ' + (y - s) + 'Z"/>';
-/* small microphone: head circle, stem, floor bar */
-const micK = '<circle cx="12" cy="8.5" r="6"/><rect x="10.5" y="14" width="3" height="5"/><rect x="5" y="19" width="14" height="3"/>';
-const phonesK = '<path d="M3 15v-3a9 9 0 0 1 18 0v3h-3v-3a6 6 0 0 0-12 0v3z"/>';
-const slash = '<path d="M3.2 1.1L22.9 20.8l-2.1 2.1L1.1 3.2z"/>';
-/* a paper-coloured gap around the slash, cut out of the ink with a mask */
-const gap = '<mask id="ttf-off-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="M3.2-1L25 20.8 20.8 25-1 3.2z" fill="#000"/></mask>';
-/* each icon: list of [colour, shapes], drawn in order */
+const R = 'var(--red)', B = 'var(--blue)', Y = 'var(--yellow)', K = 'var(--ink)', P = 'var(--paper)';
+const teeth = [0, 45, 90, 135, 180, 225, 270, 315].map(a => '<rect x="52" y="2" width="16" height="24" fill="' + K + '" transform="rotate(' + a + ' 60 60)"/>').join('');
 const I = {
-  /* calendar header bar over the red sun of the day */
-  today: [['k', '<rect x="3" y="3" width="18" height="4"/><rect x="6" y="1" width="3" height="4"/><rect x="15" y="1" width="3" height="4"/>'], ['r', '<circle cx="12" cy="15" r="6.5"/>']],
-  /* two cards, one laid on the other */
-  cards: [['k', '<rect x="9" y="2" width="12" height="15"/>'], ['r', '<rect x="3" y="7" width="12" height="15"/>']],
-  /* open book: ink page, yellow page, red ribbon */
-  words: [['k', '<rect x="2" y="5" width="9.5" height="16"/>'], ['y', '<rect x="12.5" y="5" width="9.5" height="16"/>'], ['r', '<path d="M15 2h4v10l-2-2-2 2z"/>']],
-  /* column of type: headline bar, lines, blue picture block */
-  texts: [['k', '<rect x="3" y="3" width="18" height="4"/><rect x="3" y="10.5" width="8.5" height="3"/><rect x="3" y="17" width="8.5" height="3"/>'], ['b', '<rect x="14" y="10.5" width="7" height="9.5"/>']],
-  /* three-quarter ring with an arrowhead: around again */
-  review: [['b', '<path d="M12 3a9 9 0 1 0 9 9h-3.5A5.5 5.5 0 1 1 12 6.5z"/>'], ['k', '<path d="M11 0.5l7.5 4.25L11 9z"/>']],
-  /* red cross over an ink rule */
-  mistakes: [['r', '<rect x="10.5" y="0" width="3" height="19" transform="rotate(45 12 9.5)"/><rect x="10.5" y="0" width="3" height="19" transform="rotate(-45 12 9.5)"/>'], ['k', '<rect x="2" y="19.5" width="20" height="3"/>']],
-  /* microphone: red voice on an ink stand */
-  speak: [['r', '<circle cx="12" cy="8.5" r="6.5"/>'], ['k', '<rect x="10.5" y="15" width="3" height="4.5"/><rect x="5" y="19.5" width="14" height="3"/>']],
-  /* two languages overlap: blue and red circles, ink lens of meaning */
-  interpret: [['b', '<circle cx="8.5" cy="12" r="6.5"/>'], ['r', '<circle cx="15.5" cy="12" r="6.5"/>'], ['k', '<path d="M12 6.53A6.5 6.5 0 0 1 12 17.47A6.5 6.5 0 0 1 12 6.53z"/>']],
-  /* headphones: yellow arc, ink cups */
-  shadow: [['y', phonesK], ['k', '<rect x="2" y="13" width="6" height="9"/><rect x="16" y="13" width="6" height="9"/>']],
-  /* two speech blocks with triangular tails */
-  talk: [['k', '<path d="M2 2h13v10H6.5L2 16.5z"/>'], ['b', '<path d="M9 9h13v13.5L17.5 18H9z"/>']],
-  /* speaking with AI: ink speech block, red star inside */
-  aitalk: [['k', '<path d="M2 2h20v15H9.5L4 22.5V17H2z"/>'], ['r', star(12, 9.5, 5.5)]],
-  /* AI connection: blue star with ink plug prongs */
-  ai: [['b', star(12, 9.5, 8)], ['k', '<rect x="7.5" y="17.5" width="3" height="5"/><rect x="13.5" y="17.5" width="3" height="5"/>']],
-  /* the letter A as a solid triangle, blue block */
-  grammar: [['k', '<path d="M1.5 22L9.5 2l8 20z"/>'], ['b', '<rect x="14" y="13" width="8" height="9"/>']],
-  /* dumbbell: yellow weights on an ink bar */
-  drills: [['k', '<rect x="1" y="10.5" width="22" height="3"/>'], ['y', '<rect x="4" y="5" width="4.5" height="14"/><rect x="15.5" y="5" width="4.5" height="14"/>']],
-  /* pencil: yellow body, ink point, red end */
-  write: [['y', '<path d="M15.2 2.6l6.2 6.2-11 11-6.2-6.2z"/>'], ['k', '<path d="M4.2 13.6l6.2 6.2L1.5 22.5z"/>'], ['r', '<path d="M17.6.2l6.2 6.2-2.4 2.4-6.2-6.2z"/>']],
-  /* quotation marks: circle plus wedge */
-  phrasebook: [['y', '<circle cx="7" cy="9" r="4.5"/><path d="M11.5 9c0 6-3 10-8 12l-1-2c2.5-1.3 4-3.5 4.3-6z"/>'], ['k', '<circle cx="17" cy="9" r="4.5"/><path d="M21.5 9c0 6-3 10-8 12l-1-2c2.5-1.3 4-3.5 4.3-6z"/>']],
-  /* three steps, the top one blue */
-  level: [['k', '<rect x="2" y="15" width="5.5" height="7"/><rect x="9.25" y="9" width="5.5" height="13"/>'], ['b', '<rect x="16.5" y="2" width="5.5" height="20"/>']],
-  /* a rising wedge under a yellow sun */
-  progress: [['y', '<circle cx="7" cy="7" r="4.5"/>'], ['k', '<path d="M2 22L22 6v16z"/>']],
-  /* two sliders with red knobs */
-  prefs: [['k', '<rect x="2" y="5.5" width="20" height="3"/><rect x="2" y="15.5" width="20" height="3"/>'], ['r', '<circle cx="15.5" cy="7" r="4"/><circle cx="8.5" cy="17" r="4"/>']],
-  /* skipped for later: yellow and ink triangles run up to a bar */
-  /* chunks: ready-made blocks stacked into a phrase — two ink blocks, a red one that completes the row */
-  chunks: [['k', '<rect x="1" y="13" width="9" height="9"/><rect x="5.5" y="2" width="9" height="9"/>'], ['r', '<rect x="12" y="13" width="11" height="9"/>']],
-  skipped: [['y', '<path d="M1.5 4l9 8-9 8z"/>'], ['k', '<path d="M10 4l9 8-9 8z"/><rect x="19" y="4" width="3.5" height="16"/>']],
-  /* button glyphs: ink form with a red slash */
-  'mic-off': [['m', gap], ['k', micK, 1], ['r', slash]],
-  'headphones-off': [['m', gap], ['k', phonesK + '<rect x="2" y="13" width="6" height="9"/><rect x="16" y="13" width="6" height="9"/>', 1], ['r', slash]],
-  menu: [['k', '<rect x="3" y="5" width="18" height="3"/><rect x="3" y="10.5" width="18" height="3"/><rect x="3" y="16" width="18" height="3"/>']],
-  close: [['k', '<path d="M5.6 3.5L12 9.9l6.4-6.4 2.1 2.1-6.4 6.4 6.4 6.4-2.1 2.1-6.4-6.4-6.4 6.4-2.1-2.1 6.4-6.4-6.4-6.4z"/>']]
+  /* sunrise over the horizon */
+  today: '<path d="M14 76a46 46 0 0 1 92 0z" fill="' + R + '"/><rect x="0" y="76" width="120" height="10" fill="' + K + '"/><path d="M60 86h46a46 46 0 0 1-46 30z" fill="' + B + '"/><rect x="8" y="96" width="22" height="22" fill="' + Y + '"/>',
+  /* the letter a: blue bowl, ink stem */
+  grammar: '<circle cx="48" cy="72" r="34" fill="none" stroke="' + B + '" stroke-width="16"/><rect x="82" y="30" width="16" height="76" fill="' + K + '"/><path d="M8 8h40L8 48z" fill="' + Y + '"/><circle cx="104" cy="14" r="8" fill="' + R + '"/>',
+  /* books on a shelf */
+  words: '<rect x="10" y="20" width="26" height="92" fill="' + Y + '"/><rect x="40" y="36" width="16" height="76" fill="' + K + '"/><rect x="66" y="30" width="24" height="84" fill="' + B + '" transform="rotate(14 78 112)"/><rect x="0" y="112" width="120" height="8" fill="' + K + '"/><circle cx="23" cy="44" r="6" fill="' + K + '"/>',
+  /* a card over a card */
+  cards: '<rect x="30" y="10" width="62" height="86" fill="none" stroke="' + K + '" stroke-width="8" transform="rotate(10 61 53)"/><rect x="16" y="26" width="62" height="86" fill="' + R + '"/><circle cx="47" cy="62" r="13" fill="' + P + '"/><rect x="28" y="92" width="38" height="8" fill="' + Y + '"/>',
+  /* a newspaper */
+  texts: '<rect x="8" y="10" width="104" height="100" fill="' + K + '"/><rect x="18" y="20" width="84" height="14" fill="' + P + '"/><circle cx="38" cy="64" r="16" fill="' + R + '"/><rect x="62" y="48" width="40" height="6" fill="' + P + '"/><rect x="62" y="60" width="40" height="6" fill="' + P + '"/><rect x="62" y="72" width="28" height="6" fill="' + P + '"/><rect x="18" y="88" width="84" height="6" fill="' + Y + '"/>',
+  /* around again: a card with a ring */
+  review: '<rect x="10" y="22" width="62" height="86" fill="' + B + '"/><path d="M84 30a30 30 0 1 1-22 52" fill="none" stroke="' + K + '" stroke-width="12"/><path d="M98 14v32H66z" fill="' + K + '"/>',
+  /* a microphone */
+  speak: '<rect x="38" y="8" width="44" height="64" rx="22" fill="' + R + '"/><path d="M22 56a38 38 0 0 0 76 0" fill="none" stroke="' + K + '" stroke-width="10"/><rect x="55" y="92" width="10" height="20" fill="' + K + '"/><rect x="30" y="110" width="60" height="10" fill="' + B + '"/>',
+  /* two voices */
+  aitalk: '<circle cx="42" cy="50" r="34" fill="' + R + '"/><circle cx="82" cy="72" r="30" fill="' + B + '"/><path d="M14 104l18-26 14 14z" fill="' + K + '"/>',
+  /* a conversation: two blocks with tails */
+  talk: '<path d="M6 8h70v50H34L14 78V58H6z" fill="' + K + '"/><path d="M44 52h70v50h-8v18L86 102H44z" fill="' + B + '"/>',
+  /* a voice and its shadow */
+  shadow: '<circle cx="72" cy="66" r="40" fill="' + K + '"/><circle cx="48" cy="54" r="40" fill="' + R + '"/>',
+  /* from one language to another */
+  interpret: '<rect x="6" y="20" width="50" height="50" fill="' + R + '"/><rect x="64" y="50" width="50" height="50" fill="' + B + '"/><path d="M40 98h40l-14-14" fill="none" stroke="' + K + '" stroke-width="10"/>',
+  /* ready-made blocks */
+  chunks: '<rect x="4" y="44" width="34" height="34" fill="' + Y + '"/><rect x="43" y="44" width="34" height="34" fill="' + R + '"/><rect x="82" y="44" width="34" height="34" fill="' + B + '"/>',
+  /* a target */
+  drills: '<circle cx="60" cy="60" r="50" fill="none" stroke="' + B + '" stroke-width="14"/><circle cx="60" cy="60" r="18" fill="' + R + '"/>',
+  /* a pencil */
+  write: '<path d="M20 100l10-34 60-60 24 24-60 60z" fill="' + B + '"/><path d="M20 100l10-34 24 24z" fill="' + Y + '"/><rect x="10" y="108" width="100" height="8" fill="' + K + '"/>',
+  /* an open book */
+  phrasebook: '<path d="M6 24q27-10 54 4v86q-27-14-54-4z" fill="' + Y + '"/><path d="M114 24q-27-10-54 4v86q27-14 54-4z" fill="' + K + '"/>',
+  /* a cross */
+  mistakes: '<path d="M18 30l12-12 72 72-12 12z" fill="' + R + '"/><path d="M90 18l12 12-72 72-12-12z" fill="' + K + '"/>',
+  /* a scale of levels with a pointer */
+  level: '<rect x="8" y="84" width="104" height="24" fill="' + K + '"/><rect x="8" y="50" width="72" height="24" fill="' + R + '"/><rect x="11" y="19" width="40" height="18" fill="none" stroke="' + K + '" stroke-width="6"/><path d="M118 50v24l-24-12z" fill="' + K + '"/>',
+  /* steps up */
+  progress: '<rect x="6" y="78" width="34" height="34" fill="' + Y + '"/><rect x="43" y="44" width="34" height="68" fill="' + R + '"/><rect x="80" y="10" width="34" height="102" fill="' + B + '"/>',
+  /* pause: for later */
+  skipped: '<rect x="18" y="16" width="28" height="88" fill="' + K + '"/><rect x="74" y="16" width="28" height="88" fill="' + Y + '"/>',
+  /* references: two quotation marks over a rule */
+  refs: '<circle cx="34" cy="40" r="24" fill="' + R + '"/><path d="M10 44h24L18 92z" fill="' + R + '"/><circle cx="86" cy="40" r="24" fill="' + B + '"/><path d="M62 44h24L70 92z" fill="' + B + '"/><rect x="0" y="104" width="120" height="12" fill="' + K + '"/><rect x="96" y="84" width="20" height="20" fill="' + Y + '"/>',
+  /* a key */
+  ai: '<circle cx="38" cy="60" r="26" fill="none" stroke="' + K + '" stroke-width="14"/><rect x="60" y="53" width="56" height="14" fill="' + K + '"/><rect x="92" y="67" width="12" height="20" fill="' + K + '"/><circle cx="38" cy="60" r="8" fill="' + R + '"/>',
+  /* a gear */
+  prefs: teeth + '<circle cx="60" cy="60" r="38" fill="' + K + '"/><circle cx="60" cy="60" r="16" fill="' + P + '"/>',
+  /* the logo: a speech bubble standing on the floor */
+  logo: '<circle cx="66" cy="50" r="42" fill="' + R + '"/><path d="M24 62l-14 36 40-20z" fill="' + R + '"/><rect x="0" y="104" width="120" height="14" fill="' + K + '"/><rect x="54" y="38" width="24" height="24" fill="' + Y + '"/>',
+  /* glyphs for buttons, in the current text colour */
+  menu: '<rect x="14" y="28" width="92" height="12" fill="currentColor"/><rect x="14" y="54" width="92" height="12" fill="currentColor"/><rect x="14" y="80" width="92" height="12" fill="currentColor"/>',
+  close: '<path d="M26 18l34 34 34-34 8 8-34 34 34 34-8 8-34-34-34 34-8-8 34-34-34-34z" fill="currentColor"/>',
+  'mic-off': '<rect x="42" y="12" width="36" height="56" rx="18" fill="currentColor"/><path d="M28 54a32 32 0 0 0 64 0" fill="none" stroke="currentColor" stroke-width="9"/><rect x="55" y="86" width="10" height="22" fill="currentColor"/><path d="M14 22l8-8 84 84-8 8z" fill="' + R + '"/>',
+  'headphones-off': '<path d="M14 76V62a46 46 0 0 1 92 0v14h-14V62a32 32 0 0 0-64 0v14z" fill="currentColor"/><rect x="10" y="70" width="28" height="40" fill="currentColor"/><rect x="82" y="70" width="28" height="40" fill="currentColor"/><path d="M14 22l8-8 84 84-8 8z" fill="' + R + '"/>'
 };
 /* old names */
-I.tutor = I.aitalk;
-I.claude = I.ai;
+I.tutor = I.aitalk; I.claude = I.ai; I.settings = I.prefs; I.read = I.texts;
 T.icoNames = Object.keys(I);
 T.ico = function (name, size, cls) {
-  const d = I[name] || I.today, s = size || 24;
-  return '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" width="' + s + '" height="' + s + '" aria-hidden="true" focusable="false">' +
-    d.map(p => p[0] === 'm' ? '<defs>' + p[1] + '</defs>' : '<g fill="' + C[p[0]] + '"' + (p[2] ? ' mask="url(#ttf-off-gap)"' : '') + '>' + p[1] + '</g>').join('') + '</svg>';
+  const s = size || 24;
+  return '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 120 120" width="' + s + '" height="' + s + '" aria-hidden="true" focusable="false">' + (I[name] || I.today) + '</svg>';
 };
 })();

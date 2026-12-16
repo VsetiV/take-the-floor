@@ -2,23 +2,23 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; connect-src 'self' https://api.groq.com https://openrouter.ai https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co blob: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://counter.theconversation.com; media-src 'self' blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; manifest-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; connect-src 'self' https://api.groq.com https://openrouter.ai https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co blob: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://counter.theconversation.com; media-src 'self' blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; manifest-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#151413">
+<meta name="theme-color" content="#EFE7D6">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Take the Floor">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
 <title>Take the Floor</title>
 <meta name="claude:search" content="Take the Floor: English speaking and writing trainer for a political science student that mixes everyday English with politics, international relations, history and media language. Interpreting drills from Russian, shadowing, timed speaking with AI feedback, 4/3/2 fluency sprints, writing feedback, 36 grammar topics for Russian speakers, grammar drills with instant typo-tolerant checking (tenses, articles, prepositions, passive, reported speech, conditionals, modals, irregular verbs, word formation), synonyms accepted in answers, and spaced repetition of phrases, words and own mistakes with a mistakes log. Word cards and a dictionary from 17,000 words of open word lists, a daily open-licence article and research abstract with tap-to-translate and retelling, a level test from A1 to C2 (grammar, vocabulary, reading, listening, speaking) and speech recognition (free cloud Whisper on Groq or on-device). Role-play conversations from seminars and interviews to cafés, hotels and airports, plus spoken AI conversations on politics, international relations and everyday topics with feedback, within a daily request limit. In the installed app the AI is free (Groq or OpenRouter key).">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400..900&family=Golos+Text:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -65,6 +65,7 @@
 <script src="data/words-extra.js"></script>
 <script src="data/synonyms.js"></script>
 <script src="data/level.js"></script>
+<script src="data/references.js"></script>
 <script src="js/core.js"></script>
 <script src="js/api.js"></script>
 <script src="js/speech.js"></script>
@@ -88,6 +89,7 @@
 <script src="js/session.js"></script>
 <script src="js/v-progress.js"></script>
 <script src="js/v-skipped.js"></script>
+<script src="js/v-refs.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

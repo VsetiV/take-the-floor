@@ -19,6 +19,7 @@ function fill(q, a) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 const why = ex => String((ex[0] === 'mc' ? ex[4] : ex[0] === 'ord' ? ex[2] : ex[0] === 'irr' ? '' : ex[3]) || '');
+const AI = () => T.inClaude ? 'Claude' : 'AI';
 let N = 10, blitzTimer = null;
 
 /* ---------- data and progress ---------- */
@@ -57,16 +58,10 @@ function mixQueue(n) {
 function missQueue(n) { const m = misses(); return T.shuffle(everything().filter(x => m[x.key])).sort((a, b) => m[b.key] - m[a.key]).slice(0, n); }
 const blitzQueue = () => T.shuffle(everything().filter(x => x.ex[0] === 'mc'));
 
-function pic(big, small) {
-  return '<svg viewBox="0 0 500 400" role="img" aria-label="' + esc(big + ' ' + small) + '"><rect class="pk" x="24" y="186" width="452" height="28"/>' +
-    '<rect class="pb" x="36" y="110" width="44" height="180"/><rect class="pb" x="90" y="140" width="30" height="120"/><rect class="py" x="420" y="110" width="44" height="180"/><rect class="py" x="380" y="140" width="30" height="120"/>' +
-    '<circle class="pr pop" cx="250" cy="200" r="112"/><text x="250" y="186" class="st tp" font-size="' + (String(big).length > 3 ? 58 : 72) + '" text-anchor="middle" dominant-baseline="central">' + esc(big) + '</text>' +
-    '<text x="250" y="246" class="st tp" font-size="17" text-anchor="middle" dominant-baseline="central">' + esc(small) + '</text></svg>';
-}
 function ruleModal(tp) {
   T.modal('<p class="kicker">' + esc(tp.ru) + '</p><h2 class="disp">' + esc(tp.title) + '</h2><p>' + esc(tp.lead) + '</p>' +
     tp.sec.map(x => '<h3 style="margin:16px 0 4px">' + esc(x[0]) + '</h3><p style="margin:0">' + esc(x[1]) + '</p>' + (x[2] && x[2][0] ? '<p class="small" style="margin:6px 0 0"><b>' + esc(x[2][0][0]) + '</b> <span class="muted">' + esc(x[2][0][1]) + '</span></p>' : '')).join('') +
-    '<div class="row end" style="margin-top:18px"><button class="btn ghost" type="button" data-open="' + tp.id + '">Вся тема</button><button class="btn" data-close type="button">Понятно</button></div>',
+    '<div class="row end" style="margin-top:18px"><button class="btn ghost" type="button" data-open="' + tp.id + '">full topic</button><button class="btn" data-close type="button">got it</button></div>',
     (box, close) => { box.addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) { close(); T.start('grammar', { topic: o.dataset.open }); } }); });
 }
 
@@ -78,17 +73,17 @@ function home(main) {
   const big = (id, c, t, d) => '<button type="button" class="card tile ' + c + '" data-s="' + id + '"><b class="disp" style="font-size:20px">' + esc(t) + '</b><span class="muted">' + esc(d) + '</span></button>';
   const tile = s => {
     const d = D(s.id), best = d.best || 0;
-    return '<button type="button" class="card tile ' + (COL[s.color] || '') + '" data-s="' + s.id + '"><span class="row" style="justify-content:space-between;width:100%"><span class="muted small">' + s.items.length + ' ' + T.plural(s.items.length, 'задание', 'задания', 'заданий') + '</span>' +
-      (d.n && best >= 85 ? '<span class="tag b">освоено</span>' : d.n ? '<span class="tag y">в работе</span>' : '') + '</span><b class="disp" style="font-size:18px">' + esc(s.title) + '</b><span class="muted">' + esc(s.ru) + '</span>' +
+    return '<button type="button" class="card tile ' + (COL[s.color] || '') + '" data-s="' + s.id + '"><span class="row" style="justify-content:space-between;width:100%"><span class="muted small">' + s.items.length + ' ' + (s.items.length === 1 ? 'exercise' : 'exercises') + '</span>' +
+      (d.n && best >= 85 ? '<span class="tag b">mastered</span>' : d.n ? '<span class="tag y">in progress</span>' : '') + '</span><b class="disp" style="font-size:18px">' + esc(s.title) + '</b><span class="muted">' + esc(s.ru) + '</span>' +
       '<span class="meter" style="width:100%;grid-template-columns:minmax(0,1fr) 44px"><span class="tr"><i style="width:' + best + '%;background:var(--red)"></i></span><b>' + (d.n ? best + '%' : '—') + '</b></span></button>';
   };
-  main.innerHTML = T.hero({ kicker: 'Drills · тренажёры', title: '→ Набить<br>руку', pic: pic(total, 'EXERCISES') }) +
-    '<div id="dwrap"><div class="row" style="margin-bottom:20px"><span class="muted">Заданий в серии</span><div class="seg" id="dn">' + [10, 20, 40].map(n => '<button type="button" data-n="' + n + '" aria-pressed="' + (N === n) + '">' + n + '</button>').join('') + '</div></div>' +
-    '<div class="grid" style="margin-bottom:30px">' + big('mix', 'r', 'Смешанный', 'Слабые места') +
-    big('miss', 'b', 'Мои ошибки · ' + m, m ? 'Где была ошибка' : 'Пока пусто') +
-    big('blitz', 'y', 'Блиц · 60 секунд', bl.best ? 'Рекорд: ' + bl.best : 'Верные ответы за минуту') + '</div>' +
-    '<p class="kicker">Тренажёры</p><div class="grid">' + S.map(tile).join('') + '</div>' +
-    '<p class="kicker" style="margin-top:30px">Упражнения по темам грамматики</p><div class="chips">' + G.map(g => { const d = D('g_' + g.id); return '<button type="button" class="chip" data-s="g_' + g.id + '">' + esc(g.title) + (d.n ? ' · ' + (d.best || 0) + '%' : '') + '</button>'; }).join('') + '</div></div>';
+  main.innerHTML = T.hero({ title: 'drills' }) +
+    '<div id="dwrap"><div class="row" style="margin-bottom:20px"><span class="muted">exercises per series</span><div class="seg" id="dn">' + [10, 20, 40].map(n => '<button type="button" data-n="' + n + '" aria-pressed="' + (N === n) + '">' + n + '</button>').join('') + '</div></div>' +
+    '<div class="grid" style="margin-bottom:30px">' + big('mix', 'r', 'mixed', 'weak spots') +
+    big('miss', 'b', 'my mistakes · ' + m, m ? 'items you missed' : 'empty') +
+    big('blitz', 'y', 'blitz · 60 seconds', bl.best ? 'best: ' + bl.best : 'correct answers in a minute') + '</div>' +
+    '<p class="kicker">drills</p><div class="grid">' + S.map(tile).join('') + '</div>' +
+    '<p class="kicker" style="margin-top:30px">grammar topics</p><div class="chips">' + G.map(g => { const d = D('g_' + g.id); return '<button type="button" class="chip" data-s="g_' + g.id + '">' + esc(g.title) + (d.n ? ' · ' + (d.best || 0) + '%' : '') + '</button>'; }).join('') + '</div></div>';
   $('#dwrap', main).addEventListener('click', e => {
     const n = e.target.closest('[data-n]'); if (n) { N = +n.dataset.n; T.$$('#dn button', main).forEach(b => b.setAttribute('aria-pressed', b === n)); return; }
     const b = e.target.closest('[data-s]'); if (b) start(main, b.dataset.s);
@@ -97,9 +92,9 @@ function home(main) {
 
 function start(main, id, n) {
   n = n || N;
-  if (id === 'mix') return run(main, mixQueue(n), { title: 'Смешанный тренажёр', mixed: true, again: () => mixQueue(n) });
-  if (id === 'miss') { if (!missQueue(1).length) { T.toast('Ошибок пока нет.'); return home(main); } return run(main, missQueue(n), { title: 'Мои ошибки', mixed: true, again: () => missQueue(n) }); }
-  if (id === 'blitz') return run(main, blitzQueue(), { title: 'Блиц', blitz: 60, mixed: true, again: blitzQueue });
+  if (id === 'mix') return run(main, mixQueue(n), { title: 'mixed drill', mixed: true, again: () => mixQueue(n) });
+  if (id === 'miss') { if (!missQueue(1).length) { T.toast('No mistakes yet.'); return home(main); } return run(main, missQueue(n), { title: 'my mistakes', mixed: true, again: () => missQueue(n) }); }
+  if (id === 'blitz') return run(main, blitzQueue(), { title: 'blitz', blitz: 60, mixed: true, again: blitzQueue });
   const s = setById(id); if (!s) return home(main);
   const q = () => pickFrom(itemsOf(s), n);
   run(main, q(), { title: s.title, set: s.id, again: q });
@@ -107,15 +102,15 @@ function start(main, id, n) {
 
 /* ================= a series ================= */
 function run(main, queue, opts) {
-  if (!queue.length) { T.toast('Заданий нет.'); return home(main); }
+  if (!queue.length) { T.toast('No exercises.'); return home(main); }
   let i = 0, left = opts.blitz || 0; const res = [];
   clearInterval(blitzTimer); blitzTimer = null;
   window.scrollTo(0, 0);
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:10px"><p class="kicker" style="margin:0">' + esc(opts.title) + ' · <span id="cnt" class="tnum"></span></p><button class="btn ghost sm" id="quit" type="button">Завершить</button></div><div class="prog"><i id="pg"></i></div><div id="stage"></div>';
+  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:10px"><p class="kicker" style="margin:0">' + esc(opts.title) + ' · <span id="cnt" class="tnum"></span></p><button class="btn ghost sm" id="quit" type="button">finish</button></div><div class="prog"><i id="pg"></i></div><div id="stage"></div>';
   $('#quit', main).addEventListener('click', finish);
   const stage = $('#stage', main), cnt = $('#cnt', main), pg = $('#pg', main);
   if (opts.blitz) {
-    const tick = () => { cnt.textContent = T.fmtTime(left) + ' · верно ' + res.filter(r => r.ok).length; pg.style.width = (left / opts.blitz * 100) + '%'; };
+    const tick = () => { cnt.textContent = T.fmtTime(left) + ' · correct ' + res.filter(r => r.ok).length; pg.style.setProperty('--p', left / opts.blitz); };
     tick(); blitzTimer = setInterval(() => { left--; tick(); if (left <= 0) finish(); }, 1000);
   }
   show();
@@ -123,19 +118,19 @@ function run(main, queue, opts) {
   function show() {
     if (i >= queue.length) return finish();
     const it = queue[i], ex = it.ex, kind = ex[0], s = it.s;
-    if (!opts.blitz) { cnt.textContent = (i + 1) + ' / ' + queue.length; pg.style.width = (i / queue.length * 100) + '%'; }
+    if (!opts.blitz) { cnt.textContent = (i + 1) + ' / ' + queue.length; pg.style.setProperty('--p', i / queue.length); }
     const kick = t => '<p class="kicker">' + esc(t) + '</p>';
-    let h = '<div class="stage ' + (COL[s.color] || '') + (opts.blitz ? '' : ' rise') + '">' + (opts.mixed ? '<div class="row" style="margin-bottom:10px"><span class="tag">' + esc(s.title) + '</span>' + (misses()[it.key] ? '<span class="tag o">была ошибка</span>' : '') + '</div>' : '');
+    let h = '<div class="stage ' + (COL[s.color] || '') + (opts.blitz ? '' : ' rise') + '">' + (opts.mixed ? '<div class="row" style="margin-bottom:10px"><span class="tag">' + esc(s.title) + '</span>' + (misses()[it.key] ? '<span class="tag o">missed before</span>' : '') + '</div>' : '');
     let toks = [], end = '', built = [], perm = [];
-    if (kind === 'mc') { const o = list(ex[2]); perm = T.shuffle(o.map((x, k) => k)); h += kick('Выберите') + '<p class="prompt">' + gapHTML(ex[1]) + '</p><div class="opts">' + perm.map((k, j) => '<button type="button" class="opt" data-o="' + j + '"><span class="tag o">' + (j + 1) + '</span> ' + esc(isNone(o[k]) ? '— (ничего)' : o[k]) + '</button>').join('') + '</div>'; }
-    else if (kind === 'gap') h += kick(s.ins || 'Вставьте слово') + '<p class="prompt">' + gapHTML(ex[1]) + '</p><input type="text" id="gi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Missing word">';
-    else if (kind === 'irr') h += kick('Формы глагола') + '<p class="prompt">' + esc(ex[1]) + ' <span class="muted" style="font-weight:400">· ' + esc(ex[4] || '') + '</span></p><div class="irr"><label>V2 · Past Simple<input type="text" id="v2" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>V3 · Participle<input type="text" id="v3" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>';
+    if (kind === 'mc') { const o = list(ex[2]); perm = T.shuffle(o.map((x, k) => k)); h += kick('choose') + '<p class="prompt">' + gapHTML(ex[1]) + '</p><div class="opts">' + perm.map((k, j) => '<button type="button" class="opt" data-o="' + j + '"><span class="tag o">' + (j + 1) + '</span> ' + esc(isNone(o[k]) ? '— (nothing)' : o[k]) + '</button>').join('') + '</div>'; }
+    else if (kind === 'gap') h += kick(s.ins || 'fill the gap') + '<p class="prompt">' + gapHTML(ex[1]) + '</p><input type="text" id="gi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Missing word">';
+    else if (kind === 'irr') h += kick('verb forms') + '<p class="prompt">' + esc(ex[1]) + ' <span class="muted" style="font-weight:400">· ' + esc(ex[4] || '') + '</span></p><div class="irr"><label>V2 · Past Simple<input type="text" id="v2" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>V3 · Participle<input type="text" id="v3" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>';
     else if (kind === 'ord') {
       const m = String(ex[1]).trim().match(/^(.*?)([.?!]*)$/); toks = m[1].split(/\s+/); end = m[2];
       let mix = toks.map((t, k) => k); for (let n = 0; n < 8 && mix.every((x, k) => x === k); n++) mix = T.shuffle(mix);
-      h += kick(s.ins || 'Соберите предложение') + '<div class="built" id="built" aria-live="polite"></div><div class="chips pool" id="pool">' + mix.map(k => '<button type="button" class="chip" data-k="' + k + '">' + esc(toks[k]) + '</button>').join('') + '</div>';
-    } else h += kick(kind === 'fix' ? 'Исправьте ошибку' : kind === 'tr' ? 'Переведите' : ex[4] || s.ins || 'Перепишите предложение') + '<p class="prompt">' + esc(ex[1]) + '</p><div id="ab"></div>';
-    if (kind !== 'mc') h += '<div class="row" id="acts" style="margin-top:12px"><button class="btn red" id="chk" type="button">Проверить</button>' + (kind === 'ord' ? '<button class="btn ghost" id="rst" type="button">Сбросить</button>' : '') + '<button class="btn ghost" id="skip" type="button">Не знаю</button></div>';
+      h += kick(s.ins || 'build the sentence') + '<div class="built" id="built" aria-live="polite"></div><div class="chips pool" id="pool">' + mix.map(k => '<button type="button" class="chip" data-k="' + k + '">' + esc(toks[k]) + '</button>').join('') + '</div>';
+    } else h += kick(kind === 'fix' ? 'fix the mistake' : kind === 'tr' ? 'translate' : ex[4] || s.ins || 'rewrite the sentence') + '<p class="prompt">' + esc(ex[1]) + '</p><div id="ab"></div>';
+    if (kind !== 'mc') h += '<div class="row" id="acts" style="margin-top:12px"><button class="btn" id="chk" type="button">check</button>' + (kind === 'ord' ? '<button class="btn ghost" id="rst" type="button">reset</button>' : '') + '<button class="btn ghost" id="skip" type="button">skip</button></div>';
     h += '<div id="out" style="margin-top:8px"></div></div>';
     stage.innerHTML = h;
     let box = null, done = false, tried = false;
@@ -178,7 +173,7 @@ function run(main, queue, opts) {
         const noneOk = allowNone && userNone(r.user);
         const ck = skip || noneOk || !real.length ? null : T.check(r.user, real);
         r.ok = !skip && (noneOk || !!(ck && ck.ok)); if (ck && ck.ok) r.fixes = ck.fixes;
-        gi.readOnly = true; r.right = isNone(ans[0]) ? '— (ничего)' : ans[0];
+        gi.readOnly = true; r.right = isNone(ans[0]) ? '— (nothing)' : ans[0];
         r.rightS = fill(ex[1], ck && ck.ok ? ck.ans : ans[0]); r.wrongS = fill(ex[1], r.user || '—');
       } else if (kind === 'irr') {
         const a = $('#v2', stage), b = $('#v3', stage), u2 = a.value.trim(), u3 = b.value.trim();
@@ -189,13 +184,13 @@ function run(main, queue, opts) {
         r.user = u2 + ' – ' + u3; r.right = list(ex[2]).join(' / ') + ' – ' + list(ex[3]).join(' / ');
         r.rightS = ex[1] + ' – ' + r.right; r.wrongS = ex[1] + ' – ' + (u2 || '?') + ' – ' + (u3 || '?');
       } else if (kind === 'ord') {
-        if (!skip && built.length < toks.length) { T.toast('Используйте все слова.'); return; }
+        if (!skip && built.length < toks.length) { T.toast('Use all the words.'); return; }
         r.user = built.map(k => toks[k]).join(' ') + end;
         r.ok = !skip && T.check(r.user, [ex[1]].concat(alts(ex[3]))).ok; r.right = r.rightS = ex[1]; r.wrongS = r.user;
       } else {
         await box.stop(); r.user = box.text;
         if (!r.user && !skip) { box.focus(); return; }
-        if (!skip && kind === 'fix' && T.check(r.user, [ex[1]]).ok) { T.toast('Предложение не изменилось.'); return; }
+        if (!skip && kind === 'fix' && T.check(r.user, [ex[1]]).ok) { T.toast('The sentence is unchanged.'); return; }
         box.lock(true);
         const ck = T.check(r.user, alts(ex[2]), { syn: kind === 'tr' }); r.ok = !skip && ck.ok; if (ck.ok) { r.fixes = ck.fixes; r.syn = ck.syn; }
         r.right = r.rightS = ck.ans; r.wrongS = kind === 'fix' ? ex[1] : r.user;
@@ -206,19 +201,19 @@ function run(main, queue, opts) {
         let h;
         if (kind === 'irr') {
           const a = $('#v2', stage), b = $('#v3', stage), w2 = !a.classList.contains('ok'), w3 = !b.classList.contains('ok');
-          h = { msg: (w2 && w3 ? 'Обе формы неверны.' : w2 ? 'Неверна V2.' : 'Неверна V3.'), mask: [w2 ? T.mask(list(ex[2])[0]) : '', w3 ? T.mask(list(ex[3])[0]) : ''].filter(Boolean).join(' – ') };
+          h = { msg: (w2 && w3 ? 'Both forms are wrong.' : w2 ? 'V2 is wrong.' : 'V3 is wrong.'), mask: [w2 ? T.mask(list(ex[2])[0]) : '', w3 ? T.mask(list(ex[3])[0]) : ''].filter(Boolean).join(' – ') };
           a.readOnly = b.readOnly = false; (w2 ? a : b).focus();
         } else if (kind === 'ord') {
           const want = T.canon(ex[1]).split(' '), got = T.canon(r.user).split(' ');
           let k = 0; while (k < want.length && got[k] === want[k]) k++;
-          h = { msg: k ? 'Верно слов: ' + k + '. Дальше порядок другой.' : 'Начало другое.', mask: '' };
+          h = { msg: k ? k + (k === 1 ? ' word is' : ' words are') + ' right. The order differs after that.' : 'The beginning is different.', mask: '' };
         } else {
           h = T.hintFor(r.user, kind === 'gap' ? alts(ex[2]).filter(a => !isNone(a)) : alts(ex[2]));
           if (kind === 'gap') { const gi = $('#gi', stage); gi.readOnly = false; gi.focus(); } else { box.lock(false); box.focus(); }
         }
         $('#out', stage).innerHTML = T.hintHTML(h);
-        const cb = $('#chk', stage); if (cb) cb.textContent = 'Проверить ещё раз';
-        const sb = $('#skip', stage); if (sb) sb.textContent = 'Показать ответ';
+        const cb = $('#chk', stage); if (cb) cb.textContent = 'check again';
+        const sb = $('#skip', stage); if (sb) sb.textContent = 'show answer';
         return;
       }
       if (tried && r.ok) r.hinted = true;
@@ -226,7 +221,10 @@ function run(main, queue, opts) {
       const acts = $('#acts', stage); if (acts) acts.hidden = true;
       if (opts.blitz) {
         markMiss(it.key, !r.ok); if (!r.ok) T.addMistake(r.wrongS, r.rightS, why(ex), s.title, '');
-        setTimeout(() => { if (left > 0 && stage.isConnected) { i++; show(); } }, r.ok ? 300 : 1100);
+        let adv = false, tm = 0;
+        const nextQ = () => { if (adv) return; adv = true; clearTimeout(tm); document.removeEventListener('keydown', nextQ, true); stage.removeEventListener('pointerdown', nextQ, true); if (left > 0 && stage.isConnected) { i++; show(); } };
+        tm = setTimeout(nextQ, r.ok ? 300 : 1100);
+        if (!r.ok) setTimeout(() => { if (!adv) { document.addEventListener('keydown', nextQ, true); stage.addEventListener('pointerdown', nextQ, true); } }, 120);
         return;
       }
       outcome(r);
@@ -235,24 +233,24 @@ function run(main, queue, opts) {
     function outcome(r) {
       const w = why(ex), tp = theory(s), typed = kind !== 'mc' && kind !== 'ord';
       const draw = () => {
-        let o = '<div class="verdict ' + (r.ok ? 'good">✓ Верно' + (r.self ? ' · засчитано вами' : '') : r.skip ? 'bad">Ответ' : 'bad">✗ Неверно') + (r.ok && r.hinted ? ' со второй попытки' : '') + '</div>' + (r.ok ? T.typoHTML(r.fixes) + T.synHTML(r.syn) : '');
+        let o = '<div class="verdict ' + (r.ok ? 'good">✓ correct' + (r.self ? ' · counted by you' : '') : r.skip ? 'bad">answer' : 'bad">✗ wrong') + (r.ok && r.hinted ? ' on the second try' : '') + '</div>' + (r.ok ? T.typoHTML(r.fixes) + T.synHTML(r.syn) : '');
         if (!r.ok) {
-          if (kind === 'gap' || kind === 'irr') o += '<p class="answer">Правильно: <b>' + esc(r.right) + '</b></p>';
+          if (kind === 'gap' || kind === 'irr') o += '<p class="answer">Correct: <b>' + esc(r.right) + '</b></p>';
           else if (kind !== 'mc') o += (r.user && !r.skip ? '<p class="answer">' + T.diffHTML(r.user, r.right) + '</p>' : '') + '<p class="answer"><b>' + esc(r.right) + '</b></p>';
         }
         if (r.note) o += '<div class="note" style="margin-top:10px">' + esc(r.note) + '</div>';
         if (w) o += '<p style="margin-top:8px">' + esc(w) + '</p>';
-        o += '<div class="row" style="margin-top:12px">' + T.sayBtn(r.rightS || r.right, 'Listen') + '<button class="btn red" type="button" id="nx">Дальше →</button>' +
-          (!r.ok && !r.skip && typed ? '<button class="btn ghost sm" type="button" id="mine">Мой ответ тоже верный</button>' : '') +
-          (!r.ok && !r.skip && typed && kind !== 'irr' && !r.asked && T.aiReady() ? '<button class="btn ghost sm" type="button" id="ask">Спросить ' + T.aiName() + '</button>' : '') +
-          (tp ? '<button class="btn ghost sm" type="button" id="rule">Правило</button>' : '') + '</div>';
+        o += '<div class="row" style="margin-top:12px">' + T.sayBtn(r.rightS || r.right, 'Listen') + '<button class="btn" type="button" id="nx">next</button>' +
+          (!r.ok && !r.skip && typed ? '<button class="btn ghost sm" type="button" id="mine">my answer is also right</button>' : '') +
+          (!r.ok && !r.skip && typed && kind !== 'irr' && !r.asked && T.aiReady() ? '<button class="btn ghost sm" type="button" id="ask">ask ' + AI() + '</button>' : '') +
+          (tp ? '<button class="btn ghost sm" type="button" id="rule">rule</button>' : '') + '</div>';
         const out = $('#out', stage); out.innerHTML = o;
         out.onclick = async e => {
           const b = e.target.closest('button[id]'); if (!b) return;
           if (b.id === 'nx') next();
           else if (b.id === 'mine') { r.ok = true; r.self = true; draw(); }
           else if (b.id === 'rule') ruleModal(tp);
-          else if (b.id === 'ask') { r.asked = true; b.disabled = true; b.textContent = 'Проверяю…'; await askClaude(r); if (stage.isConnected && !r.moved) draw(); }
+          else if (b.id === 'ask') { r.asked = true; b.disabled = true; b.textContent = 'Checking…'; await askClaude(r); if (stage.isConnected && !r.moved) draw(); }
         };
         $('#nx', out).focus({ preventScroll: true });
         out.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -289,13 +287,12 @@ function run(main, queue, opts) {
     T.log('drills'); if (opts.set && !opts.blitz) T.logResult('drills', opts.set, opts.title, pct, res.length);
     const wrong = res.filter(r => !r.ok);
     window.scrollTo(0, 0);
-    main.innerHTML = T.hero({ kicker: opts.title + ' · итог', title: opts.blitz ? good + ' ' + T.plural(good, 'ответ', 'ответа', 'ответов') + '<br>за минуту —' : pct + '%<br>' + (pct >= 85 ? 'отлично —' : pct >= 60 ? 'неплохо —' : 'есть над чем работать —'),
-      extra: opts.blitz && (good > rec || rec) ? '<p class="kicker" style="margin-top:12px">' + (good > rec ? 'Новый рекорд' : 'Рекорд: ' + rec) + '</p>' : '',
-      pic: pic(opts.blitz ? good : pct + '%', good + ' / ' + res.length) }) +
-      (wrong.length ? '<p class="kicker">Ошибки</p><div class="list">' + wrong.map(r => '<div class="li"><div class="tx"><div class="en"><b>' + esc(r.rightS || r.right) + '</b></div>' + (r.user && !r.skip ? '<div class="ru">Ваш ответ: ' + esc(r.kind === 'mc' ? r.wrongS : r.user) + '</div>' : '') + '</div>' + T.sayBtn(r.rightS || r.right, '') + '</div>').join('') + '</div>' : '') +
-      '<div class="row" style="margin-top:22px">' + (opts.again ? '<button class="btn red" id="again" type="button">Ещё серия</button>' : '') + (wrong.length ? '<button class="btn" id="redo" type="button">Повторить ошибки · ' + wrong.length + '</button>' : '') + '<button class="btn ghost" id="home" type="button">Все тренажёры</button></div>';
+    main.innerHTML = T.hero({ title: opts.blitz ? good + ' ' + (good === 1 ? 'answer' : 'answers') + ' in a minute' : pct + '% · ' + (pct >= 85 ? 'great' : pct >= 60 ? 'good' : 'keep practicing'),
+      extra: '<p class="muted" style="margin:10px 0 0">' + esc(opts.title) + (opts.blitz && (good > rec || rec) ? ' · ' + (good > rec ? 'new best' : 'best: ' + rec) : '') + '</p>' }) +
+      (wrong.length ? '<p class="kicker">mistakes</p><div class="list">' + wrong.map(r => '<div class="li"><div class="tx"><div class="en"><b>' + esc(r.rightS || r.right) + '</b></div>' + (r.user && !r.skip ? '<div class="ru">Your answer: ' + esc(r.kind === 'mc' ? r.wrongS : r.user) + '</div>' : '') + '</div>' + T.sayBtn(r.rightS || r.right, '') + '</div>').join('') + '</div>' : '') +
+      '<div class="row" style="margin-top:22px">' + (opts.again ? '<button class="btn" id="again" type="button">another series</button>' : '') + (wrong.length ? '<button class="btn" id="redo" type="button">redo mistakes · ' + wrong.length + '</button>' : '') + '<button class="btn ghost" id="home" type="button">all drills</button></div>';
     const a = $('#again', main); if (a) a.addEventListener('click', () => run(main, opts.again(), opts));
-    const rd = $('#redo', main); if (rd) rd.addEventListener('click', () => run(main, T.shuffle(wrong.map(r => r.it)), { title: 'Работа над ошибками', mixed: true }));
+    const rd = $('#redo', main); if (rd) rd.addEventListener('click', () => run(main, T.shuffle(wrong.map(r => r.it)), { title: 'mistakes review', mixed: true }));
     $('#home', main).addEventListener('click', () => home(main));
   }
 }

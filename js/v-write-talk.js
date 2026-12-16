@@ -12,21 +12,21 @@ function writeHome(main, tab) {
   tab = tab || 'para';
   const list = T.attemptsList('write'), tries = {};
   list.forEach(a => { tries[a.task] = (tries[a.task] || 0) + 1; });
-  const back = { label: 'Все темы', go: () => writeHome(main, tab) };
-  main.innerHTML = T.hero({ kicker: 'Writing', title: '→ Пиши<br>и переписывай', pic: T.pic.write(list.reduce((s, a) => s + (a.words || 0), 0)) }) +
-    '<div class="tabs" role="tablist">' + [['para', 'Paragraph'], ['essay', 'Essay'], ['free', 'Свой текст']].map(t => '<button role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>').join('') + '</div>' +
+  const back = { label: 'all topics', go: () => writeHome(main, tab) };
+  main.innerHTML = T.hero({ title: 'writing' }) +
+    '<div class="tabs" role="tablist">' + [['para', 'Paragraph'], ['essay', 'Essay'], ['free', 'Own text']].map(t => '<button role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>').join('') + '</div>' +
     (tab === 'free' ? '' : '<div id="domh" style="margin-bottom:16px">' + T.domainSeg() + '</div>') + '<div id="pane"></div>';
   main.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) writeHome(main, b.dataset.tab); });
   if (tab !== 'free') T.onDomain($('#domh', main), () => writeHome(main, tab));
   const pane = $('#pane', main);
   if (tab === 'free') {
-    pane.innerHTML = '<div class="card y"><label class="lab" for="ft">О тексте</label><input type="text" id="ft" placeholder="e.g. email to my professor"><div class="row" style="margin-top:14px"><button class="btn red" id="go" type="button">Открыть редактор</button></div></div>';
+    pane.innerHTML = '<div class="card y"><label class="lab" for="ft">About the text</label><input type="text" id="ft" placeholder="e.g. email to my professor"><div class="row" style="margin-top:14px"><button class="btn" id="go" type="button">open editor</button></div></div>';
     $('#go', pane).addEventListener('click', () => editor(main, { id: 'free', kind: 'free', prompt: $('#ft', pane).value.trim() || 'Free writing: improve this text.', words: [0, 0] }, back));
     return;
   }
   const items = T.byDomain(T.writing.filter(w => w.kind === tab), T.set().domain || '');
-  pane.innerHTML = '<div class="row" style="margin-bottom:14px"><button class="btn red" id="rnd" type="button">Случайная тема</button><span class="muted small">' + (tab === 'para' ? '80–130 слов' : '200–300 слов') + '</span></div><div class="list">' +
-    items.map((w, i) => '<button type="button" class="li tile" data-i="' + i + '" style="background:none;border-bottom:1px solid var(--line)"><span class="tx en">' + esc(w.prompt) + '</span>' + (tries[w.id] ? '<span class="tag b">' + tries[w.id] + '×</span>' : '') + (getDraft(w.id) ? '<span class="tag y">черновик</span>' : '') + '</button>').join('') + '</div>';
+  pane.innerHTML = '<div class="row" style="margin-bottom:14px"><button class="btn" id="rnd" type="button">random topic</button><span class="muted small">' + (tab === 'para' ? '80–130 words' : '200–300 words') + '</span></div><div class="list">' +
+    items.map((w, i) => '<button type="button" class="li tile" data-i="' + i + '" style="background:none;border-bottom:1px solid var(--line)"><span class="tx en">' + esc(w.prompt) + '</span>' + (tries[w.id] ? '<span class="tag b">' + tries[w.id] + '×</span>' : '') + (getDraft(w.id) ? '<span class="tag y">draft</span>' : '') + '</button>').join('') + '</div>';
   pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) editor(main, items[+b.dataset.i], back); });
   $('#rnd', pane).addEventListener('click', () => { const fresh = items.filter(w => !tries[w.id]); editor(main, T.pick(fresh.length ? fresh : items), back); });
 }
@@ -38,21 +38,21 @@ function editor(main, task, back, prevText, version, fixList) {
   const helpers = [];
   /* emails and everyday paragraphs get message and conversation phrases instead of academic linkers */
   (task.g ? ['tl', 'ex', 'fi', 'cc', 'ce', 'cn'] : LINK_CATS).forEach(c => { T.shuffle((T.phrases || []).filter(p => p[1] === c)).slice(0, 2).forEach(p => helpers.push(p)); });
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">Writing · ' + ({ para: 'Paragraph', essay: 'Essay', free: 'Свой текст' }[task.kind]) + (version > 1 ? ' · версия ' + version : '') + '</p><button class="btn ghost sm" id="back" type="button">← ' + esc(back.label) + '</button></div>' +
-    '<div class="stage y rise"><p class="prompt">' + esc(task.prompt) + '</p>' + (min ? '<p class="muted" style="margin:0">' + min + '–' + max + ' слов</p>' : '') + '</div>' +
-    (fixList.length ? '<section class="card r" id="fixes"><p class="kicker">Исправить</p><div>' +
-      fixList.map((e, i) => '<div class="edit" data-fi="' + i + '"><div class="w"><span class="fxst" aria-hidden="true">○</span> <mark>' + esc(e.wrong) + '</mark><span class="fix" hidden> → <ins>' + esc(e.right) + '</ins></span></div><div class="why">' + esc(e.why || '') + ' <button class="btn ghost sm" type="button" data-show="' + i + '">Показать правку</button></div></div>').join('') + '</div></section>' : '') +
+  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">Writing · ' + ({ para: 'Paragraph', essay: 'Essay', free: 'Own text' }[task.kind]) + (version > 1 ? ' · version ' + version : '') + '</p><button class="btn ghost sm" id="back" type="button">← ' + esc(back.label) + '</button></div>' +
+    '<div class="stage y rise"><p class="prompt">' + esc(task.prompt) + '</p>' + (min ? '<p class="muted" style="margin:0">' + min + '–' + max + ' words</p>' : '') + '</div>' +
+    (fixList.length ? '<section class="card r" id="fixes"><p class="kicker">fix</p><div>' +
+      fixList.map((e, i) => '<div class="edit" data-fi="' + i + '"><div class="w"><span class="fxst" aria-hidden="true">○</span> <mark>' + esc(e.wrong) + '</mark><span class="fix" hidden> → <ins>' + esc(e.right) + '</ins></span></div><div class="why">' + esc(e.why || '') + ' <button class="btn ghost sm" type="button" data-show="' + i + '">show fix</button></div></div>').join('') + '</div></section>' : '') +
     '<div class="split" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div><textarea class="big" id="tx" style="min-height:300px" placeholder="Write here in English…" aria-label="Your text" spellcheck="false"></textarea>' +
     '<div class="row" style="justify-content:space-between;margin-top:10px"><span id="wc" class="num" style="font-size:22px">0</span><span class="small muted" id="wch"></span></div>' +
-    '<div class="row" style="margin-top:14px"><button class="btn red" id="chk" type="button">Проверить</button></div></div>' +
-    '<aside><p class="kicker">Связки</p><div class="chips">' + helpers.map((p, i) => '<button type="button" class="chip" data-h="' + i + '" title="' + esc(p[3]) + '">' + esc(p[2]) + '</button>').join('') + '</div>' +
+    '<div class="row" style="margin-top:14px"><button class="btn" id="chk" type="button">check</button></div></div>' +
+    '<aside><p class="kicker">linkers</p><div class="chips">' + helpers.map((p, i) => '<button type="button" class="chip" data-h="' + i + '" title="' + esc(p[3]) + '">' + esc(p[2]) + '</button>').join('') + '</div>' +
     '</aside></div><div id="res" style="margin-top:22px"></div>';
   $('#back', main).addEventListener('click', () => back.go());
   const ta = $('#tx', main), wc = $('#wc', main), wch = $('#wch', main);
   ta.value = prevText || getDraft(task.id);
   const count = () => {
-    const n = T.words(ta.value); wc.textContent = n + ' ' + T.plural(n, 'слово', 'слова', 'слов');
-    wch.textContent = !min ? '' : n < min ? 'ещё ' + (min - n) : n > max ? 'лишних: ' + (n - max) : '';
+    const n = T.words(ta.value); wc.textContent = n + ' ' + (n === 1 ? 'word' : 'words');
+    wch.textContent = !min ? '' : n < min ? (min - n) + ' more' : n > max ? (n - max) + ' over' : '';
     wc.style.color = !min || (n >= min && n <= max) ? '' : n < min ? 'var(--muted)' : 'var(--red)';
   };
   count();
@@ -71,21 +71,21 @@ function editor(main, task, back, prevText, version, fixList) {
   $('#chk', main).addEventListener('click', () => {
     if (done) return;
     const text = ta.value.trim(), words = T.words(text);
-    if (words < 15) { T.toast('Напишите 2–3 предложения.'); return; }
+    if (words < 15) { T.toast('Write 2–3 sentences.'); return; }
     done = true; ta.readOnly = true; $('#chk', main).disabled = true;
     const a = T.addAttempt({ kind: 'write', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: text.slice(0, 8000), words, v: version });
     T.log('write'); T.log('wwords', words); setDraft(task.id, '');
     const res = $('#res', main);
     const fbHost = document.createElement('div'); res.appendChild(fbHost);
     const nx = document.createElement('div'); nx.className = 'row'; nx.style.marginTop = '22px';
-    nx.innerHTML = '<button class="btn red" type="button" data-rw>Переписать</button><button class="btn ghost" type="button" data-nw>' + esc(back.label) + '</button>';
+    nx.innerHTML = '<button class="btn" type="button" data-rw>rewrite</button><button class="btn ghost" type="button" data-nw>' + esc(back.label) + '</button>';
     let lastFb = null;
     nx.addEventListener('click', e => {
       if (e.target.closest('[data-rw]')) { editor(main, task, back, text, version + 1, lastFb ? lastFb.edits : []); window.scrollTo(0, 0); }
       if (e.target.closest('[data-nw]')) back.go();
     });
     T.feedbackFlow(fbHost, { mode: 'write', task: task.prompt + (min ? ' (target length ' + min + '-' + max + ' words)' : ''), text, words }, {
-      label: 'Разбор…', hintFirst: true,
+      label: 'Checking…', hintFirst: true,
       onResult: fb => { lastFb = fb; a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); },
       after: () => res.appendChild(nx)
     });
@@ -98,7 +98,7 @@ T.views.write = {
     if (it.kind) {
       const items = T.writing.filter(w => w.kind === it.kind), done = {};
       T.attemptsList('write').forEach(a => { done[a.task] = 1; });
-      return editor(main, T.pickFresh(items, w => done[w.id]), { label: 'Все темы', go: () => writeHome(main, it.kind) });
+      return editor(main, T.pickFresh(items, w => done[w.id]), { label: 'all topics', go: () => writeHome(main, it.kind) });
     }
     writeHome(main, 'para');
   }
@@ -125,25 +125,25 @@ function rules(sc) {
 let chatAbort = null;
 function talkHome(main) {
   const n = T.attemptsList('talk').length, SC = T.byDomain(T.scenarios, T.set().domain || '');
-  main.innerHTML = T.hero({ kicker: 'Conversation', title: '→ Разговор<br>с ' + T.aiName() + '', pic: T.pic.talk(n) }) +
+  main.innerHTML = T.hero({ title: 'conversation' }) +
     '<div id="domh" style="margin-bottom:16px">' + T.domainSeg() + '</div>' +
-    '<div class="grid" id="sc">' + SC.map((s, i) => '<div class="card ' + ['b', 'r', 'y'][i % 3] + '"><b class="disp" style="font-size:18px">' + esc(s.title) + '</b><p class="muted" style="margin:6px 0 14px">' + esc(s.ru) + '</p><div class="row"><button class="btn sm" type="button" data-chat="' + i + '">Говорить</button><button class="btn ghost sm" type="button" data-voice="' + i + '">Голосом</button></div></div>').join('') + '</div>' +
-        '<section class="card r"><p class="kicker">Разбор разговора</p><h2 class="disp">Ваши реплики</h2><textarea id="trs" class="big" placeholder="Paste the conversation here…" aria-label="Transcript"></textarea><div class="row" style="margin-top:12px"><button class="btn red" id="an" type="button">Разобрать</button></div><div id="anres" style="margin-top:18px"></div></section>';
+    '<div class="grid" id="sc">' + SC.map((s, i) => '<div class="card ' + ['b', 'r', 'y'][i % 3] + '"><b class="disp" style="font-size:18px">' + esc(s.title) + '</b><p class="muted" style="margin:6px 0 14px">' + esc(s.ru) + '</p><div class="row"><button class="btn sm" type="button" data-chat="' + i + '">chat</button><button class="btn ghost sm" type="button" data-voice="' + i + '">voice</button></div></div>').join('') + '</div>' +
+        '<section class="card r"><h2 class="disp">analyse a transcript</h2><textarea id="trs" class="big" placeholder="Paste the conversation here…" aria-label="Transcript"></textarea><div class="row" style="margin-top:12px"><button class="btn" id="an" type="button">analyse</button></div><div id="anres" style="margin-top:18px"></div></section>';
   T.onDomain($('#domh', main), () => talkHome(main));
   $('#sc', main).addEventListener('click', e => {
     const c = e.target.closest('[data-chat]'); if (c) { chat(main, SC[+c.dataset.chat]); return; }
     const v = e.target.closest('[data-voice]');
-    if (v) T.copyText(voicePrompt(SC[+v.dataset.voice])).then(ok => { if (ok) T.toast('Скопировано', 3000); });
+    if (v) T.copyText(voicePrompt(SC[+v.dataset.voice])).then(ok => { if (ok) T.toast('Copied', 3000); });
   });
   let fin = false;
   $('#an', main).addEventListener('click', () => {
     const text = $('#trs', main).value.trim(), words = T.words(text);
-    if (words < 15) { T.toast('Вставьте несколько реплик.'); return; }
+    if (words < 15) { T.toast('Paste a few lines.'); return; }
     if (fin) return; fin = true;
     const a = T.addAttempt({ kind: 'talk', sub: 'voice', task: 'voice', title: 'Voice conversation', text: text.slice(0, 8000), words });
     T.log('talk');
     T.feedbackFlow($('#anres', main), { mode: 'talk', task: 'A conversation practice. The transcript may include the other speaker\'s turns (for example the AI\'s): analyse ONLY the learner\'s turns, and base "better" on the learner\'s turns only.', text, words, extra: 'voice conversation' }, {
-      label: 'Разбор…', onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); fin = false; }
+      label: 'Checking…', onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); fin = false; }
     });
   });
 }
@@ -151,8 +151,8 @@ function talkHome(main) {
 function chat(main, sc) {
   const msgs = [{ role: 'user', content: rules(sc) }, { role: 'assistant', content: JSON.stringify({ reply: sc.opener, fix: null }) }];
   const mine = []; let busy = false, ended = false;
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">Conversation · ' + esc(sc.title) + '</p><button class="btn ghost sm" id="back" type="button">← Все ситуации</button></div>' +
-    '<p class="muted" style="margin:0 0 16px">' + esc(sc.ru) + '</p><div class="chat" id="chat" aria-live="polite"></div><div class="stage b" id="inp"></div><div class="row" id="endrow"><button class="btn" id="end" type="button">Завершить и получить разбор</button></div><div id="res" style="margin-top:22px"></div>';
+  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">Conversation · ' + esc(sc.title) + '</p><button class="btn ghost sm" id="back" type="button">← all scenarios</button></div>' +
+    '<p class="muted" style="margin:0 0 16px">' + esc(sc.ru) + '</p><div class="chat" id="chat" aria-live="polite"></div><div class="stage b" id="inp"></div><div class="row" id="endrow"><button class="btn" id="end" type="button">finish and get feedback</button></div><div id="res" style="margin-top:22px"></div>';
   $('#back', main).addEventListener('click', () => { if (chatAbort) chatAbort.abort(); talkHome(main); window.scrollTo(0, 0); });
   const log = $('#chat', main), inp = $('#inp', main);
   const bubble = (cls, html) => { const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; log.appendChild(d); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return d; };
@@ -160,9 +160,9 @@ function chat(main, sc) {
   them(sc.opener);
   if (T.set().autoSpeak) T.speak(sc.opener);
   if (!T.aiReady()) inp.insertAdjacentHTML('beforebegin', '<div class="note b">' + esc(T.aiBlockMsg()) + '' + (T.claudeLinks() ? '<div class="row" style="margin-top:8px">' + T.claudeLinks() + '</div>' : '') + '</div>');
-  const box = T.answerBox(inp, { placeholder: 'Your reply in English', onEnter: send, defer: { id: 'talk:' + sc.id, view: 'talk', ref: { scenario: sc.id }, title: 'Разговор: ' + sc.title, then: () => { if (chatAbort) chatAbort.abort(); talkHome(main); window.scrollTo(0, 0); } } });
+  const box = T.answerBox(inp, { placeholder: 'Your reply in English', onEnter: send, defer: { id: 'talk:' + sc.id, view: 'talk', ref: { scenario: sc.id }, title: 'Conversation: ' + sc.title, then: () => { if (chatAbort) chatAbort.abort(); talkHome(main); window.scrollTo(0, 0); } } });
   const sendRow = document.createElement('div'); sendRow.className = 'row'; sendRow.style.marginTop = '10px';
-  sendRow.innerHTML = '<button class="btn red" type="button" id="send">Отправить</button>'; inp.appendChild(sendRow);
+  sendRow.innerHTML = '<button class="btn" type="button" id="send">send</button>'; inp.appendChild(sendRow);
   $('#send', inp).addEventListener('click', send);
   $('#end', main).addEventListener('click', end);
 
@@ -190,7 +190,7 @@ function chat(main, sc) {
       }
       them(reply);
       if (T.set().autoSpeak) T.speak(reply);
-      if (mine.length === 10) T.toast('Можно завершить и получить разбор.', 3500);
+      if (mine.length === 10) T.toast('You can finish and get feedback.', 3500);
     } catch (e) {
       wait.remove(); me.remove(); msgs.pop(); mine.pop(); box.text = text;
       if (!(e && e.code === 'cancelled') && !(e && e.name === 'AbortError')) T.toast(T.aiError(e), 4500);
@@ -198,14 +198,14 @@ function chat(main, sc) {
   }
   function end() {
     if (ended) return;
-    if (!mine.length) { T.toast('Скажите пару реплик.'); return; }
+    if (!mine.length) { T.toast('Say a couple of lines first.'); return; }
     ended = true; box.lock(true); $('#send', inp).disabled = true; $('#endrow', main).hidden = true;
     const text = mine.join('\n'), words = T.words(text);
     const a = T.addAttempt({ kind: 'talk', sub: 'chat', task: sc.id, title: 'Conversation: ' + sc.title, text: text.slice(0, 8000), words });
     T.log('talk'); T.log('words', words); T.undefer('talk:' + sc.id);
     T.feedbackFlow($('#res', main), { mode: 'talk', task: 'Role-play: ' + sc.title + ' (' + sc.ru + ')', text, words, extra: 'role-play: ' + sc.title }, {
-      label: 'Разбор…', onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); },
-      after: host => { const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '20px'; r.innerHTML = '<button class="btn red" type="button">Новый разговор</button>'; r.firstChild.addEventListener('click', () => { talkHome(main); window.scrollTo(0, 0); }); host.appendChild(r); }
+      label: 'Checking…', onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); },
+      after: host => { const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '20px'; r.innerHTML = '<button class="btn" type="button">new conversation</button>'; r.firstChild.addEventListener('click', () => { talkHome(main); window.scrollTo(0, 0); }); host.appendChild(r); }
     });
   }
 }

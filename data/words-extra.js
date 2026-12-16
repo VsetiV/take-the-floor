@@ -4,7 +4,7 @@
 window.TTF = window.TTF || {};
 TTF.wordData = TTF.wordData || {};
 TTF.wordLists = TTF.wordLists || [];
-TTF.wordLists.push({ id: 'freq', name: 'Частотные', full: 'Ещё 12 000 частых слов из фильмов и сериалов', lvl: 'B1–C2' });
+TTF.wordLists.push({ id: 'freq', name: 'frequent', full: 'Ещё 12 000 частых слов из фильмов и сериалов', lvl: 'B1–C2' });
 (TTF.sources = TTF.sources || []).push(
   ['FrequencyWords (Hermit Dave), частотный список OpenSubtitles 2018', 'https://github.com/hermitdave/FrequencyWords', 'порядок слов в наборе «Частотные», CC BY-SA 4.0']
 );

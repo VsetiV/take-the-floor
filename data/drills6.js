@@ -53,7 +53,7 @@ TTF.drills.push(
 {id:"g10d3", title:"Cause and effect", ru:"because / because of, so, as a result, so that, due to", color:"yellow", topics:["g10cau"], ins:"Вставьте или выберите слово", items:[
 ["gap","We stayed in ___ it was raining.","because|since|as","Предложение — because."],
 ["gap","We stayed in ___ of the rain.","because","because of + существительное."],
-["gap","The strike was ___ to low pay.","due|owing","be due to."],
+["gap","The strike was ___ to low pay.","due","be due to; owing to после be обычно не ставят."],
 ["gap","___ to the storm, the flight was cancelled. (из-за)","owing|due","owing to / due to."],
 ["gap","Talks failed. As a ___ , prices rose.","result","as a result."],
 ["gap","The talks failed; ___ , prices rose. (поэтому, формально)","therefore|consequently|thus|hence","therefore / consequently."],

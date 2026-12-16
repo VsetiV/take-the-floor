@@ -14,7 +14,7 @@ let mutedHere = false; /* «Не могу слушать»: text only for this c
 const muted = () => !!load().mute || mutedHere;
 
 /* topics from the app's own speaking questions (data/tasks.js, data/tasks-life.js) */
-const GROUPS = [['pol', 'Политика и МО'], ['life', 'Повседневное'], ['free', 'Свободная тема']];
+const GROUPS = [['pol', 'politics & ir'], ['life', 'everyday'], ['free', 'free talk']];
 function topics(g) {
   const q = (T.questions || []).filter(x => (g === 'life') === T.isG(x)).map(x => ({ id: x[0], en: x[1] }));
   (T.debates || []).filter(d => (g === 'life') === T.isG(d)).forEach(d => q.push({ id: d.id, en: d.motion.replace(/^This house (believes that|would) /i, m => /would/i.test(m) ? 'We should ' : '').replace(/^./, c => c.toUpperCase()) }));
@@ -42,24 +42,21 @@ function fbPrompt(tp, mine) {
     ' "typos": [],\n "phrases": [{"en": "useful phrase for this topic the learner could have used", "ru": "Russian translation"}]\n}\n' +
     'Rules: at most 6 edits, most important first, no punctuation-only edits; exactly 3 phrases. ' + T.TYPO_RULE + ' Never list typos in "edits".';
 }
-function pic(n) {
-  return T.pic.talk ? T.pic.talk(n) : '';
-}
 
 function home(main) {
   const st = load(), g = GROUPS.some(x => x[0] === st.group) ? st.group : 'pol';
   const own = !T.inClaude;
-  main.innerHTML = T.hero({ kicker: 'AI talk · ' + (own ? 'бесплатно · ' : '') + T.modelName(), title: '→ Разговор<br>с ИИ голосом', pic: pic(T.attemptsList('talk').length) }) +
-    (!T.aiReady() ? '<div class="note ' + (T.aiBlock() === 'no_key' ? 'b' : 'r') + '">' + esc(T.aiBlockMsg()) + (own && T.aiBlock() === 'no_key' ? '<div class="row" style="margin-top:8px"><a class="btn red sm" href="#ai">Подключить бесплатно</a></div>' : '') + '</div>' : '') +
-    (st.cur && st.cur.mine && st.cur.mine.length ? '<div class="card b" style="margin-bottom:22px"><p class="kicker">Незаконченный разговор</p><p style="margin:0 0 12px">' + esc(st.cur.tp.en || 'Свободная тема') + ' · ' + st.cur.mine.length + ' ' + T.plural(st.cur.mine.length, 'реплика', 'реплики', 'реплик') + '</p><div class="row"><button class="btn red sm" type="button" id="resume">Продолжить</button><button class="btn ghost sm" type="button" id="drop">Начать заново</button></div></div>' : '') +
+  main.innerHTML = T.hero({ title: 'ai talk' }) +
+    (!T.aiReady() ? '<div class="note ' + (T.aiBlock() === 'no_key' ? 'b' : 'r') + '">' + esc(T.aiBlockMsg()) + (own && T.aiBlock() === 'no_key' ? '<div class="row" style="margin-top:8px"><a class="btn sm" href="#ai">connect for free</a></div>' : '') + '</div>' : '') +
+    (st.cur && st.cur.mine && st.cur.mine.length ? '<div class="card b" style="margin-bottom:22px"><p class="kicker">unfinished conversation</p><p style="margin:0 0 12px">' + esc(st.cur.tp.en || 'Free talk') + ' · ' + st.cur.mine.length + ' ' + (st.cur.mine.length === 1 ? 'turn' : 'turns') + '</p><div class="row"><button class="btn sm" type="button" id="resume">resume</button><button class="btn ghost sm" type="button" id="drop">start over</button></div></div>' : '') +
     '<div class="row" style="margin-bottom:16px"><div class="seg" id="grp">' + GROUPS.map(x => '<button type="button" data-g="' + x[0] + '" aria-pressed="' + (x[0] === g) + '">' + x[1] + '</button>').join('') + '</div></div>' +
     '<div id="tl"></div>';
   const tl = $('#tl', main);
   const draw = grp => {
-    if (grp === 'free') { tl.innerHTML = '<div class="card y"><button class="btn red" type="button" data-free>Начать разговор</button></div>'; return; }
+    if (grp === 'free') { tl.innerHTML = '<div class="card y"><button class="btn" type="button" data-free>start</button></div>'; return; }
     const all = T.shuffle(topics(grp));
     tl.innerHTML = '<div class="opts" style="display:grid;gap:10px">' + all.slice(0, 6).map(t => '<button type="button" class="opt" data-t="' + esc(t.id) + '"><span style="flex:1">' + esc(t.en) + '</span><b aria-hidden="true">→</b></button>').join('') + '</div>' +
-      '<div class="row" style="margin-top:12px"><button class="btn ghost sm" type="button" data-more>Другие темы</button></div>';
+      '<div class="row" style="margin-top:12px"><button class="btn ghost sm" type="button" data-more>other topics</button></div>';
   };
   draw(g);
   $('#grp', main).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; T.$$('[data-g]', main).forEach(x => x.setAttribute('aria-pressed', x === b)); const s = load(); s.group = b.dataset.g; keep(s); draw(b.dataset.g); });
@@ -80,15 +77,15 @@ function talk(main, tp, saved) {
   let busy = false, ended = false;
   mutedHere = false;
   if (T.speech && T.speech.setHint) T.speech.setHint(tp.en ? 'Conversation about: ' + tp.en : '');
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">AI talk · ' + esc(T.modelName()) + '</p><div class="row"><button class="btn ghost sm" id="mute" type="button" aria-pressed="' + muted() + '"></button><button class="btn ghost sm" id="back" type="button">← Темы</button></div></div>' +
-    '<h2 class="disp" style="margin:0 0 8px">' + esc(tp.en || 'Свободная тема') + '</h2>' +
-        '<div class="chat" id="chat" aria-live="polite"></div><div class="stage b" id="inp"></div><div class="row" id="endrow"><button class="btn" id="end" type="button">Завершить и получить разбор</button><span class="tag r" id="left"></span></div><div id="res" style="margin-top:22px"></div>';
+  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">AI talk · ' + esc(T.modelName()) + '</p><div class="row"><button class="btn ghost sm" id="mute" type="button" aria-pressed="' + muted() + '"></button><button class="btn ghost sm" id="back" type="button">← topics</button></div></div>' +
+    '<h2 class="disp" style="margin:0 0 8px">' + esc(tp.en || 'Free talk') + '</h2>' +
+        '<div class="chat" id="chat" aria-live="polite"></div><div class="stage b" id="inp"></div><div class="row" id="endrow"><button class="btn" id="end" type="button">finish and get feedback</button><span class="tag r" id="left"></span></div><div id="res" style="margin-top:22px"></div>';
   const log = $('#chat', main), inp = $('#inp', main), muteB = $('#mute', main);
-  const drawMute = () => { const m = muted(); muteB.textContent = m ? 'Голос ИИ: выкл' : 'Голос ИИ: вкл'; muteB.setAttribute('aria-pressed', m); };
+  const drawMute = () => { const m = muted(); muteB.textContent = m ? 'ai voice: off' : 'ai voice: on'; muteB.setAttribute('aria-pressed', m); };
   drawMute();
   muteB.addEventListener('click', () => { if (mutedHere) { mutedHere = false; } else { const s = load(); s.mute = !s.mute; keep(s); } if (muted()) T.stopSpeak(); drawMute(); syncListen(); });
   $('#back', main).addEventListener('click', () => { if (abort) abort.abort(); save(); home(main); window.scrollTo(0, 0); });
-  const updLeft = () => { const l = $('#left', main); if (l) l.textContent = 'Осталось сегодня: ' + T.aiLeft() + ' из ' + T.aiLimit(); };
+  const updLeft = () => { const l = $('#left', main); if (l) l.textContent = 'Left today: ' + T.aiLeft() + ' of ' + T.aiLimit(); };
   const bubble = (cls, html) => { const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; log.appendChild(d); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return d; };
   const them = text => bubble('them', '<p style="margin:0 0 6px">' + esc(text) + '</p>' + T.sayBtn(text, ''));
   const fixEl = fix => { const f = document.createElement('div'); f.className = 'fix'; f.innerHTML = '✎ <del>' + esc(fix.original) + '</del> → <ins>' + esc(fix.corrected) + '</ins>' + (fix.note ? '<br><span class="small">' + esc(fix.note) + '</span>' : ''); return f; };
@@ -99,15 +96,15 @@ function talk(main, tp, saved) {
     else { const b = bubble('me', '<p style="margin:0">' + esc(m.content) + '</p>'); if (m.fix) b.after(fixEl(m.fix)); }
   });
   if (!saved) say(opener(tp));
-  if (!T.aiReady()) inp.insertAdjacentHTML('beforebegin', '<div class="note b">' + esc(T.aiBlockMsg()) + (!T.inClaude && T.aiBlock() === 'no_key' ? '<div class="row" style="margin-top:8px"><a class="btn red sm" href="#ai">Подключить бесплатно</a></div>' : '') + '</div>');
-  const dinfo = { id: 'aitalk:' + tp.id, view: 'aitalk', ref: { topic: tp.id }, title: 'AI talk: ' + (tp.en || 'свободная тема'), then: () => { if (abort) abort.abort(); T.stopSpeak(); save(); home(main); window.scrollTo(0, 0); } };
+  if (!T.aiReady()) inp.insertAdjacentHTML('beforebegin', '<div class="note b">' + esc(T.aiBlockMsg()) + (!T.inClaude && T.aiBlock() === 'no_key' ? '<div class="row" style="margin-top:8px"><a class="btn sm" href="#ai">connect for free</a></div>' : '') + '</div>');
+  const dinfo = { id: 'aitalk:' + tp.id, view: 'aitalk', ref: { topic: tp.id }, title: 'AI talk: ' + (tp.en || 'free talk'), then: () => { if (abort) abort.abort(); T.stopSpeak(); save(); home(main); window.scrollTo(0, 0); } };
   const box = T.answerBox(inp, { placeholder: 'Say or type your reply in English', onEnter: send, autofocus: false, defer: dinfo,
     /* by voice: the reply goes as soon as recognition has finished */
     onSpoken: () => setTimeout(() => { const d = T.cap.dictation; if (!busy && !ended && !(d && d.active())) send(); }, 60) });
   const sendRow = document.createElement('div'); sendRow.className = 'row'; sendRow.style.marginTop = '10px';
-  sendRow.innerHTML = '<button class="btn red" type="button" id="send">Отправить</button><button class="btn ghost sm defer" type="button" id="nolisten">' + ((T.icoNames || []).indexOf('headphones-off') >= 0 ? T.ico('headphones-off', 18) + ' ' : '') + 'Не могу слушать</button>'; inp.appendChild(sendRow);
+  sendRow.innerHTML = '<button class="btn" type="button" id="send">send</button><button class="btn ghost sm defer" type="button" id="nolisten">' + ((T.icoNames || []).indexOf('headphones-off') >= 0 ? T.ico('headphones-off', 18) + ' ' : '') + 'can\'t listen</button>'; inp.appendChild(sendRow);
   const syncListen = () => { const b = $('#nolisten', inp); if (b) b.hidden = !T.canSpeak() || muted(); };
-  $('#nolisten', inp).addEventListener('click', () => { mutedHere = true; T.stopSpeak(); drawMute(); syncListen(); T.toast('Голос ИИ выключен.', 3200); });
+  $('#nolisten', inp).addEventListener('click', () => { mutedHere = true; T.stopSpeak(); drawMute(); syncListen(); T.toast('AI voice is off.', 3200); });
   syncListen();
   $('#send', inp).addEventListener('click', send);
   $('#end', main).addEventListener('click', end);
@@ -136,7 +133,7 @@ function talk(main, tp, saved) {
       if (fix) { um.fix = fix; me.after(fixEl(fix)); T.addMistake(fix.original, fix.corrected, fix.note, 'conversation', 'AI talk: ' + (tp.en || 'free talk')); }
       them(reply); say(reply);
       T.log('tutor'); save();
-      if (mine.length === 8) T.toast('Можно завершить и получить разбор.', 3500);
+      if (mine.length === 8) T.toast('You can finish and get feedback.', 3500);
     } catch (e) {
       wait.remove(); me.remove(); msgs.pop(); mine.pop(); box.text = text;
       if (!(e && (e.code === 'cancelled' || e.name === 'AbortError'))) T.toast(T.aiError(e).replace('Нажмите «Повторить».', 'Нажмите «Отправить» ещё раз.'), 5000);
@@ -144,7 +141,7 @@ function talk(main, tp, saved) {
   }
   function end() {
     if (ended) return;
-    if (!mine.length) { T.toast('Скажите хотя бы пару реплик.'); return; }
+    if (!mine.length) { T.toast('Say a couple of lines first.'); return; }
     ended = true; T.undefer(dinfo.id); box.lock(true); $('#send', inp).disabled = true; $('#endrow', main).hidden = true; T.stopSpeak();
     const text = mine.join('\n'), words = T.words(text);
     const a = T.addAttempt({ kind: 'talk', sub: 'ai', task: tp.id, title: 'AI talk: ' + (tp.en || 'free talk'), text: text.slice(0, 8000), words });
@@ -153,9 +150,9 @@ function talk(main, tp, saved) {
   }
   function runFb(a) {
     const res = $('#res', main), words = T.words(mine.join(' '));
-    const again = host => { const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '20px'; r.innerHTML = '<button class="btn red" type="button">Новый разговор</button>'; r.firstChild.addEventListener('click', () => { home(main); window.scrollTo(0, 0); }); host.appendChild(r); };
-    if (words < 3 || !T.aiReady()) { res.innerHTML = '<div class="note b">' + esc(words < 3 ? 'Слишком мало слов.' : T.aiBlockMsg()) + '</div>'; again(res); return; }
-    res.innerHTML = T.thinking(T.aiName() + ' разбирает разговор…');
+    const again = host => { const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '20px'; r.innerHTML = '<button class="btn" type="button">new conversation</button>'; r.firstChild.addEventListener('click', () => { home(main); window.scrollTo(0, 0); }); host.appendChild(r); };
+    if (words < 3 || !T.aiReady()) { res.innerHTML = '<div class="note b">' + esc(words < 3 ? 'Too few words.' : T.aiBlockMsg()) + '</div>'; again(res); return; }
+    res.innerHTML = T.thinking('Reviewing the conversation…');
     abort = new AbortController();
     T.ask(fbPrompt(tp, mine), { tier: 'default', signal: abort.signal }).then(raw => {
       const fb = T.cleanFeedback(raw); res.innerHTML = '';
@@ -165,7 +162,7 @@ function talk(main, tp, saved) {
       T.renderFeedback(res, fb, { added });
       again(res);
     }).catch(e => {
-      res.innerHTML = '<div class="note r">' + esc(T.aiError(e)) + '</div><div class="row"><button class="btn" type="button" id="retry">Повторить разбор</button></div>';
+      res.innerHTML = '<div class="note r">' + esc(T.aiError(e)) + '</div><div class="row"><button class="btn" type="button" id="retry">retry</button></div>';
       $('#retry', res).addEventListener('click', () => runFb(a));
     }).then(() => { abort = null; updLeft(); });
   }

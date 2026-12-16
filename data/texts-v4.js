@@ -49,7 +49,7 @@ TTF.texts.push(
  keys:["permanent members","block a resolution","the veto","vital interests","paralyse the Council","permanent seats"],
  qs:["Does the veto protect peace or prevent action?","How could the Security Council be reformed in a realistic way?"]},
 {id:"v4t4", title:"Controlling the bomb", ru:"Нераспространение ядерного оружия", era:"1968", tag:"thr",
- s:["By the 1960s, the United States, the Soviet Union, Britain, France and China had nuclear weapons, and many experts feared that dozens of states would follow.",
+ s:["By the mid-1960s, the United States, the Soviet Union, Britain, France and China had nuclear weapons, and many experts feared that dozens of states would follow.",
  "The answer was the Treaty on the Non-Proliferation of Nuclear Weapons, which opened for signature in 1968 and entered into force in 1970.",
  "It is based on a bargain with three parts.",
  "States without nuclear weapons promise not to acquire them.",

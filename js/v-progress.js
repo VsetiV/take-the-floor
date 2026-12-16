@@ -2,12 +2,12 @@
 (function () {
 'use strict';
 const T = window.TTF, esc = T.esc, $ = T.$;
-const TYPE_RU = { articles: 'Артикли', tenses: 'Времена', prepositions: 'Предлоги', 'word order': 'Порядок слов', vocabulary: 'Лексика', collocation: 'Сочетаемость', agreement: 'Согласование', conditionals: 'Условные', passive: 'Пассив', modals: 'Модальные', 'reported speech': 'Косвенная речь', 'relative clauses': 'Придаточные', questions: 'Вопросы', countability: 'Исчисляемость', 'gerund/infinitive': '-ing или to', linking: 'Связки', comparison: 'Сравнение', style: 'Стиль', conversation: 'Из разговоров', other: 'Другое' };
+const TYPE_RU = { articles: 'Articles', tenses: 'Tenses', prepositions: 'Prepositions', 'word order': 'Word order', vocabulary: 'Vocabulary', collocation: 'Collocations', agreement: 'Agreement', conditionals: 'Conditionals', passive: 'Passive', modals: 'Modals', 'reported speech': 'Reported speech', 'relative clauses': 'Relative clauses', questions: 'Questions', countability: 'Countability', 'gerund/infinitive': '-ing or to', linking: 'Linking words', comparison: 'Comparison', style: 'Style', conversation: 'From conversations', other: 'Other' };
 T.TYPE_RU = TYPE_RU;
 const dayMin = d => { const x = T.S.days[d]; if (!x) return 0; return Math.round((x.sec || 0) / 60); };
 const dayActive = d => { const x = T.S.days[d]; return !!x && (Object.keys(x.c || {}).some(k => k !== 'ai' && x.c[k] > 0) || (x.sec || 0) >= 60); };
 const sum = k => Object.values(T.S.days).reduce((s, d) => s + ((d.c || {})[k] || 0), 0);
-const fmtD = s => { const p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }); };
+const fmtD = s => { const p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }); };
 
 /* single-series line chart with crosshair, tooltip, keyboard focus and a direct label on the last point */
 function lineChart(host, pts, o) {
@@ -20,7 +20,7 @@ function lineChart(host, pts, o) {
   g += '<text x="' + X(0) + '" y="' + (H - 8) + '" text-anchor="' + (n === 1 ? 'middle' : 'start') + '">' + esc(pts[0].x) + '</text>' + (n > 1 ? '<text x="' + X(n - 1) + '" y="' + (H - 8) + '" text-anchor="end">' + esc(pts[n - 1].x) + '</text>' : '');
   const path = pts.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(p.y).toFixed(1)).join('');
   const last = pts[n - 1];
-  const svg = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" tabindex="0" aria-label="' + esc(o.label) + '. Последнее значение: ' + esc(last.v) + '. Стрелки влево и вправо показывают точки.">' + g +
+  const svg = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" tabindex="0" aria-label="' + esc(o.label) + '. Latest value: ' + esc(last.v) + '. Left and right arrows move between points.">' + g +
     '<line class="xh" x1="0" x2="0" y1="' + P.t + '" y2="' + (H - P.b) + '" hidden/>' +
     (n > 1 ? '<path class="ln" d="' + path + '"/>' : '') + pts.map((p, i) => '<circle class="dt" cx="' + X(i).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="4"/>').join('') +
     '<circle class="hl" r="6" hidden/><text class="lab" x="' + (X(n - 1) + 10) + '" y="' + Y(last.y) + '" dominant-baseline="central">' + esc(o.lastLabel(last)) + '</text>' +
@@ -50,7 +50,7 @@ function hbars(rows, unit) {
   const max = Math.max(1, ...rows.map(r => r.v));
   return '<div class="hbars">' + rows.map(r => '<div class="hbar"><span>' + esc(r.k) + '</span><span class="tr"><i style="width:' + Math.max(2, Math.round(r.v / max * 100)) + '%"></i></span><b>' + esc(r.v + (unit || '')) + '</b></div>').join('') + '</div>';
 }
-const table = (head, rows) => '<details class="more"><summary>Таблица</summary><div style="overflow-x:auto;margin-top:8px"><table class="t"><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></details>';
+const table = (head, rows) => '<details class="more"><summary>table</summary><div style="overflow-x:auto;margin-top:8px"><table class="t"><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></details>';
 const section = (bar, title, sub, body) => '<section style="margin:0 0 40px"><div class="bar ' + bar + '" style="width:64px"></div><h2 class="disp">' + title + '</h2>' + (sub ? '<p class="muted" style="margin:8px 0 16px">' + sub + '</p>' : '') + body + '</section>';
 
 function render(main) {
@@ -58,8 +58,8 @@ function render(main) {
   const last14 = []; for (let i = 13; i >= 0; i--) last14.push(dayMin(T.addDays(today, -i)));
   const totalMin = Math.round(Object.values(T.S.days).reduce((s, d) => s + (d.sec || 0), 0) / 60);
   const known = Object.values(T.S.cards).filter(c => !c.off && T.known(c)).length;
-  const tiles = [['r', T.streak(), T.plural(T.streak(), 'день подряд', 'дня подряд', 'дней подряд')], ['', totalMin, 'минут практики всего'], ['b', sum('words'), 'слов сказано вслух'], ['y', sum('interpret'), 'фраз переведено вслух'], ['r', sum('wwords'), 'слов написано'], ['b', known, 'фраз и терминов выучено']];
-  main.innerHTML = T.hero({ kicker: 'Progress', title: '→ Ваш<br>прогресс', pic: T.pic.progress(last14) }) +
+  const tiles = [['r', T.streak(), (T.streak() === 1 ? 'day streak' : 'days streak')], ['', totalMin, 'minutes of practice'], ['b', sum('words'), 'words spoken'], ['y', sum('interpret'), 'phrases interpreted'], ['r', sum('wwords'), 'words written'], ['b', known, 'phrases and terms learned']];
+  main.innerHTML = T.hero({ title: 'progress' }) +
     '<div class="stats">' + tiles.map(t => '<div class="stat"><div class="bar ' + t[0] + '"></div><div class="num">' + t[1] + '</div><p>' + esc(t[2]) + '</p></div>').join('') + '</div>' + (T.strandsHTML ? T.strandsHTML() : '') + '<div id="sections"></div>';
   const S = $('#sections', main);
 
@@ -69,14 +69,14 @@ function render(main) {
   for (let i = 0; i < 84; i++) {
     const d = T.addDays(start, i), future = T.dayNum(d) > T.todayNum(), m = dayMin(d), act = dayActive(d);
     const lv = future ? 'f' : !act ? 0 : m < 10 ? 1 : m < 25 ? 2 : 3;
-    cells += '<i class="l' + lv + '"' + (future ? '' : ' data-tip="' + esc(fmtD(d) + ': ' + (act ? m + ' мин' : 'без занятий')) + '" aria-label="' + esc(fmtD(d) + ', ' + m + ' мин') + '"') + '></i>';
-    if (act && !future) { const c = (T.S.days[d] || {}).c || {}; activeRows.push([fmtD(d), m + ' мин', String(c.review || 0), String(c.interpret || 0), String(c.speak || 0), String(c.write || 0)]); }
+    cells += '<i class="l' + lv + '"' + (future ? '' : ' data-tip="' + esc(fmtD(d) + ': ' + (act ? m + ' min' : 'no practice')) + '" aria-label="' + esc(fmtD(d) + ', ' + m + ' min') + '"') + '></i>';
+    if (act && !future) { const c = (T.S.days[d] || {}).c || {}; activeRows.push([fmtD(d), m + ' min', String(c.review || 0), String(c.interpret || 0), String(c.speak || 0), String(c.write || 0)]); }
   }
   const cal = document.createElement('div');
-  cal.innerHTML = section('y', 'Календарь занятий', '',
-    '<div class="calwrap"><div class="calday"><span>Пн</span><span></span><span>Ср</span><span></span><span>Пт</span><span></span><span>Вс</span></div><div class="cal2" role="img" aria-label="Календарь занятий за 12 недель">' + cells + '</div></div>' +
-    '<div class="legend"><span>меньше</span><span><i class="sw l0"></i><i class="sw l1"></i><i class="sw l2"></i><i class="sw l3"></i></span><span>больше</span></div>' +
-    (activeRows.length ? table(['День', 'Время', 'Карточки', 'Перевод', 'Речь', 'Письмо'], activeRows.reverse()) : ''));
+  cal.innerHTML = section('y', 'calendar', '',
+    '<div class="calwrap"><div class="calday"><span>Mo</span><span></span><span>We</span><span></span><span>Fr</span><span></span><span>Su</span></div><div class="cal2" role="img" aria-label="Practice calendar, 12 weeks">' + cells + '</div></div>' +
+    '<div class="legend"><span>less</span><span><i class="sw l0"></i><i class="sw l1"></i><i class="sw l2"></i><i class="sw l3"></i></span><span>more</span></div>' +
+    (activeRows.length ? table(['Day', 'Time', 'Cards', 'Interpreting', 'Speaking', 'Writing'], activeRows.reverse()) : ''));
   S.appendChild(cal);
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; cal.querySelector('.calwrap').appendChild(tip);
   cal.querySelector('.cal2').addEventListener('pointerover', e => {
@@ -90,36 +90,36 @@ function render(main) {
   /* speaking speed */
   const sp = T.attemptsList('speak').filter(a => a.wpm && a.wpm < 260).slice(-30);
   const spd = document.createElement('div');
-  spd.innerHTML = section('r', 'Темп речи', '', '<div id="c1"></div>');
+  spd.innerHTML = section('r', 'speaking pace', '', '<div id="c1"></div>');
   S.appendChild(spd);
   if (sp.length >= 2) {
-    lineChart($('#c1', spd), sp.map(a => ({ y: a.wpm, x: new Date(a.created).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), v: a.wpm + ' слов/мин', tip: new Date(a.created).toLocaleDateString('ru-RU') + ' · ' + (a.title || '').slice(0, 60) })), { label: 'Темп речи по попыткам', lastLabel: p => p.y + ' сл/мин' });
-    $('#c1', spd).insertAdjacentHTML('beforeend', table(['Дата', 'Задание', 'Слов', 'Время', 'Слов/мин'], sp.slice().reverse().map(a => [new Date(a.created).toLocaleDateString('ru-RU'), (a.title || '').slice(0, 70), String(a.words || 0), T.fmtTime(a.sec || 0), String(a.wpm)])));
-  } else $('#c1', spd).innerHTML = '<div class="empty">Нужно две попытки.</div>';
+    lineChart($('#c1', spd), sp.map(a => ({ y: a.wpm, x: new Date(a.created).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }), v: a.wpm + ' wpm', tip: new Date(a.created).toLocaleDateString('en-US') + ' · ' + (a.title || '').slice(0, 60) })), { label: 'Speaking pace by attempt', lastLabel: p => p.y + ' wpm' });
+    $('#c1', spd).insertAdjacentHTML('beforeend', table(['Date', 'Task', 'Words', 'Time', 'Words/min'], sp.slice().reverse().map(a => [new Date(a.created).toLocaleDateString('en-US'), (a.title || '').slice(0, 70), String(a.words || 0), T.fmtTime(a.sec || 0), String(a.wpm)])));
+  } else $('#c1', spd).innerHTML = '<div class="empty">Needs two attempts.</div>';
 
   /* level */
   const lv = T.attemptsList().filter(a => (a.kind === 'speak' || a.kind === 'talk') && T.levelNum(a.level) != null).slice(-30);
   const lvd = document.createElement('div');
-  lvd.innerHTML = section('b', 'Уровень устной речи', '', '<div id="c2"></div>');
+  lvd.innerHTML = section('b', 'speaking level', '', '<div id="c2"></div>');
   S.appendChild(lvd);
   if (lv.length >= 2) {
-    lineChart($('#c2', lvd), lv.map(a => ({ y: T.levelNum(a.level), x: new Date(a.created).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), v: a.level, tip: new Date(a.created).toLocaleDateString('ru-RU') + ' · ' + (a.title || '').slice(0, 60) })),
-      { label: 'Уровень CEFR по попыткам', min: 1, max: 7, ticks: [[1, 'A2'], [3, 'B1'], [5, 'B2'], [7, 'C1']], lastLabel: p => T.levelName(p.y) });
-  } else $('#c2', lvd).innerHTML = '<div class="empty">Нужно две оценки.</div>';
+    lineChart($('#c2', lvd), lv.map(a => ({ y: T.levelNum(a.level), x: new Date(a.created).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }), v: a.level, tip: new Date(a.created).toLocaleDateString('en-US') + ' · ' + (a.title || '').slice(0, 60) })),
+      { label: 'CEFR level by attempt', min: 1, max: 7, ticks: [[1, 'A2'], [3, 'B1'], [5, 'B2'], [7, 'C1']], lastLabel: p => T.levelName(p.y) });
+  } else $('#c2', lvd).innerHTML = '<div class="empty">Needs two ratings.</div>';
 
   /* mistakes by type */
   const types = {};
   Object.values(T.S.cards).filter(c => c.deck === 'mistake' && !c.off).forEach(c => { const t = String((c.data || {}).type || 'other').toLowerCase(); const k = TYPE_RU[t] || (t.charAt(0).toUpperCase() + t.slice(1)); types[k] = (types[k] || 0) + 1; });
   const tr = Object.keys(types).map(k => ({ k, v: types[k] })).sort((a, b) => b.v - a.v).slice(0, 8);
   const mis = document.createElement('div');
-  mis.innerHTML = section('r', 'Типичные ошибки', '', tr.length ? hbars(tr) : '<div class="empty">Пока пусто.</div>');
+  mis.innerHTML = section('r', 'common mistakes', '', tr.length ? hbars(tr) : '<div class="empty">Nothing yet.</div>');
   S.appendChild(mis);
 
   /* grammar mastery */
   const gr = (T.grammar || []).filter(g => (T.S.gram[g.id] || {}).n).map(g => ({ k: g.title, v: T.S.gram[g.id].best || 0 })).sort((a, b) => b.v - a.v);
   const rest = (T.grammar || []).filter(g => !(T.S.gram[g.id] || {}).n).map(g => g.title);
   const gm = document.createElement('div');
-  gm.innerHTML = section('y', 'Грамматика', '', (gr.length ? hbars(gr, '%') : '<div class="empty">Пока пусто.</div>') + (rest.length ? '<p class="small muted" style="margin-top:12px">Не начаты: ' + esc(rest.join(', ')) + '.</p>' : ''));
+  gm.innerHTML = section('y', 'grammar', '', (gr.length ? hbars(gr, '%') : '<div class="empty">Nothing yet.</div>') + (rest.length ? '<p class="small muted" style="margin-top:12px">Not started: ' + esc(rest.join(', ')) + '.</p>' : ''));
   S.appendChild(gm);
 }
 T.views.progress = { render };

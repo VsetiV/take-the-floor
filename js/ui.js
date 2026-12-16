@@ -5,31 +5,33 @@ const T = window.TTF, esc = T.esc;
 
 /* [id, name, Russian description, group]; the icon has the same name as the section (js/icons.js) */
 T.navItems = [
-  ['today', 'Today', 'План на сегодня', 'learn'],
-  ['cards', 'Cards', 'Новые слова: карточки', 'learn'],
-  ['words', 'Dictionary', 'Мой словарь', 'learn'],
-  ['texts', 'Texts', 'Статья дня и тексты', 'learn'],
-  ['review', 'Review', 'Повторение', 'learn'],
-  ['mistakes', 'Mistakes', 'Работа над ошибками', 'learn'],
-  ['skipped', 'Skipped', 'Отложенные задания', 'learn'],
-  ['speak', 'Take the floor', 'Говорение с разбором', 'speak'],
-  ['interpret', 'Interpret', 'Перевод с русского вслух', 'speak'],
-  ['chunks', 'Chunks', 'Готовые блоки: собери и скажи', 'speak'],
-  ['shadow', 'Shadowing', 'Повтор за диктором', 'speak'],
-  ['talk', 'Conversation', 'Ролевые разговоры', 'speak'],
+  ['today', 'Today', 'План на сегодня', 'home'],
+  ['speak', 'Speak', 'Говорение с разбором', 'speak'],
   ['aitalk', 'AI talk', 'Разговор с ИИ голосом', 'speak'],
-  ['grammar', 'Grammar', 'Грамматика', 'gram'],
-  ['drills', 'Drills', 'Грамматические тренажёры', 'gram'],
-  ['write', 'Writing', 'Письмо с разбором', 'gram'],
-  ['phrasebook', 'Phrasebook', 'Фразы и лексика', 'more'],
-  ['level', 'Level test', 'Тест уровня A1–C2', 'more'],
-  ['progress', 'Progress', 'Статистика', 'more'],
-  ['ai', 'AI', 'Подключение ИИ (бесплатно)', 'more'],
-  ['prefs', 'Preferences', 'Настройки', 'more']
+  ['talk', 'Role play', 'Ролевые разговоры', 'speak'],
+  ['shadow', 'Shadowing', 'Повтор за диктором', 'speak'],
+  ['interpret', 'Interpreting', 'Перевод с русского вслух', 'speak'],
+  ['chunks', 'Chunks', 'Готовые блоки: собери и скажи', 'speak'],
+  ['grammar', 'Grammar', 'Грамматика', 'practice'],
+  ['drills', 'Drills', 'Грамматические тренажёры', 'practice'],
+  ['write', 'Writing', 'Письмо с разбором', 'practice'],
+  ['words', 'Words', 'Мой словарь', 'vocab'],
+  ['cards', 'Cards', 'Новые слова: карточки', 'vocab'],
+  ['review', 'Review', 'Повторение', 'vocab'],
+  ['phrasebook', 'Phrasebook', 'Фразы и лексика', 'vocab'],
+  ['mistakes', 'Mistakes', 'Работа над ошибками', 'vocab'],
+  ['texts', 'Texts', 'Статья дня и тексты', 'read'],
+  ['refs', 'References', 'Учебники, методика, словари', 'read'],
+  ['progress', 'Progress', 'Статистика', 'you'],
+  ['level', 'Level test', 'Тест уровня A1–C2', 'you'],
+  ['skipped', 'Skipped', 'Отложенные задания', 'you'],
+  ['ai', 'AI key', 'Подключение ИИ (бесплатно)', 'you'],
+  ['prefs', 'Settings', 'Настройки', 'you']
 ];
-T.navGroups = { learn: 'Учить', speak: 'Говорить', gram: 'Грамматика и письмо', more: 'Ещё' };
-/* the bottom bar on phones: five sections, the rest is in the menu */
-T.tabItems = [['today', 'Сегодня'], ['grammar', 'Грамматика'], ['words', 'Словарь'], ['cards', 'Карточки'], ['texts', 'Тексты']];
+T.navGroups = { home: '', speak: 'speak', practice: 'practice', vocab: 'vocabulary', read: 'read', you: 'you' };
+/* the bottom bar: five main sections, each with its big icon; the rest is in the menu */
+T.tabItems = [['today', 'today'], ['grammar', 'grammar'], ['words', 'words'], ['cards', 'cards'], ['texts', 'read']];
+T.isTab = name => T.tabItems.some(t => t[0] === name);
 T.views = {};
 
 /* ---------- icons ---------- */
@@ -41,11 +43,7 @@ T.icon = {
   menu: T.ico('menu', 26),
   close: T.ico('close', 26)
 };
-T.logo = function (s) {
-  s = s || 40;
-  /* v3: the speaker (red circle) takes the floor (ink bar); blue column, yellow quarter circle */
-  return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#EFE7D6"/><rect x="5" y="0" width="7" height="25" fill="#1E4FA3"/><path d="M0 40V21a19 19 0 0 1 19 19z" fill="#E9B32A"/><circle cx="26" cy="17" r="11" fill="#C8352A"/><rect x="24.5" y="27" width="3" height="5" fill="#151413"/><rect x="0" y="31" width="40" height="4" fill="#151413"/></svg>';
-};
+T.logo = function (s) { return T.ico('logo', s || 40, 'logo'); };
 
 /* ---------- pictures: constructivist compositions that carry live numbers ---------- */
 const SV = (body, label) => '<svg viewBox="0 0 500 400" role="img" aria-label="' + esc(label || '') + '" preserveAspectRatio="xMidYMid meet">' + body + '</svg>';
@@ -148,11 +146,15 @@ T.pic = {
 
 /* ---------- small components ---------- */
 /* v4: no English section label above the title when it only repeats the menu name; no arrow before titles */
-const plainKicker = k => (T.navItems || []).some(n => n[1].toLowerCase() === String(k || '').toLowerCase()) || /^(preferences|grammar|speaking|progress|drills|writing|texts|dictionary|cards|mistakes|review|shadowing|chunks|interpret|level test|ai talk|conversation|phrasebook)$/i.test(String(k || '').trim());
-T.hero = (o) => '<header class="hero"><div class="rise">' + (o.kicker && !plainKicker(o.kicker) ? '<p class="kicker">' + esc(o.kicker) + '</p>' : '') + '<h1 class="disp">' + String(o.title).replace(/^→\s*/, '') + '</h1>' + /* v4: no explanatory claim under titles */ (o.extra || '') + '</div><div class="pic">' + (o.pic || '') + '</div></header>';
+/* v4.1: every screen opens the same way: the section's big icon (only on the five main screens) and a lowercase title */
+T.hero = (o) => {
+  const name = (location.hash || '').replace(/^#/, '').split(/[^a-z0-9-]/)[0] || 'today';
+  const ic = T.isTab(name) ? '<div class="hico">' + T.ico(name, 112) + '</div>' : '';
+  return '<header class="hero">' + ic + '<h1 class="disp">' + String(o.title).replace(/^→\s*/, '') + '</h1>' + (o.extra || '') + '</header>';
+};
 T.toast = function (msg, ms) {
   const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = msg;
-  document.body.appendChild(el); setTimeout(() => el.remove(), ms || 2600);
+  document.body.appendChild(el); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 180); }, ms || 2600);
 };
 T.modal = function (html, bind) {
   const m = document.createElement('div'); m.className = 'modal';
@@ -180,43 +182,43 @@ document.addEventListener('keydown', e => {
 /* grade buttons for spaced repetition */
 T.gradeRow = function (card, sug) {
   const c = card || { ivl: 0, reps: 0, ease: 2.5 };
-  return '<div class="grades" role="group" aria-label="Насколько легко вспомнили?">' + [[1, 'Again', 'не вспомнил'], [2, 'Hard', 'с трудом'], [3, 'Good', 'вспомнил'], [4, 'Easy', 'легко']].map(g =>
-    '<button type="button" class="g' + g[0] + (g[0] === sug ? ' sug' : '') + '" data-g="' + g[0] + '" title="' + g[2] + ' · клавиша ' + g[0] + '">' + g[1] + '<small>' + T.ivlLabel(T.previewIvl(c, g[0])) + '</small></button>').join('') + '</div>';
+  return '<div class="grades" role="group" aria-label="How easy was it to recall?">' + [[1, 'Again', 'forgot'], [2, 'Hard', 'with effort'], [3, 'Good', 'recalled'], [4, 'Easy', 'easy']].map(g =>
+    '<button type="button" class="g' + g[0] + (g[0] === sug ? ' sug' : '') + '" data-g="' + g[0] + '" title="' + g[2] + ' · key ' + g[0] + '">' + g[1] + '<small>' + T.ivlLabel(T.previewIvl(c, g[0])) + '</small></button>').join('') + '</div>';
 };
-/* v3: the steps of a task, e.g. подготовка → говорю → образец → повтор; cur is the index of the current step */
-T.flowSteps = (names, cur) => '<ol class="flow" aria-label="Шаги задания">' + names.map((n, i) => '<li class="' + (i < cur ? 'done' : i === cur ? 'cur' : '') + '"' + (i === cur ? ' aria-current="step"' : '') + '><span>' + (i < cur ? '✓' : i + 1) + '</span>' + esc(n) + '</li>').join('') + '</ol>';
+/* v3: the steps of a task, e.g. prepare, speak, model, repeat; cur is the index of the current step */
+T.flowSteps = (names, cur) => '<ol class="flow" aria-label="Task steps">' + names.map((n, i) => '<li class="' + (i < cur ? 'done' : i === cur ? 'cur' : '') + '"' + (i === cur ? ' aria-current="step"' : '') + '><span>' + (i < cur ? '✓' : i + 1) + '</span>' + esc(n) + '</li>').join('') + '</ol>';
 /* fluency numbers of one spoken attempt: {sec, words, wpm, pauses:{n,sec}|null, chunks:[used,total]|null} */
 T.fluStats = function (x, prev) {
   const d = (k, v) => prev && prev[k] != null && v != null ? ' <span class="small ' + ((k === 'pz' ? v <= prev[k] : v >= prev[k]) ? 'up' : 'muted') + '">' + (v - prev[k] > 0 ? '+' : '') + (v - prev[k]) + '</span>' : '';
   const pz = x.pauses ? x.pauses.n : null, ppz = prev && prev.pauses ? prev.pauses.n : null;
-  return '<div class="stats rise"><div class="stat"><div class="bar r"></div><div class="num">' + T.fmtTime(x.sec) + '</div><p>время</p></div>' +
-    '<div class="stat"><div class="bar"></div><div class="num">' + x.words + d('words', x.words) + '</div><p>слов</p></div>' +
-    '<div class="stat"><div class="bar b"></div><div class="num">' + (x.wpm || '—') + d('wpm', x.wpm) + '</div><p>слов в минуту' + (x.wpm ? (x.wpm < 80 ? ': пока медленно, цель 100+' : x.wpm < 110 ? ': хороший темп' : ': беглая речь') : '') + '</p></div>' +
-    '<div class="stat"><div class="bar y"></div><div class="num">' + (pz == null ? '—' : pz) + (pz != null && ppz != null ? d('pz', pz).replace('pz', '') : '') + '</div><p>' + (pz == null ? 'паузы не измерены (нужна запись через микрофон)' : 'пауз дольше секунды' + (x.pauses.sec ? ', всего ' + x.pauses.sec + ' с' : '')) + '</p></div>' +
-    (x.chunks ? '<div class="stat"><div class="bar r"></div><div class="num">' + x.chunks[0] + '/' + x.chunks[1] + '</div><p>блоков использовано</p></div>' : '') + '</div>';
+  return '<div class="stats rise"><div class="stat"><div class="bar r"></div><div class="num">' + T.fmtTime(x.sec) + '</div><p>time</p></div>' +
+    '<div class="stat"><div class="bar"></div><div class="num">' + x.words + d('words', x.words) + '</div><p>words</p></div>' +
+    '<div class="stat"><div class="bar b"></div><div class="num">' + (x.wpm || '—') + d('wpm', x.wpm) + '</div><p>words per minute' + (x.wpm ? (x.wpm < 80 ? ': slow for now, aim for 100+' : x.wpm < 110 ? ': good pace' : ': fluent') : '') + '</p></div>' +
+    '<div class="stat"><div class="bar y"></div><div class="num">' + (pz == null ? '—' : pz) + (pz != null && ppz != null ? d('pz', pz).replace('pz', '') : '') + '</div><p>' + (pz == null ? 'pauses not measured (needs the microphone)' : 'pauses over a second' + (x.pauses.sec ? ', ' + x.pauses.sec + ' s in total' : '')) + '</p></div>' +
+    (x.chunks ? '<div class="stat"><div class="bar r"></div><div class="num">' + x.chunks[0] + '/' + x.chunks[1] + '</div><p>chunks used</p></div>' : '') + '</div>';
 };
-T.thinking = label => '<div class="thinking" role="status"><i></i><span>' + esc(label || (T.inClaude ? 'Claude' : 'ИИ') + ' читает ваш ответ…') + '</span></div>';
+T.thinking = label => '<div class="thinking" role="status"><i></i><span>' + esc(label || (T.inClaude ? 'Claude' : 'AI') + ' is reading your answer…') + '</span></div>';
 T.copyText = async function (text) {
-  try { await navigator.clipboard.writeText(text); T.toast('Скопировано'); return true; }
-  catch (e) { T.modal('<h2 class="disp">Copy</h2><p>Выделите текст и скопируйте вручную:</p><textarea readonly class="big">' + esc(text) + '</textarea><div class="row end" style="margin-top:12px"><button class="btn" data-close>Закрыть</button></div>'); return false; }
+  try { await navigator.clipboard.writeText(text); T.toast('Copied'); return true; }
+  catch (e) { T.modal('<h2 class="disp">Copy</h2><p>Select the text and copy it by hand:</p><textarea readonly class="big">' + esc(text) + '</textarea><div class="row end" style="margin-top:12px"><button class="btn" data-close>close</button></div>'); return false; }
 };
 
-/* v3 skip: «Не могу слушать» / «Не могу говорить». info = {id, view, ref, title}; the task is put in the queue (T.defer) and then() leaves it. */
-const DEFER = { listen: ['Не могу слушать', 'headphones-off'], speak: ['Не могу говорить', 'mic-off'] };
-T.deferBtn = kind => '<button class="btn ghost sm defer" type="button" data-defer="' + kind + '" title="Пропустить без штрафа: задание останется в «Отложенных»">' +
+/* v3 skip: can't listen / can't speak. info = {id, view, ref, title}; the task is put in the queue (T.defer) and then() leaves it. */
+const DEFER = { listen: ['can\'t listen', 'headphones-off'], speak: ['can\'t speak', 'mic-off'] };
+T.deferBtn = kind => '<button class="btn ghost sm defer" type="button" data-defer="' + kind + '" title="Skip without penalty: the task stays in Skipped">' +
   ((T.icoNames || []).indexOf(DEFER[kind][1]) >= 0 ? T.ico(DEFER[kind][1], 18) + ' ' : '') + DEFER[kind][0] + '</button>';
 T.deferBind = function (root, kind, info, then) {
   const b = root.querySelector('[data-defer="' + kind + '"]'); if (!b || !info) return;
   b.addEventListener('click', () => {
     T.stopSpeak(); T.dictStop();
     const added = T.defer(Object.assign({}, info, { kind }));
-    T.toast(added ? 'Отложено без штрафа. Вернёмся к этому в «Отложенных заданиях».' : 'Это задание уже в «Отложенных».', 3200);
+    T.toast(added ? 'Skipped without penalty. It waits in Skipped.' : 'This task is already in Skipped.', 3200);
     const fn = then || info.then; if (fn) fn();
   });
 };
 /* what the microphone is doing, in words */
-const micSay = s => s === 'starting' ? 'Включаю микрофон…' : s === 'listening' ? 'Говорите по-английски. Нажмите ещё раз, чтобы закончить.' : s === 'finishing' ? 'Распознаю последние слова…' : '';
-const sttErr = c => (T.sttError ? T.sttError(c) : 'Не удалось включить микрофон.');
+const micSay = s => s === 'starting' ? 'Starting the microphone…' : s === 'listening' ? 'Speak English. Tap again to finish.' : s === 'finishing' ? 'Processing the last words…' : '';
+const sttErr = c => (T.sttError ? T.sttError(c) : 'Could not start the microphone.');
 const quietReason = r => !r || r === 'switched' || r === 'stopped';
 
 /* Speaking box: microphone (speech recognition in the app, or Claude's dictation), timer, live transcript,
@@ -228,7 +230,7 @@ T.speakBox = function (host, opts) {
   const el = document.createElement('div'); el.className = 'speakbox';
   el.innerHTML = '<div class="microw"><button class="mic" type="button" aria-label="Start speaking">' + T.icon.mic + '</button><div><div class="tm" aria-live="off">0:00</div><div class="hint st" role="status"></div></div></div>' +
     '<div class="partial" aria-live="polite"></div><textarea class="' + (opts.big ? 'big' : '') + '" placeholder="' + esc(opts.placeholder || 'Your answer appears here. You can also type or correct it.') + '" aria-label="Your answer"></textarea>' +
-    '<div class="row"><button class="btn ghost sm" type="button" data-me hidden>' + T.icon.play + ' Послушать себя</button>' + (opts.defer ? T.deferBtn('speak') : '') + '</div><p class="hint kb"></p>';
+    '<div class="row"><button class="btn ghost sm" type="button" data-me hidden>' + T.icon.play + ' listen to yourself</button>' + (opts.defer ? T.deferBtn('speak') : '') + '</div><p class="hint kb"></p>';
   host.appendChild(el);
   if (opts.defer) T.deferBind(el, 'speak', opts.defer);
   const mic = T.$('.mic', el), tm = T.$('.tm', el), st = T.$('.st', el), ta = T.$('textarea', el), part = T.$('.partial', el), kb = T.$('.kb', el), me = T.$('[data-me]', el);
@@ -259,14 +261,14 @@ T.speakBox = function (host, opts) {
   function refresh() {
     const can = T.canDictate();
     mic.hidden = !can;
-    kb.textContent = can ? (T.speech && !T.inClaude && T.speech.mode() === 'local' ? 'Речь распознаётся прямо на этом устройстве. Распознанный текст можно поправить или дописать с клавиатуры.' : 'Распознанный текст можно поправить или дописать с клавиатуры.') : 'Здесь микрофон недоступен: напишите ответ. Таймер включится, когда начнёте.';
+    kb.textContent = can ? (T.speech && !T.inClaude && T.speech.mode() === 'local' ? 'Speech is recognised on this device. You can edit the text or type more.' : 'You can edit the text or type more.') : 'No microphone here: type your answer. The timer starts when you begin.';
     if (!can) st.textContent = '';
   }
   mic.addEventListener('click', () => { T.dictToggle(target); });
   me.addEventListener('click', () => {
     if (audio && !audio.paused) { audio.pause(); return; }
     const url = me.dataset.url; if (!url) return;
-    T.stopSpeak(); audio = new Audio(url); audio.play().catch(() => T.toast('Не удалось воспроизвести запись.'));
+    T.stopSpeak(); audio = new Audio(url); audio.play().catch(() => T.toast('Could not play the recording.'));
   });
   ta.addEventListener('input', () => {
     if (!T.dictActiveFor(target)) { if (!timer && ta.value.trim()) startTimer(); typedAt = Date.now(); }
@@ -314,7 +316,7 @@ T.answerBox = function (host, opts) {
       const active = s === 'listening' || s === 'starting';
       if (active !== on) { on = active; mic.classList.toggle('on', active); mic.innerHTML = active ? T.icon.stop : T.icon.mic; mic.setAttribute('aria-label', active ? 'Stop' : 'Speak'); if (!active) mic.style.removeProperty('--lvl'); }
       mic.classList.toggle('busy', s === 'finishing');
-      if (s === 'starting' || s === 'listening' || s === 'finishing') hint.textContent = s === 'finishing' ? 'Распознаю…' : s === 'starting' ? 'Включаю микрофон…' : 'Говорите. Нажмите ещё раз, чтобы закончить.';
+      if (s === 'starting' || s === 'listening' || s === 'finishing') hint.textContent = s === 'finishing' ? 'Processing…' : s === 'starting' ? 'Starting the microphone…' : 'Speak. Tap again to finish.';
       if (s === 'idle') { part.textContent = ''; hint.textContent = quietReason(reason) ? '' : sttErr(reason); }
     },
     error(code) { hint.textContent = sttErr(code); refresh(); }
@@ -350,41 +352,37 @@ function badge(id) {
   const n = id === 'review' ? T.due().length : id === 'mistakes' && T.mistakesDue ? T.mistakesDue().length : id === 'skipped' && T.deferred ? T.deferred().length : 0;
   return n ? '<span class="badge">' + n + '</span>' : '';
 }
-/* the full list on wide screens: grouped, with icons */
-function navHTML() {
-  let h = '<nav class="nav" aria-label="Разделы">', g = '';
+/* the menu: groups with a heading on the left, items with their icon */
+function navHTML(cls) {
+  let h = '<nav class="' + cls + '" aria-label="All sections">', g = null;
   T.navItems.forEach(n => {
-    if (n[3] !== g) { g = n[3]; h += '<p class="ng">' + esc(T.navGroups[g]) + '</p>'; }
-    h += '<a href="#' + n[0] + '" data-v="' + n[0] + '">' + T.ico(n[0], 22) + '<span>' + esc(n[1]) + '</span>' + badge(n[0]) + '</a>';
+    if (n[3] === 'home' && cls === 'snav') return;
+    if (n[3] !== g) { if (g !== null) h += '</ul></section>'; g = n[3]; h += '<section class="grp"><h2>' + esc(T.navGroups[g]) + '</h2><ul>'; }
+    h += '<li><a href="#' + n[0] + '" data-v="' + n[0] + '">' + T.ico(n[0], 24) + '<span>' + esc(n[1].toLowerCase()) + '</span>' + badge(n[0]) + '</a></li>';
   });
-  return h + '</nav>';
+  return h + '</ul></section></nav>';
 }
-/* the menu on phones: everything that is not in the bottom bar, as big tiles */
-function sheetHTML() {
-  const tabs = T.tabItems.map(t => t[0]); let h = '', g = '';
-  T.navItems.filter(n => tabs.indexOf(n[0]) < 0).forEach(n => {
-    if (n[3] !== g) { if (g) h += '</div>'; g = n[3]; h += '<p class="ng">' + esc(T.navGroups[g]) + '</p><div class="sgrid">'; }
-    h += '<a href="#' + n[0] + '" data-v="' + n[0] + '" class="stile">' + T.ico(n[0], 30) + '<span><b>' + esc(n[1]) + '</b><small>' + esc(n[2]) + '</small></span>' + badge(n[0]) + '</a>';
-  });
-  return '<nav class="snav" aria-label="Все разделы">' + h + (g ? '</div>' : '') + '</nav>';
-}
-const tabsHTML = () => T.tabItems.map(t => '<a href="#' + t[0] + '" data-v="' + t[0] + '">' + T.ico(t[0], 24) + '<span>' + esc(t[1]) + '</span>' + badge(t[0]) + '</a>').join('');
+const tabsHTML = () => T.tabItems.map(t => '<a href="#' + t[0] + '" data-v="' + t[0] + '">' + T.ico(t[0], 26) + '<span>' + esc(t[1]) + '</span>' + badge(t[0]) + '</a>').join('');
 function openSheet(v) {
   const s = T.$('#sheet'); if (!s) return;
   s.classList.toggle('open', v); document.body.classList.toggle('noscroll', v);
+  s.setAttribute('aria-hidden', String(!v)); s.inert = !v;
   const b = T.$('#menuBtn'); if (b) b.setAttribute('aria-expanded', String(v));
-  if (v) { const c = T.$('#sheetClose'); if (c) c.focus(); }
+  if (v) { const c = T.$('#sheetClose'); if (c) c.focus({ preventScroll: true }); }
 }
 T.openMenu = () => openSheet(true);
+const brand = '<a class="brand" href="#today" aria-label="Take the Floor: today">' + T.logo(28) + '<b>take the floor</b></a>';
 T.shell = function () {
-  document.body.innerHTML = '<div class="app"><aside class="rail"><a class="brand" href="#today">' + T.logo(40) + '<b>Take<br>the floor</b></a><div class="navwrap"></div><div class="grow"></div><div class="railstat"></div></aside>' +
-    '<div><header class="topbar"><a class="brand" href="#today" aria-label="Take the Floor: Today">' + T.logo(32) + '<b>Take the floor</b></a><span class="sp"></span><span class="st"></span><button class="tbbtn" type="button" id="menuBtn" aria-label="Меню: все разделы" aria-expanded="false" aria-controls="sheet">' + T.icon.menu + '</button></header>' +
+  document.body.innerHTML = '<div class="app"><aside class="rail">' + brand + '<div class="navwrap"></div></aside>' +
+    '<div class="col"><header class="topbar">' + brand + '<button class="tbbtn" type="button" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="sheet">' + T.ico('menu', 26) + '</button></header>' +
     '<main id="main" tabindex="-1"></main></div></div>' +
-    '<nav class="tabbar" aria-label="Главные разделы"></nav>' +
-    '<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Все разделы"><div class="sheethead">' + T.logo(36) + '<b>Take the floor</b><span class="sp"></span><button class="tbbtn" type="button" id="sheetClose" aria-label="Закрыть меню">' + T.icon.close + '</button></div><div class="sheetstat"></div><div class="sheetnav"></div></div>';
+    '<nav class="tabbar" aria-label="Main sections"></nav>' +
+    '<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden="true"><div class="sheethead">' + brand + '<button class="tbbtn" type="button" id="sheetClose" aria-label="Close menu">' + T.ico('close', 26) + '</button></div><div class="sheetnav"></div></div>';
+  T.$('#sheet').inert = true;
   T.$('#menuBtn').addEventListener('click', () => openSheet(true));
   T.$('#sheetClose').addEventListener('click', () => openSheet(false));
-  T.$('#sheet').addEventListener('click', e => { if (e.target.closest('a')) openSheet(false); });
+  /* a menu link: the sheet fades away over the new screen, no slide underneath it */
+  T.$('#sheet').addEventListener('click', e => { if (e.target.closest('a')) { swiped = true; openSheet(false); } });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && T.$('#sheet.open')) openSheet(false); });
   /* the bottom bar steps aside while the keyboard is open */
   const isField = el => el && el.matches && el.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]),select,[contenteditable=true]');
@@ -392,28 +390,74 @@ T.shell = function () {
   document.addEventListener('focusout', () => setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('kb'); }, 80));
   updateChrome();
   T.on('state', updateChromeSoon); T.on('sync', updateChrome);
-  /* v4: a short cross-fade between screens where the browser can do it */
-  window.addEventListener('hashchange', () => {
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (document.startViewTransition && !calm) { try { document.startViewTransition(render); return; } catch (e) { /* fall through */ } }
-    render();
-  });
+  window.addEventListener('hashchange', navigate);
+  swipeBack();
+  lastName = currentName(); lastDepth = depth();
   render();
 };
-let chromeT = null;
+
+/* ---------- motion between screens ----------
+   main tabs: a quick cross-fade; going deeper: the new screen slides in from the right on a spring curve;
+   going back: it slides out to the right. Only transform and opacity, nothing runs with reduced motion. */
+let lastName = null, lastDepth = 0, swiped = false, activeVT = null;
+function depth() { const h = (location.hash || '').replace(/^#/, ''); const n = currentName(); return T.isTab(n) && !/\//.test(h) ? 0 : /\//.test(h) ? 2 : 1; }
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function navigate() {
+  const d = depth(), dir = swiped ? 'none' : d > lastDepth ? 'push' : d < lastDepth ? 'pop' : 'fade';
+  swiped = false; lastDepth = d; lastName = currentName();
+  /* tabs switch instantly, like iOS tab bars; only going deeper or back slides */
+  if (dir === 'none' || dir === 'fade' || calm() || !document.startViewTransition) { if (activeVT) activeVT.skipTransition(); render(); return; }
+  if (activeVT) activeVT.skipTransition();
+  document.documentElement.dataset.nav = dir;
+  try {
+    const vt = activeVT = document.startViewTransition(render);
+    vt.finished.finally(() => { if (activeVT === vt) { activeVT = null; delete document.documentElement.dataset.nav; } });
+  } catch (e) { delete document.documentElement.dataset.nav; render(); }
+}
+/* a tap during a slide finishes it at once, so the tap reaches the new screen instead of being lost */
+document.addEventListener('pointerdown', () => { if (activeVT) activeVT.skipTransition(); }, true);
+/* swipe from the left edge goes back, the screen follows the finger (installed app only: Safari has its own) */
+function swipeBack() {
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  /* in Safari the browser animates its own back swipe: don't add a second slide on top */
+  if (!standalone) { window.addEventListener('popstate', () => { if (navigator.maxTouchPoints > 0) swiped = true; }); return; }
+  let x0 = 0, y0 = 0, t0 = 0, on = false, dx = 0;
+  const col = () => T.$('.col');
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0]; on = t.clientX < 24 && depth() > 0 && !T.$('#sheet.open') && !T.$('.modal');
+    if (!on) return; x0 = t.clientX; y0 = t.clientY; t0 = performance.now(); dx = 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!on) return; const t = e.touches[0]; dx = Math.max(0, t.clientX - x0);
+    if (Math.abs(t.clientY - y0) > 40 && dx < 20) { on = false; col().style.transform = ''; return; }
+    col().style.transition = 'none'; col().style.transform = 'translateX(' + dx + 'px)';
+  }, { passive: true });
+  const end = cancel => {
+    if (!on) return; on = false;
+    const c = col(), v = dx / Math.max(1, performance.now() - t0), go = !cancel && (dx > innerWidth * 0.33 || v > 0.6);
+    /* hand the finger's speed to the release: a fast flick finishes faster */
+    const rest = go ? innerWidth - dx : dx, dur = Math.min(0.32, Math.max(0.16, rest / Math.max(v * 1000, 900)));
+    c.style.transition = 'transform ' + dur.toFixed(2) + 's cubic-bezier(.32,.72,0,1)';
+    if (go) {
+      c.style.transform = 'translateX(100%)';
+      let done = false;
+      const fin = () => { if (done) return; done = true; swiped = true; c.style.transition = 'none'; c.style.transform = ''; history.back(); };
+      c.addEventListener('transitionend', fin, { once: true }); setTimeout(fin, dur * 1000 + 80);
+    } else c.style.transform = '';
+  };
+  document.addEventListener('touchend', () => end(false));
+  document.addEventListener('touchcancel', () => end(true));
+}
+let chromeT = null, chromeHTML = {};
 function updateChromeSoon() { clearTimeout(chromeT); chromeT = setTimeout(updateChrome, 300); }
+/* rewrite the menus only when something in them changed: no flicker on every state save */
+function put(el, key, html) { if (el && chromeHTML[key] !== html) { chromeHTML[key] = html; el.innerHTML = html; return true; } return false; }
 function updateChrome() {
-  T.$$('.rail .navwrap').forEach(w => { w.innerHTML = navHTML(); });
-  const sn = T.$('.sheetnav'); if (sn) sn.innerHTML = sheetHTML();
-  const tb = T.$('.tabbar'); if (tb) tb.innerHTML = tabsHTML();
-  markNav();
-  const s = T.streak(), m = T.minutesToday();
-  const sync = T.sync.state === 'on' ? 'синхронизировано' : T.sync.state === 'connecting' ? 'подключаю синхронизацию…' : 'только на этом устройстве';
-  const stat = '<div><b>' + s + '</b> ' + T.plural(s, 'день', 'дня', 'дней') + ' подряд · <b>' + m + '</b> мин сегодня</div>' +
-    '<div style="margin-top:6px">' + (T.inClaude ? 'Claude' : 'ИИ') + ' · ' + esc(T.modelName()) + ': <b>' + T.aiUsed() + '</b> из ' + T.aiLimit() + ' запросов</div><div style="margin-top:6px">Прогресс: ' + esc(sync) + '</div>';
-  const rs = T.$('.railstat'); if (rs) rs.innerHTML = stat;
-  const ss = T.$('.sheetstat'); if (ss) ss.innerHTML = stat;
-  const st = T.$('.topbar .st'); if (st) { st.innerHTML = '<span class="tb-s" title="Дней подряд"><i aria-hidden="true"></i>' + s + '</span><span class="tb-m">' + m + '′</span>'; st.setAttribute('aria-label', s + ' ' + T.plural(s, 'день', 'дня', 'дней') + ' подряд, ' + m + ' мин сегодня'); }
+  let ch = false;
+  ch = put(T.$('.rail .navwrap'), 'rail', navHTML('nav')) || ch;
+  ch = put(T.$('.sheetnav'), 'sheet', navHTML('snav')) || ch;
+  ch = put(T.$('.tabbar'), 'tabs', tabsHTML()) || ch;
+  if (ch) markNav();
 }
 function markNav() { const v = currentName(); T.$$('.nav a, .tabbar a, .snav a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); }
 function currentName() { const h = (location.hash || '').replace(/^#/, '').split(/[^a-z0-9-]/)[0]; return T.views[h] ? h : 'today'; }
@@ -426,7 +470,7 @@ function render() {
   T.$$('.modal').forEach(m => m.remove());
   const main = T.$('#main'); main.innerHTML = '';
   current = v;
-  try { v.render(main); } catch (e) { console.error(e); main.innerHTML = '<div class="note r">Что-то пошло не так при открытии раздела. Обновите страницу.</div>'; }
+  try { v.render(main); } catch (e) { console.error(e); main.innerHTML = '<div class="note r">Something went wrong. Reload the page.</div>'; }
   if (T.afterRender) { try { T.afterRender(name); } catch (e) { console.error(e); } }
   markNav(); window.scrollTo(0, 0);
   const t = T.navItems.find(n => n[0] === name); document.title = 'Take the Floor' + (t && name !== 'today' ? ' · ' + t[1] : '');

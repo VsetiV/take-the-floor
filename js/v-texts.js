@@ -49,7 +49,7 @@ function markRead(it) {
   return true;
 }
 const minutes = w => Math.max(1, Math.round((w || 0) / 170));
-const fmtDay = s => { const p = String(s || '').split('-'); return p.length === 3 ? (+p[2]) + ' ' + ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'][+p[1] - 1] : ''; };
+const fmtDay = s => { const p = String(s || '').split('-'); return p.length === 3 ? (+p[2]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] : ''; };
 
 /* the reading of the day: from the daily job when it ran today, otherwise picked once a day here */
 T.readingOfDay = function (L) {
@@ -151,19 +151,19 @@ function wordAt(x, y) {
 function wordPop(word) {
   closePop();
   const w = T.lookupWord(word), el = document.createElement('div');
-  el.className = 'wpop rise'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Перевод слова');
+  el.className = 'wpop rise'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Word translation');
   const en = w ? w[0] : word.toLowerCase();
-  const st = w ? ((T.S.wk || {})[w[0]] ? 'знаю' : T.S.cards['wd:' + w[0]] ? 'учу' : '') : '';
+  const st = w ? ((T.S.wk || {})[w[0]] ? 'known' : T.S.cards['wd:' + w[0]] ? 'learning' : '') : '';
   el.innerHTML = '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:nowrap"><div style="min-width:0"><b class="disp" lang="en" style="font-size:22px;word-break:break-word">' + esc(en) + '</b>' +
-    (w ? ' <span class="small muted">' + esc(T.posLabel(w[2])) + (en !== word.toLowerCase() ? ' · ' + esc(word) : '') + '</span>' : '') + '</div><button type="button" class="btn ghost sm" data-x aria-label="Закрыть">✕</button></div>' +
-    (w ? '<p style="margin:6px 0 10px">' + esc(w[1]) + '</p>' : '<p class="small muted" style="margin:6px 0 10px">Нет в базе.</p>') +
-    '<div class="row" style="gap:8px">' + T.sayBtn(en, ' ') + (st ? '<span class="tag o">' + st + '</span>' : w ? '<button type="button" class="btn blue sm" data-l>Учить</button><button type="button" class="btn ghost sm" data-k>Знаю</button>' : '<button type="button" class="btn blue sm" data-m>В свои слова</button>') + '</div>';
+    (w ? ' <span class="small muted">' + esc(T.posLabel(w[2])) + (en !== word.toLowerCase() ? ' · ' + esc(word) : '') + '</span>' : '') + '</div><button type="button" class="btn ghost sm" data-x aria-label="Close">✕</button></div>' +
+    (w ? '<p style="margin:6px 0 10px">' + esc(w[1]) + '</p>' : '<p class="small muted" style="margin:6px 0 10px">Not in the word base.</p>') +
+    '<div class="row" style="gap:8px">' + T.sayBtn(en, ' ') + (st ? '<span class="tag o">' + st + '</span>' : w ? '<button type="button" class="btn sm" data-l>learn</button><button type="button" class="btn ghost sm" data-k>know</button>' : '<button type="button" class="btn sm" data-m>save to my words</button>') + '</div>';
   document.body.appendChild(el);
   el.addEventListener('click', e => {
     if (e.target.closest('[data-x]')) return closePop();
-    if (e.target.closest('[data-l]')) { T.ensureCard('wd:' + w[0], 'word'); T.log('wnew'); T.toast('В повторении: ' + w[0]); return closePop(); }
-    if (e.target.closest('[data-k]')) { T.markKnown(w[0], true); T.toast('Знаю'); return closePop(); }
-    if (e.target.closest('[data-m]')) { T.addPhrase(word, ''); T.toast('Сохранено'); return closePop(); }
+    if (e.target.closest('[data-l]')) { T.ensureCard('wd:' + w[0], 'word'); T.log('wnew'); T.toast('In review: ' + w[0]); return closePop(); }
+    if (e.target.closest('[data-k]')) { T.markKnown(w[0], true); T.toast('Marked as known'); return closePop(); }
+    if (e.target.closest('[data-m]')) { T.addPhrase(word, ''); T.toast('Saved'); return closePop(); }
   });
 }
 function closePop() { T.$$('.wpop').forEach(x => x.remove()); }
@@ -181,23 +181,23 @@ T.views.texts = {
 
 function listView(main) {
   const st = { f: 'all', n: 12 };
-  main.innerHTML = '<div id="hd"></div><div id="day"></div><div id="more"></div><div id="own"></div><div id="lic"></div>';
-  $('#hd', main).innerHTML = T.hero({ kicker: 'Texts · чтение', title: 'Тексты', pic: T.pic.texts(readSet().length) });
-  $('#day', main).innerHTML = '<p class="muted">Загрузка…</p>';
+  main.innerHTML = '<div id="hd"></div><div id="day" style="min-height:640px"></div><div id="more" style="min-height:480px"></div><div id="own"></div><div id="lic"></div>';
+  $('#hd', main).innerHTML = T.hero({ title: 'texts' });
+  $('#day', main).innerHTML = '<p class="muted">Loading…</p>';
   own();
   loadLib().then(L => { if (!main.isConnected) return; day(L); more(L); lic(L); });
 
   function card(it, kind) {
     if (!it) return '';
     const done = isRead(it.id), ab = it.kind === 'abstract';
-    return '<article class="card ' + (ab ? 'b' : 'r') + ' artcard rise"><p class="kicker" style="margin:0 0 8px">' + (kind === 'a' ? 'Статья дня' : 'Исследование дня') + ' · ' + esc(ab ? (it.journal || it.feed || 'research') : it.source) + '</p>' +
+    return '<article class="card ' + (ab ? 'b' : 'r') + ' artcard rise"><p class="kicker" style="margin:0 0 8px">' + (kind === 'a' ? 'Article of the day' : 'Research of the day') + ' · ' + esc(ab ? (it.journal || it.feed || 'research') : it.source) + '</p>' +
       '<h2 class="disp" lang="en" style="font-size:clamp(22px,3.4vw,34px);margin:0 0 10px;word-break:break-word">' + esc(it.title) + '</h2>' + (it.dek ? '<p lang="en" style="margin:0 0 10px;color:var(--body)">' + esc(it.dek) + '</p>' : '') +
-      '<p class="small muted" style="margin:0 0 14px">' + esc(byline(it, true)) + ' · ' + fmtDay(it.date) + ' · ≈' + minutes(it.words) + ' мин · ' + it.words + ' ' + T.plural(it.words, 'слово', 'слова', 'слов') + '</p>' +
-      '<div class="row"><a class="btn ' + (kind === 'a' ? 'red' : 'blue') + '" href="#texts/' + encodeURIComponent(it.id) + '">' + (done ? 'Открыть ещё раз' : 'Читать') + '</a>' + (done ? '<span class="tag o">прочитано ✓</span>' : '') + '</div></article>';
+      '<p class="small muted" style="margin:0 0 14px">' + esc(byline(it, true)) + ' · ' + fmtDay(it.date) + ' · ≈' + minutes(it.words) + ' min · ' + it.words + ' ' + (it.words === 1 ? 'word' : 'words') + '</p>' +
+      '<div class="row"><a class="btn ' + (kind === 'a' ? 'red' : 'blue') + '" href="#texts/' + encodeURIComponent(it.id) + '">' + (done ? 'open again' : 'read') + '</a>' + (done ? '<span class="tag o">read ✓</span>' : '') + '</div></article>';
   }
   function day(L) {
-    const D = $('#day', main);
-    if (L.none) { D.innerHTML = '<div class="note r">Статьи не загрузились. Проверьте интернет.</div>'; return; }
+    const D = $('#day', main); D.style.minHeight = '';
+    if (L.none) { D.innerHTML = '<div class="note r">Articles failed to load. Check your connection.</div>'; return; }
     const p = T.readingOfDay(L);
     D.innerHTML = card(p.a, 'a') + card(p.r, 'r');
   }
@@ -205,28 +205,28 @@ function listView(main) {
     const p = T.readingOfDay(L), skip = [p.a && p.a.id, p.r && p.r.id];
     const all = L.items.filter(x => skip.indexOf(x.id) < 0).sort((a, b) => String(b.date).localeCompare(String(a.date)));
     const cnt = { all: all.length, unread: all.filter(x => !isRead(x.id)).length, article: all.filter(x => x.kind !== 'abstract').length, abstract: all.filter(x => x.kind === 'abstract').length };
-    const M = $('#more', main);
+    const M = $('#more', main); M.style.minHeight = '';
     if (!all.length) { M.innerHTML = ''; return; }
     let v = all.filter(x => st.f === 'all' ? true : st.f === 'unread' ? !isRead(x.id) : st.f === 'abstract' ? x.kind === 'abstract' : x.kind !== 'abstract');
-    M.innerHTML = '<h3 class="disp" style="font-size:22px;margin:30px 0 10px">Ещё статьи</h3><div class="chips" role="group" aria-label="Фильтр">' +
-      [['all', 'Все'], ['unread', 'Непрочитанные'], ['article', 'Статьи'], ['abstract', 'Исследования']].map(f => '<button type="button" class="chip" data-f="' + f[0] + '" aria-pressed="' + (f[0] === st.f) + '">' + f[1] + '&nbsp;<small>' + cnt[f[0]] + '</small></button>').join('') + '</div>' +
+    M.innerHTML = '<h3 class="disp" style="font-size:22px;margin:30px 0 10px">More articles</h3><div class="chips" role="group" aria-label="Filter">' +
+      [['all', 'all'], ['unread', 'unread'], ['article', 'articles'], ['abstract', 'research']].map(f => '<button type="button" class="chip" data-f="' + f[0] + '" aria-pressed="' + (f[0] === st.f) + '">' + f[1] + '&nbsp;<small>' + cnt[f[0]] + '</small></button>').join('') + '</div>' +
       '<div class="list" style="margin-top:12px">' + v.slice(0, st.n).map(x => '<a class="li tile" style="text-decoration:none" href="#texts/' + encodeURIComponent(x.id) + '"><span class="tx"><b lang="en">' + esc(x.title) + '</b><br><span class="small muted">' +
-        esc(x.kind === 'abstract' ? (x.journal || x.feed || 'Research') : x.source + (x.feed ? ' · ' + x.feed : '')) + ' · ' + fmtDay(x.date) + ' · ≈' + minutes(x.words) + ' мин</span></span>' +
+        esc(x.kind === 'abstract' ? (x.journal || x.feed || 'Research') : x.source + (x.feed ? ' · ' + x.feed : '')) + ' · ' + fmtDay(x.date) + ' · ≈' + minutes(x.words) + ' min</span></span>' +
         '<span style="flex:none">' + (isRead(x.id) ? '<span class="tag o">✓</span>' : x.kind === 'abstract' ? '<span class="tag b">research</span>' : '') + '</span></a>').join('') + '</div>' +
-      (v.length > st.n ? '<div class="row" style="margin-top:12px"><button type="button" class="btn ghost" id="moreA">Показать ещё (' + (v.length - st.n) + ')</button></div>' : '');
+      (v.length > st.n ? '<div class="row" style="margin-top:12px"><button type="button" class="btn ghost" id="moreA">show more (' + (v.length - st.n) + ')</button></div>' : '');
     M.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { st.f = b.dataset.f; st.n = 12; more(L); }));
     const m = $('#moreA', M); if (m) m.addEventListener('click', () => { st.n += 24; more(L); });
   }
   function own() {
     const list = T.texts || [];
     if (!list.length) return;
-    $('#own', main).innerHTML = '<h3 class="disp" style="font-size:22px;margin:30px 0 4px">Короткие тексты B1–B2</h3><div class="list">' +
-      list.map(t => '<a class="li tile" style="text-decoration:none" href="#texts/own-' + encodeURIComponent(t.id) + '"><span class="tx"><b lang="en">' + esc(t.title) + '</b><br><span class="small muted">' + esc(t.ru || '') + (t.era ? ' · ' + esc(t.era) : '') + ' · ' + (t.s || []).length + ' ' + T.plural((t.s || []).length, 'предложение', 'предложения', 'предложений') + '</span></span>' +
+    $('#own', main).innerHTML = '<h3 class="disp" style="font-size:22px;margin:30px 0 4px">Short texts B1–B2</h3><div class="list">' +
+      list.map(t => '<a class="li tile" style="text-decoration:none" href="#texts/own-' + encodeURIComponent(t.id) + '"><span class="tx"><b lang="en">' + esc(t.title) + '</b><br><span class="small muted">' + esc(t.ru || '') + (t.era ? ' · ' + esc(t.era) : '') + ' · ' + (t.s || []).length + ' ' + ((t.s || []).length === 1 ? 'sentence' : 'sentences') + '</span></span>' +
         (isRead('own-' + t.id) ? '<span class="tag o" style="flex:none">✓</span>' : '') + '</a>').join('') + '</div>';
   }
   function lic(L) {
-    $('#lic', main).innerHTML = '<p class="small muted" style="margin:28px 0 0">Источники: The Conversation (CC BY-ND 4.0, статьи без изменений), Global Voices (CC BY 3.0), аннотации научных статей с лицензией CC BY (данные OpenAlex).' +
-      (L.updated ? ' Обновлено: ' + fmtDay(L.updated) + '.' : '') + '</p>';
+    $('#lic', main).innerHTML = '<p class="small muted" style="margin:28px 0 0">Sources: The Conversation (CC BY-ND 4.0, articles unchanged), Global Voices (CC BY 3.0), abstracts of research articles under CC BY (OpenAlex data).' +
+      (L.updated ? ' Updated: ' + fmtDay(L.updated) + '.' : '') + '</p>';
   }
 }
 
@@ -235,28 +235,28 @@ function byline(it, short) {
   const a = String(it.author || '').split(';').map(s => s.trim()).filter(Boolean);
   if (!short) return a.join('; ');
   const names = a.map(s => s.split(',')[0]);
-  return names.length > 2 ? names.slice(0, 2).join(', ') + ' и др.' : names.join(', ');
+  return names.length > 2 ? names.slice(0, 2).join(', ') + ' et al.' : names.join(', ');
 }
 
 async function reader(main, id) {
-  main.innerHTML = '<p class="muted">Загрузка…</p>';
+  main.innerHTML = '<p class="muted">Loading…</p>';
   await loadLib();
   const it = await getArticle(id);
   if (!main.isConnected) return;
-  if (!it) { main.innerHTML = '<div class="note r">Статья не загрузилась. Проверьте интернет.</div><a class="btn ghost" href="#texts">← Все тексты</a>'; return; }
+  if (!it) { main.innerHTML = '<div class="note r">The article failed to load. Check your connection.</div><a class="btn ghost" href="#texts">← all texts</a>'; return; }
   const ab = it.kind === 'abstract', tc = it.src === 'tc';
   const credit = tc ? 'Republished from <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">The Conversation</a> under a Creative Commons licence (CC BY-ND 4.0).'
     : it.src === 'gv' ? 'From <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">Global Voices</a>, CC BY 3.0. Images removed.'
     : 'Abstract of a research article published under CC BY (licence data: OpenAlex). <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">Full article</a>.';
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:12px"><a class="btn ghost sm" href="#texts">← Все тексты</a><span class="small muted">≈' + minutes(it.words) + ' мин · ' + it.words + ' ' + T.plural(it.words, 'слово', 'слова', 'слов') + '</span></div>' +
+  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:12px"><a class="btn ghost sm" href="#texts">← all texts</a><span class="small muted">≈' + minutes(it.words) + ' min · ' + it.words + ' ' + (it.words === 1 ? 'word' : 'words') + '</span></div>' +
     '<article class="article" lang="en"><p class="kicker">' + esc(ab ? (it.journal || 'Research') : it.source + (it.feed ? ' · ' + it.feed : '')) + ' · ' + fmtDay(it.date) + '</p>' +
     '<h1 class="disp arttitle">' + esc(it.title) + '</h1>' + (it.dek ? '<p class="dek">' + esc(it.dek) + '</p>' : '') +
     '<p class="byline">' + esc(byline(it)) + '</p><p class="credit">' + credit + '</p>' +
-    '<div class="row" id="ctl" lang="ru" style="margin:6px 0 18px"></div><div class="artbody" id="body"></div>' +
+    '<div class="row" id="ctl" style="margin:6px 0 18px"></div><div class="artbody" id="body"></div>' +
     (tc && it.counter ? '<img class="tcpx" src="' + esc(it.counter) + '" alt="" width="1" height="1" referrerpolicy="no-referrer-when-downgrade">' : '') + '</article>' +
     '<section id="after" style="margin-top:30px"></section>' +
     '<p class="small muted" style="margin-top:26px">' + (tc ? 'This article is republished from The Conversation under a Creative Commons license. Read the <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">original article</a>. Licence: <a href="' + esc(it.licUrl) + '" target="_blank" rel="noopener noreferrer">CC BY-ND 4.0</a>.'
-      : 'Источник: <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(ab ? (it.journal || 'original') : it.source) + '</a>. Лицензия: <a href="' + esc(it.licUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(it.lic) + '</a>.' + (ab ? '' : '')) + '</p>';
+      : 'Source: <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(ab ? (it.journal || 'original') : it.source) + '</a>. Licence: <a href="' + esc(it.licUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(it.lic) + '</a>.' + (ab ? '' : '')) + '</p>';
   const body = $('#body', main);
   body.appendChild(safeNode(it.html));
   wire(main, body, it, it.id, it.title, ab ? 'research abstract' : 'article');
@@ -264,12 +264,12 @@ async function reader(main, id) {
 
 function ownReader(main, tid) {
   const t = (T.texts || []).find(x => x.id === tid);
-  if (!t) { main.innerHTML = '<div class="note r">Текст не найден.</div><a class="btn ghost" href="#texts">← Все тексты</a>'; return; }
+  if (!t) { main.innerHTML = '<div class="note r">Text not found.</div><a class="btn ghost" href="#texts">← all texts</a>'; return; }
   const words = T.words((t.s || []).join(' '));
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:12px"><a class="btn ghost sm" href="#texts">← Все тексты</a><span class="small muted">≈' + minutes(words) + ' мин · ' + words + ' ' + T.plural(words, 'слово', 'слова', 'слов') + '</span></div>' +
+  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:12px"><a class="btn ghost sm" href="#texts">← all texts</a><span class="small muted">≈' + minutes(words) + ' min · ' + words + ' ' + (words === 1 ? 'word' : 'words') + '</span></div>' +
     '<article class="article" lang="en"><p class="kicker">Take the Floor · ' + esc(t.ru || '') + (t.era ? ' · ' + esc(t.era) : '') + '</p><h1 class="disp arttitle">' + esc(t.title) + '</h1>' +
-    '<div class="row" id="ctl" lang="ru" style="margin:6px 0 18px"></div><div class="artbody" id="body"><p>' + (t.s || []).map(esc).join(' ') + '</p></div></article>' +
-    ((t.keys || []).length ? '<p class="kicker" style="margin-top:18px">Ключевые слова</p><div class="chips">' + t.keys.map(k => '<span class="chip" lang="en" style="cursor:default">' + esc(k) + '</span>').join('') + '</div>' : '') +
+    '<div class="row" id="ctl" style="margin:6px 0 18px"></div><div class="artbody" id="body"><p>' + (t.s || []).map(esc).join(' ') + '</p></div></article>' +
+    ((t.keys || []).length ? '<p class="kicker" style="margin-top:18px">Key words</p><div class="chips">' + t.keys.map(k => '<span class="chip" lang="en" style="cursor:default">' + esc(k) + '</span>').join('') + '</div>' : '') +
     '<section id="after" style="margin-top:30px"></section>';
   wire(main, $('#body', main), { id: 'own-' + t.id, words, title: t.title, qs: t.qs }, 'own-' + t.id, t.title, 'text');
 }
@@ -279,11 +279,11 @@ function wire(main, body, it, id, title, what) {
   const ctl = $('#ctl', main);
   let playing = false;
   if (T.canSpeak()) {
-    ctl.innerHTML = '<button type="button" class="btn" id="play">' + T.icon.play + ' Слушать</button>';
+    ctl.innerHTML = '<button type="button" class="btn" id="play">' + T.icon.play + ' listen</button>';
     const btn = $('#play', ctl);
     btn.addEventListener('click', async () => {
       if (playing) { playing = false; T.stopSpeak(); return; }
-      playing = true; btn.innerHTML = T.icon.stop + ' Стоп';
+      playing = true; btn.innerHTML = T.icon.stop + ' stop';
       const paras = Array.from(body.querySelectorAll('p,h2,h3,h4,li,blockquote')).filter(p => !p.querySelector('p,li') && p.textContent.trim());
       for (const p of paras) {
         if (!playing || !main.isConnected) break;
@@ -292,7 +292,7 @@ function wire(main, body, it, id, title, what) {
         p.classList.remove('reading');
         if (!ok) break;
       }
-      playing = false; if (btn.isConnected) btn.innerHTML = T.icon.play + ' Слушать';
+      playing = false; if (btn.isConnected) btn.innerHTML = T.icon.play + ' listen';
     });
   }
   body.addEventListener('click', e => {
@@ -306,27 +306,27 @@ function wire(main, body, it, id, title, what) {
   const after = $('#after', main);
   const words = newWords(body.textContent, 12);
   const qs = it.qs && it.qs.length ? it.qs : null;
-  after.innerHTML = '<div class="row" style="align-items:center;gap:12px;margin-bottom:22px"><button type="button" class="btn red" id="done">' + (isRead(id) ? 'Прочитано ✓' : 'Я прочитал(а)') + '</button><span class="small muted" id="dn"></span></div>' +
-    (words.length ? '<div class="card y"><p class="kicker" style="margin:0 0 6px">Новые слова</p><div class="list">' +
+  after.innerHTML = '<div class="row" style="align-items:center;gap:12px;margin-bottom:22px"><button type="button" class="btn" id="done">' + (isRead(id) ? 'read ✓' : 'mark as read') + '</button><span class="small muted" id="dn"></span></div>' +
+    (words.length ? '<div class="card y"><p class="kicker" style="margin:0 0 6px">New words</p><div class="list">' +
       words.map(w => '<div class="li" data-w="' + esc(w[0]) + '"><span class="tx"><b lang="en">' + esc(w[0]) + '</b> <span class="small muted">' + esc(T.posLabel(w[2])) + '</span><br><span class="small">' + esc(w[1]) + '</span></span>' +
-        '<span class="row" style="gap:6px;flex:none">' + T.sayBtn(w[0], ' ') + '<button type="button" class="btn blue sm" data-learn>Учить</button><button type="button" class="btn ghost sm" data-know>Знаю</button></span></div>').join('') + '</div></div>' : '') +
-    '<div class="card r" style="margin-top:22px"><p class="kicker" style="margin:0 0 6px">Пересказ</p><h3 class="disp" style="font-size:20px;margin:0 0 6px">О чём этот текст?</h3>' +
+        '<span class="row" style="gap:6px;flex:none">' + T.sayBtn(w[0], ' ') + '<button type="button" class="btn sm" data-learn>learn</button><button type="button" class="btn ghost sm" data-know>know</button></span></div>').join('') + '</div></div>' : '') +
+    '<div class="card r" style="margin-top:22px"><p class="kicker" style="margin:0 0 6px">Retell</p><h3 class="disp" style="font-size:20px;margin:0 0 6px">What is this text about?</h3>' +
     '<p class="small" style="margin:0 0 4px">' + (qs ? qs.map(esc).join(' ') : '') + '</p>' +
     '<p class="small muted" lang="en" style="margin:0 0 12px">Useful: <i>The article is about… · The author argues that… · According to… · What struck me was… · I (don’t) agree because…</i></p><div id="sb"></div>' +
-    '<div class="row" style="margin-top:10px"><button type="button" class="btn red" id="rt">Разбор от ' + T.aiName() + '</button></div><div id="fb" style="margin-top:12px"></div></div>';
+    '<div class="row" style="margin-top:10px"><button type="button" class="btn" id="rt">get feedback</button></div><div id="fb" style="margin-top:12px"></div></div>';
   const done = $('#done', after), dn = $('#dn', after);
-  done.addEventListener('click', () => { const ok = markRead(Object.assign({ id }, it)); done.textContent = 'Прочитано ✓'; if (ok) dn.textContent = 'Засчитано'; });
+  done.addEventListener('click', () => { const ok = markRead(Object.assign({ id }, it)); done.textContent = 'read ✓'; if (ok) dn.textContent = 'Counted'; });
   if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting && Date.now() - opened > Math.min(90e3, minutes(it.words) * 25e3)) { if (markRead(Object.assign({ id }, it))) { done.textContent = 'Прочитано ✓'; dn.textContent = 'Засчитано'; } io.disconnect(); } }); });
+    const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting && Date.now() - opened > Math.min(90e3, minutes(it.words) * 25e3)) { if (markRead(Object.assign({ id }, it))) { done.textContent = 'read ✓'; dn.textContent = 'Counted'; } io.disconnect(); } }); });
     io.observe(done);
   }
   after.querySelectorAll('[data-w]').forEach(r => {
     const w = r.dataset.w;
-    r.querySelector('[data-learn]').addEventListener('click', () => { T.ensureCard('wd:' + w, 'word'); T.log('wnew'); r.querySelector('.row').innerHTML = '<span class="tag b">учу</span>'; });
-    r.querySelector('[data-know]').addEventListener('click', () => { T.markKnown(w, true); r.querySelector('.row').innerHTML = '<span class="tag o">знаю</span>'; });
+    r.querySelector('[data-learn]').addEventListener('click', () => { T.ensureCard('wd:' + w, 'word'); T.log('wnew'); r.querySelector('.row').innerHTML = '<span class="tag b">learning</span>'; });
+    r.querySelector('[data-know]').addEventListener('click', () => { T.markKnown(w, true); r.querySelector('.row').innerHTML = '<span class="tag o">known</span>'; });
   });
   const dh = (location.hash || '').replace(/^#/, ''), did = 'retell-text:' + id;
-  const sb = T.speakBox($('#sb', after), { placeholder: 'Your retelling', defer: { id: did, view: 'texts', ref: { hash: dh }, title: 'Пересказ статьи: ' + title, then: () => T.go('texts') } });
+  const sb = T.speakBox($('#sb', after), { placeholder: 'Your retelling', defer: { id: did, view: 'texts', ref: { hash: dh }, title: 'Retell article: ' + title, then: () => T.go('texts') } });
   $('#rt', after).addEventListener('click', async () => {
     await sb.stop();
     const text = sb.text, sec = Math.max(1, sb.seconds), nw = T.words(text);

@@ -363,7 +363,7 @@ T.hintFor = function (attempt, answers) {
   if (segs > 1) msg += ' Мест с ошибками: ' + segs + '.';
   return { msg, mask: B.length === 1 || segs > 2 ? mask : '' };
 };
-T.hintHTML = h => h && (h.msg || h.mask) ? '<div class="hintbox" role="status"><b>Подсказка.</b> ' + T.esc(h.msg || '') + (h.mask ? ' <span class="mask" lang="en">' + T.esc(h.mask) + '</span>' : '') + '<br><span class="small muted">Попробуйте ещё раз — ответ откроется после второй попытки.</span></div>' : '';
+T.hintHTML = h => h && (h.msg || h.mask) ? '<div class="hintbox" role="status"><b>hint.</b> ' + T.esc(h.msg || '') + (h.mask ? ' <span class="mask" lang="en">' + T.esc(h.mask) + '</span>' : '') + '<br><span class="small muted">Попробуйте ещё раз — ответ откроется после второй попытки.</span></div>' : '';
 /* chunks: is a ready-made phrase ("In my view, ...", "to strike a deal") used in what was said? Its parts must appear in order;
    the first word may change its ending (strike / strikes / striking). */
 T.chunkUsed = function (text, phrase) {
@@ -484,7 +484,7 @@ T.activity = () => { lastAct = Date.now(); };
 ['pointerdown', 'keydown', 'input'].forEach(e => window.addEventListener(e, T.activity, { passive: true, capture: true }));
 /* v3: Nation's four strands. Practice time is counted per strand (day.c.t_in, t_out, t_lang, t_flu, seconds) from the open section;
    a screen can name its strand itself with T.strandNow (the 4/3/2 sprint lives in Speaking but is fluency). The router clears it. */
-T.STRANDS = { in: ['Вход', 'чтение и слушание', 'b'], out: ['Речь', 'говорение и письмо', 'r'], lang: ['Язык', 'слова, грамматика, ошибки', 'y'], flu: ['Беглость', 'знакомое — быстрее', 'k'] };
+T.STRANDS = { in: ['input', 'reading and listening', 'b'], out: ['output', 'speaking and writing', 'r'], lang: ['language', 'words, grammar, mistakes', 'y'], flu: ['fluency', 'the familiar, faster', 'k'] };
 T.STRAND_KEYS = ['in', 'out', 'lang', 'flu'];
 const VIEW_STRAND = { texts: 'in', shadow: 'flu', speak: 'out', talk: 'out', aitalk: 'out', tutor: 'out', write: 'out', chunks: 'lang', review: 'lang', cards: 'lang', words: 'lang', interpret: 'lang', grammar: 'lang', drills: 'lang', mistakes: 'lang', phrasebook: 'lang' };
 T.strandNow = null;
@@ -532,7 +532,7 @@ function nextIvl(c, g) {
   return reps === 0 ? 4 : Math.max(ivl + 2, Math.round(ivl * ease * 1.3));
 }
 T.previewIvl = (c, g) => nextIvl(c || { ivl: 0, reps: 0, ease: 2.5 }, g);
-T.ivlLabel = d => d === 0 ? 'сейчас' : d === 1 ? '1 д' : d < 30 ? d + ' д' : d < 365 ? Math.round(d / 30) + ' мес' : Math.round(d / 365) + ' г';
+T.ivlLabel = d => d === 0 ? 'now' : d < 30 ? d + ' d' : d < 365 ? Math.round(d / 30) + ' mo' : Math.round(d / 365) + ' y';
 T.grade = function (id, g) {
   const c = T.S.cards[id]; if (!c) return;
   const iv = nextIvl(c, g);
@@ -542,6 +542,10 @@ T.grade = function (id, g) {
   T.touch('cards', id);
   { const d = T.day(); d.c.gn = (d.c.gn || 0) + 1; if (g === 1) d.c.g1 = (d.c.g1 || 0) + 1; T.touch('days', d.id); }
 };
+/* mistake type (from the AI feedback) → grammar topics that train it */
+T.GRAM_FOR = { articles: ['art', 'g9ar2'], tenses: ['pp', 'g10pp', 'pres', 'nar'], prepositions: ['prep', 'g10vp', 'g9adp'], 'word order': ['q', 'g10adv'], agreement: ['g9agr'], conditionals: ['cond'], passive: ['pass'], modals: ['mod', 'obl'], 'reported speech': ['rep'], 'relative clauses': ['rel'], questions: ['q', 'g10iq'], countability: ['cnt'], 'gerund/infinitive': ['ger'], linking: ['link', 'g10cau'], comparison: ['cmp', 'g9cmp'] };
+/* how many mistakes of each type in the last `days` days */
+T.mistakeTypes = (days) => { const t0 = Date.now() - (days || 14) * 864e5, n = {}; Object.values(T.S.cards).forEach(c => { if (c.deck === 'mistake' && c.data && c.data.type && (c.data.last || 0) >= t0) n[c.data.type] = (n[c.data.type] || 0) + 1; }); return n; };
 T.due = (deck) => Object.values(T.S.cards).filter(c => !c.off && c.due <= T.todayNum() && (!deck || c.deck === deck));
 T.known = c => c && c.reps >= 2 && c.ivl >= 7;
 T.removeCard = id => { if (!T.S.cards[id]) return; delete T.S.cards[id]; T.touch('cards', id); };
@@ -590,7 +594,7 @@ T.pickFresh = function (list, isDone, salt) {
   const src = tiers.find(t => t.length) || list;
   return salt == null ? T.pick(src) : src[0];
 };
-T.domainSeg = () => { const cur = T.set().domain || ''; return '<div class="seg dom" role="group" aria-label="Тематика">' + [['', 'Все темы'], ['pol', 'Политика'], ['gen', 'Жизнь']].map(d => '<button type="button" data-dom="' + d[0] + '" aria-pressed="' + (d[0] === cur) + '">' + d[1] + '</button>').join('') + '</div>'; };
+T.domainSeg = () => { const cur = T.set().domain || ''; return '<div class="seg dom" role="group" aria-label="Topic">' + [['', 'all topics'], ['pol', 'politics'], ['gen', 'daily life']].map(d => '<button type="button" data-dom="' + d[0] + '" aria-pressed="' + (d[0] === cur) + '">' + d[1] + '</button>').join('') + '</div>'; };
 /* host: an element holding T.domainSeg(); redraw: called after the setting changes */
 T.onDomain = (host, redraw) => host.addEventListener('click', e => { const b = e.target.closest('[data-dom]'); if (!b) return; e.stopPropagation(); T.saveSettings({ domain: b.dataset.dom }); redraw(); });
 T.introduceNew = function () {
