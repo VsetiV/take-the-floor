@@ -66,43 +66,40 @@ function ruleModal(tp) {
 }
 
 /* ================= home ================= */
-function home(main) {
+function home(main, o) {
+  main = T.root(main); o = o || {};
   clearInterval(blitzTimer); blitzTimer = null; T.keyFn = null;
-  const S = sets(), G = T.grammar || [], total = T.drillCount() + G.reduce((n, g) => n + g.ex.length, 0);
+  const S = sets(), G = T.grammar || [];
   const m = Object.keys(misses()).length, bl = D('blitz');
-  const big = (id, c, t, d) => '<button type="button" class="card tile ' + c + '" data-s="' + id + '"><b class="disp" style="font-size:20px">' + esc(t) + '</b><span class="muted">' + esc(d) + '</span></button>';
-  const tile = s => {
-    const d = D(s.id), best = d.best || 0;
-    return '<button type="button" class="card tile ' + (COL[s.color] || '') + '" data-s="' + s.id + '"><span class="row" style="justify-content:space-between;width:100%"><span class="muted small">' + s.items.length + ' ' + (s.items.length === 1 ? 'exercise' : 'exercises') + '</span>' +
-      (d.n && best >= 85 ? '<span class="tag b">mastered</span>' : d.n ? '<span class="tag y">in progress</span>' : '') + '</span><b class="disp" style="font-size:18px">' + esc(s.title) + '</b><span class="muted">' + esc(s.ru) + '</span>' +
-      '<span class="meter" style="width:100%;grid-template-columns:minmax(0,1fr) 44px"><span class="tr"><i style="width:' + best + '%;background:var(--red)"></i></span><b>' + (d.n ? best + '%' : '—') + '</b></span></button>';
-  };
-  main.innerHTML = T.hero({ title: 'drills' }) +
-    '<div id="dwrap"><div class="row" style="margin-bottom:20px"><span class="muted">exercises per series</span><div class="seg" id="dn">' + [10, 20, 40].map(n => '<button type="button" data-n="' + n + '" aria-pressed="' + (N === n) + '">' + n + '</button>').join('') + '</div></div>' +
-    '<div class="grid" style="margin-bottom:30px">' + big('mix', 'r', 'mixed', 'weak spots') +
-    big('miss', 'b', 'my mistakes · ' + m, m ? 'items you missed' : 'empty') +
-    big('blitz', 'y', 'blitz · 60 seconds', bl.best ? 'best: ' + bl.best : 'correct answers in a minute') + '</div>' +
-    '<p class="kicker">drills</p><div class="grid">' + S.map(tile).join('') + '</div>' +
-    '<p class="kicker" style="margin-top:30px">grammar topics</p><div class="chips">' + G.map(g => { const d = D('g_' + g.id); return '<button type="button" class="chip" data-s="g_' + g.id + '">' + esc(g.title) + (d.n ? ' · ' + (d.best || 0) + '%' : '') + '</button>'; }).join('') + '</div></div>';
-  $('#dwrap', main).addEventListener('click', e => {
-    const n = e.target.closest('[data-n]'); if (n) { N = +n.dataset.n; T.$$('#dn button', main).forEach(b => b.setAttribute('aria-pressed', b === n)); return; }
-    const b = e.target.closest('[data-s]'); if (b) start(main, b.dataset.s);
-  });
+  const last = o.id || T.set().drillLast || 'mix', lastId = (last === 'miss' && !m) || (last !== 'mix' && last !== 'miss' && last !== 'blitz' && !setById(last)) ? 'mix' : last;
+  const nameOf = id => id === 'mix' ? 'mixed' : id === 'miss' ? 'my mistakes' : id === 'blitz' ? 'blitz' : String((setById(id) || {}).title || id).toLowerCase();
+  const row = (id, title, ru, right) => '<button type="button" class="li tile" data-s="' + id + '"><span class="tx"><b>' + esc(title) + '</b>' + (ru ? '<br><span class="small muted">' + esc(ru) + '</span>' : '') + '</span>' + (right || '') + '</button>';
+  const res = id => { const d = D(id); return d.n ? T.pctHTML(d.best || 0) : ''; };
+  const sh = T.setupShell(main, { title: 'drills', line: nameOf(lastId) + ' · ' + N + ' exercises', open: !!o.open, onToggle: v => { o.open = v; },
+    body: '<p class="kicker">exercises per series</p><div class="seg" id="dn">' + [10, 20, 40].map(n => '<button type="button" data-n="' + n + '" aria-pressed="' + (N === n) + '">' + n + '</button>').join('') + '</div>' +
+      '<p class="kicker">series</p><div class="list" id="dwrap">' + row('mix', 'mixed', 'weak spots') + row('miss', 'my mistakes · ' + m, m ? 'items you missed' : 'empty') +
+      row('blitz', 'blitz · 60 seconds', bl.best ? 'best: ' + bl.best : 'correct answers in a minute') +
+      S.map(x => row(x.id, x.title, x.ru, res(x.id))).join('') + '</div>' +
+      '<details class="more"><summary>grammar topics</summary><div class="list">' + G.map(g => row('g_' + g.id, g.title, g.ru, res('g_' + g.id))).join('') + '</div></details>' });
+  const go = id => { sh.setLine(nameOf(id) + ' · ' + N + ' exercises'); T.saveSettings({ drillLast: id }); start(sh.host, id); };
+  $('#dn', main).addEventListener('click', e => { const n = e.target.closest('[data-n]'); if (!n) return; N = +n.dataset.n; T.$$('#dn button', main).forEach(b => b.setAttribute('aria-pressed', b === n)); sh.setLine(nameOf(lastId) + ' · ' + N + ' exercises'); });
+  sh.body.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; sh.setOpen(false); o.id = b.dataset.s; go(b.dataset.s); window.scrollTo(0, 0); });
+  start(sh.host, lastId);
 }
 
 function start(main, id, n) {
   n = n || N;
   if (id === 'mix') return run(main, mixQueue(n), { title: 'mixed drill', mixed: true, again: () => mixQueue(n) });
-  if (id === 'miss') { if (!missQueue(1).length) { T.toast('No mistakes yet.'); return home(main); } return run(main, missQueue(n), { title: 'my mistakes', mixed: true, again: () => missQueue(n) }); }
+  if (id === 'miss') { if (!missQueue(1).length) { T.toast('No mistakes yet.'); return home(T.root(main), { id: 'mix' }); } return run(main, missQueue(n), { title: 'my mistakes', mixed: true, again: () => missQueue(n) }); }
   if (id === 'blitz') return run(main, blitzQueue(), { title: 'blitz', blitz: 60, mixed: true, again: blitzQueue });
-  const s = setById(id); if (!s) return home(main);
+  const s = setById(id); if (!s) return home(T.root(main));
   const q = () => pickFrom(itemsOf(s), n);
   run(main, q(), { title: s.title, set: s.id, again: q });
 }
 
 /* ================= a series ================= */
 function run(main, queue, opts) {
-  if (!queue.length) { T.toast('No exercises.'); return home(main); }
+  if (!queue.length) { if (main.id === 'run') { main.innerHTML = '<div class="empty">no exercises here yet</div>'; return; } T.toast('No exercises.'); return home(T.root(main)); }
   let i = 0, left = opts.blitz || 0; const res = [];
   clearInterval(blitzTimer); blitzTimer = null;
   window.scrollTo(0, 0);
@@ -235,12 +232,12 @@ function run(main, queue, opts) {
       const draw = () => {
         let o = '<div class="verdict ' + (r.ok ? 'good">✓ correct' + (r.self ? ' · counted by you' : '') : r.skip ? 'bad">answer' : 'bad">✗ wrong') + (r.ok && r.hinted ? ' on the second try' : '') + '</div>' + (r.ok ? T.typoHTML(r.fixes) + T.synHTML(r.syn) : '');
         if (!r.ok) {
-          if (kind === 'gap' || kind === 'irr') o += '<p class="answer">Correct: <b>' + esc(r.right) + '</b></p>';
+          if (kind === 'gap' || kind === 'irr') o += '<p class="answer">Правильно: <b>' + esc(r.right) + '</b></p>';
           else if (kind !== 'mc') o += (r.user && !r.skip ? '<p class="answer">' + T.diffHTML(r.user, r.right) + '</p>' : '') + '<p class="answer"><b>' + esc(r.right) + '</b></p>';
         }
         if (r.note) o += '<div class="note" style="margin-top:10px">' + esc(r.note) + '</div>';
         if (w) o += '<p style="margin-top:8px">' + esc(w) + '</p>';
-        o += '<div class="row" style="margin-top:12px">' + T.sayBtn(r.rightS || r.right, 'Listen') + '<button class="btn" type="button" id="nx">next</button>' +
+        o += '<div class="row" style="margin-top:12px">' + T.sayBtn(r.rightS || r.right, 'listen') + '<button class="btn" type="button" id="nx">next</button>' +
           (!r.ok && !r.skip && typed ? '<button class="btn ghost sm" type="button" id="mine">my answer is also right</button>' : '') +
           (!r.ok && !r.skip && typed && kind !== 'irr' && !r.asked && T.aiReady() ? '<button class="btn ghost sm" type="button" id="ask">ask ' + AI() + '</button>' : '') +
           (tp ? '<button class="btn ghost sm" type="button" id="rule">rule</button>' : '') + '</div>';
@@ -279,7 +276,7 @@ function run(main, queue, opts) {
 
   function finish() {
     clearInterval(blitzTimer); blitzTimer = null; T.keyFn = null;
-    if (!res.length) return home(main);
+    if (!res.length) return home(T.root(main));
     const good = res.filter(r => r.ok).length, pct = Math.round(good / res.length * 100);
     let rec = 0;
     if (opts.blitz) { const b = D('blitz'); rec = b.best || 0; saveD('blitz', { best: Math.max(rec, good), last: Date.now(), n: (b.n || 0) + 1 }); }
@@ -287,13 +284,13 @@ function run(main, queue, opts) {
     T.log('drills'); if (opts.set && !opts.blitz) T.logResult('drills', opts.set, opts.title, pct, res.length);
     const wrong = res.filter(r => !r.ok);
     window.scrollTo(0, 0);
-    main.innerHTML = T.hero({ title: opts.blitz ? good + ' ' + (good === 1 ? 'answer' : 'answers') + ' in a minute' : pct + '% · ' + (pct >= 85 ? 'great' : pct >= 60 ? 'good' : 'keep practicing'),
-      extra: '<p class="muted" style="margin:10px 0 0">' + esc(opts.title) + (opts.blitz && (good > rec || rec) ? ' · ' + (good > rec ? 'new best' : 'best: ' + rec) : '') + '</p>' }) +
-      (wrong.length ? '<p class="kicker">mistakes</p><div class="list">' + wrong.map(r => '<div class="li"><div class="tx"><div class="en"><b>' + esc(r.rightS || r.right) + '</b></div>' + (r.user && !r.skip ? '<div class="ru">Your answer: ' + esc(r.kind === 'mc' ? r.wrongS : r.user) + '</div>' : '') + '</div>' + T.sayBtn(r.rightS || r.right, '') + '</div>').join('') + '</div>' : '') +
-      '<div class="row" style="margin-top:22px">' + (opts.again ? '<button class="btn" id="again" type="button">another series</button>' : '') + (wrong.length ? '<button class="btn" id="redo" type="button">redo mistakes · ' + wrong.length + '</button>' : '') + '<button class="btn ghost" id="home" type="button">all drills</button></div>';
+    main.innerHTML = T.hero({ title: opts.blitz ? good + ' ' + (good === 1 ? 'answer' : 'answers') + ' in a minute' : T.pctHTML(pct, 'big'),
+      extra: '<p class="muted" style="margin:10px 0 0">' + esc(opts.title) + (pct >= 85 ? ' · great' : pct >= 60 ? ' · good' : ' · keep practicing') + (opts.blitz && (good > rec || rec) ? ' · ' + (good > rec ? 'new best' : 'best: ' + rec) : '') + '</p>' }) +
+      (wrong.length ? '<p class="kicker">mistakes</p><div class="list">' + wrong.map(r => '<div class="li"><div class="tx"><div class="en"><b>' + esc(r.rightS || r.right) + '</b></div>' + (r.user && !r.skip ? '<div class="ru">Ваш ответ: ' + esc(r.kind === 'mc' ? r.wrongS : r.user) + '</div>' : '') + '</div>' + T.sayBtn(r.rightS || r.right, '') + '</div>').join('') + '</div>' : '') +
+      '<div class="row" style="margin-top:22px">' + (opts.again ? '<button class="btn" id="again" type="button">another series</button>' : '') + (wrong.length ? '<button class="btn" id="redo" type="button">redo mistakes · ' + wrong.length + '</button>' : '') + '<button class="btn ghost" id="home" type="button">other drills</button></div>';
     const a = $('#again', main); if (a) a.addEventListener('click', () => run(main, opts.again(), opts));
     const rd = $('#redo', main); if (rd) rd.addEventListener('click', () => run(main, T.shuffle(wrong.map(r => r.it)), { title: 'mistakes review', mixed: true }));
-    $('#home', main).addEventListener('click', () => home(main));
+    $('#home', main).addEventListener('click', () => home(T.root(main), { open: true }));
   }
 }
 

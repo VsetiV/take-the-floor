@@ -517,6 +517,38 @@ T.streak = function () {
   return n;
 };
 
+/* ---------- week topic: one topic per ISO week, from the content that exists ---------- */
+const WEEK_TOPICS = [
+  { id: 'sanctions', name: 'sanctions', tag: 'eco', re: /sanction|embargo/i },
+  { id: 'elections', name: 'elections', tag: 'sys', re: /election|\bvot(e|er|ers|ing)\b|ballot|turnout|referendum|campaign/i },
+  { id: 'un', name: 'the UN', tag: 'law', re: /\bUN\b|united nations|security council|\bveto\b|peacekeep/i },
+  { id: 'migration', name: 'migration', tag: 'soc', re: /migra|refugee|asylum|immigra/i },
+  { id: 'climate', name: 'climate', re: /climate|emission|carbon|global warming|renewable/i },
+  { id: 'nuclear', name: 'nuclear weapons', tag: 'thr', re: /nuclear|non-proliferation|arms control|disarm/i },
+  { id: 'democracy', name: 'democracy', tag: 'sys', re: /democra|authoritarian|populis|dictator/i },
+  { id: 'diplomacy', name: 'diplomacy', tag: 'dip', re: /diplomat|summit|negotiat|treaty|ambassador|soft power/i },
+  { id: 'security', name: 'war and security', tag: 'sec', re: /\bwar\b|wars\b|military|\bNATO\b|conflict|terroris|cold war/i },
+  { id: 'media', name: 'media and disinformation', re: /disinformation|propaganda|media|fake news|journalis/i },
+  { id: 'economy', name: 'trade and economy', tag: 'eco', re: /trade|tariff|inflation|globali[sz]ation|econom/i },
+  { id: 'europe', name: 'Europe and the EU', re: /\bEU\b|european union|brexit|\bEurope/i }
+];
+function topicText(x) {
+  if (Array.isArray(x)) return String(x[1] || '');
+  return [x.title, x.dek, x.feed, x.prompt, x.motion, x.era, Array.isArray(x.s) ? x.s.join(' ') : ''].filter(Boolean).join(' ');
+}
+/* does a question, text, long turn, debate or article belong to this topic */
+T.onTopic = (topic, x) => !!(topic && x && (topic.re.test(topicText(x)) || (!Array.isArray(x) && x.tag && x.tag === topic.tag && x.s)));
+let wtCache = null;
+T.weekTopic = function () {
+  const wk = (T.dayNum(T.today()) - ((new Date().getDay() + 6) % 7)) / 7; /* Monday of this week; stable within the week */
+  if (!wtCache) {
+    const pool = [].concat(T.questions || [], T.longTurns || [], T.debates || [], T.texts || []);
+    wtCache = WEEK_TOPICS.filter(t => pool.filter(x => T.onTopic(t, x)).length >= 2);
+    if (!wtCache.length) wtCache = WEEK_TOPICS.slice(0, 1);
+  }
+  return wtCache[((Math.round(wk) % wtCache.length) + wtCache.length) % wtCache.length];
+};
+
 /* ---------- spaced repetition ---------- */
 T.card = id => T.S.cards[id];
 T.ensureCard = function (id, deck, data) {
@@ -543,7 +575,7 @@ T.grade = function (id, g) {
   { const d = T.day(); d.c.gn = (d.c.gn || 0) + 1; if (g === 1) d.c.g1 = (d.c.g1 || 0) + 1; T.touch('days', d.id); }
 };
 /* mistake type (from the AI feedback) → grammar topics that train it */
-T.GRAM_FOR = { articles: ['art', 'g9ar2'], tenses: ['pp', 'g10pp', 'pres', 'nar'], prepositions: ['prep', 'g10vp', 'g9adp'], 'word order': ['q', 'g10adv'], agreement: ['g9agr'], conditionals: ['cond'], passive: ['pass'], modals: ['mod', 'obl'], 'reported speech': ['rep'], 'relative clauses': ['rel'], questions: ['q', 'g10iq'], countability: ['cnt'], 'gerund/infinitive': ['ger'], linking: ['link', 'g10cau'], comparison: ['cmp', 'g9cmp'] };
+T.GRAM_FOR = { articles: ['art', 'g9ar2'], tenses: ['pp', 'g10pp', 'pres', 'nar'], prepositions: ['prep', 'g10vp', 'g9adp'], 'word order': ['q', 'g10adv'], agreement: ['g9agr'], conditionals: ['cond'], passive: ['pass'], modals: ['mod', 'obl'], 'reported speech': ['rep'], 'relative clauses': ['rel'], questions: ['q', 'g10iq'], countability: ['cnt'], 'gerund/infinitive': ['ger'], linking: ['link', 'g10cau'], comparison: ['cmp', 'g9cmp'], collocation: ['g11col'], 'word formation': ['g11wf'] };
 /* how many mistakes of each type in the last `days` days */
 T.mistakeTypes = (days) => { const t0 = Date.now() - (days || 14) * 864e5, n = {}; Object.values(T.S.cards).forEach(c => { if (c.deck === 'mistake' && c.data && c.data.type && (c.data.last || 0) >= t0) n[c.data.type] = (n[c.data.type] || 0) + 1; }); return n; };
 T.due = (deck) => Object.values(T.S.cards).filter(c => !c.off && c.due <= T.todayNum() && (!deck || c.deck === deck));
@@ -597,6 +629,29 @@ T.pickFresh = function (list, isDone, salt) {
 T.domainSeg = () => { const cur = T.set().domain || ''; return '<div class="seg dom" role="group" aria-label="Topic">' + [['', 'all topics'], ['pol', 'politics'], ['gen', 'daily life']].map(d => '<button type="button" data-dom="' + d[0] + '" aria-pressed="' + (d[0] === cur) + '">' + d[1] + '</button>').join('') + '</div>'; };
 /* host: an element holding T.domainSeg(); redraw: called after the setting changes */
 T.onDomain = (host, redraw) => host.addEventListener('click', e => { const b = e.target.closest('[data-dom]'); if (!b) return; e.stopPropagation(); T.saveSettings({ domain: b.dataset.dom }); redraw(); });
+/* plain percent results: muted below 80, ink from 80 */
+T.pctHTML = (pct, cls) => pct == null ? '' : '<span class="pct ' + (pct >= 80 ? 'hi' : 'lo') + (cls ? ' ' + cls : '') + '">' + Math.round(pct) + '%</span>';
+/* a text's own result (shadowing match, retell scores): stored with the other results in T.S.gram under r_<id> */
+T.setResult = function (key, pct) { const k = 'r_' + String(key).replace(/^own-/, ''), g = T.S.gram[k] || {}; T.S.gram[k] = { best: Math.max(g.best || 0, Math.round(pct)), pct: Math.round(pct), last: Date.now(), n: (g.n || 0) + 1 }; T.touch('gram'); };
+T.getResult = key => { const g = (T.S.gram || {})['r_' + String(key).replace(/^own-/, '')]; return g && g.n ? g.best : null; };
+/* exercise first, settings second: the task fills #run at once; the settings sit behind one muted line ("politics · b1 · change").
+   o: {title, line, body (html), open, onToggle(open)}. Returns {host, body, setLine(text), setOpen(bool)} */
+T.root = m => (m && m.id === 'run' && m.closest('main')) || m;
+T.domName = d => d === 'pol' ? 'politics' : d === 'gen' ? 'daily life' : 'all topics';
+T.setupShell = function (main, o) {
+  main.innerHTML = '<div class="shell">' + T.hero({ title: o.title }) +
+    '<div class="setbar"><button type="button" class="setline" aria-controls="setbody"><span class="sl-t"></span><span class="sl-s" aria-hidden="true"> · </span><u></u></button></div>' +
+    '<div class="setbody" id="setbody">' + (o.body || '') + '</div><div id="run"></div></div>';
+  const btn = main.querySelector('.setline'), body = main.querySelector('#setbody'), u = btn.querySelector('u');
+  const api = {
+    host: main.querySelector('#run'), body,
+    setLine(t) { btn.querySelector('.sl-t').textContent = t; },
+    setOpen(v, quiet) { body.hidden = !v; btn.setAttribute('aria-expanded', String(!!v)); u.textContent = v ? 'done' : 'change'; if (!quiet && o.onToggle) o.onToggle(!!v); }
+  };
+  btn.addEventListener('click', () => api.setOpen(body.hidden));
+  api.setLine(o.line || ''); api.setOpen(!!o.open, true);
+  return api;
+};
 T.introduceNew = function () {
   const d = T.day(); const limit = +T.set().newPerDay || 8;
   let room = limit - (d.intro || 0); if (room <= 0) return 0;

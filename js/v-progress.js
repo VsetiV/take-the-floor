@@ -11,7 +11,7 @@ const fmtD = s => { const p = s.split('-').map(Number); return new Date(p[0], p[
 
 /* single-series line chart with crosshair, tooltip, keyboard focus and a direct label on the last point */
 function lineChart(host, pts, o) {
-  const W = 640, H = 230, P = { l: 44, r: 70, t: 14, b: 30 }, n = pts.length;
+  const W = 640, H = 240, P = { l: 56, r: 120, t: 14, b: 34 }, n = pts.length;
   const lo = o.min || 0, hi = o.max || Math.max(10, Math.ceil(Math.max(...pts.map(p => p.y)) / 20) * 20);
   const X = i => P.l + (n === 1 ? (W - P.l - P.r) / 2 : i * (W - P.l - P.r) / (n - 1));
   const Y = v => P.t + (H - P.t - P.b) * (1 - (v - lo) / (hi - lo));
@@ -59,8 +59,9 @@ function render(main) {
   const totalMin = Math.round(Object.values(T.S.days).reduce((s, d) => s + (d.sec || 0), 0) / 60);
   const known = Object.values(T.S.cards).filter(c => !c.off && T.known(c)).length;
   const tiles = [['r', T.streak(), (T.streak() === 1 ? 'day streak' : 'days streak')], ['', totalMin, 'minutes of practice'], ['b', sum('words'), 'words spoken'], ['y', sum('interpret'), 'phrases interpreted'], ['r', sum('wwords'), 'words written'], ['b', known, 'phrases and terms learned']];
+  const hasData = totalMin > 0 || Object.keys(T.S.days).some(dayActive) || sum('words') + sum('interpret') + sum('wwords') + known > 0;
   main.innerHTML = T.hero({ title: 'progress' }) +
-    '<div class="stats">' + tiles.map(t => '<div class="stat"><div class="bar ' + t[0] + '"></div><div class="num">' + t[1] + '</div><p>' + esc(t[2]) + '</p></div>').join('') + '</div>' + (T.strandsHTML ? T.strandsHTML() : '') + '<div id="sections"></div>';
+    (hasData ? '<div class="stats">' + tiles.map(t => '<div class="stat"><div class="bar ' + t[0] + '"></div><div class="num">' + t[1] + '</div><p>' + esc(t[2]) + '</p></div>').join('') + '</div>' : '<div class="empty">no sessions yet<br><a class="lnk" href="#today">start today</a></div>') + (hasData && T.strandsHTML ? T.strandsHTML() : '') + '<div id="sections"></div>';
   const S = $('#sections', main);
 
   /* practice calendar: 12 weeks, one hue light to dark */
@@ -79,7 +80,12 @@ function render(main) {
     (activeRows.length ? table(['Day', 'Time', 'Cards', 'Interpreting', 'Speaking', 'Writing'], activeRows.reverse()) : ''));
   S.appendChild(cal);
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; cal.querySelector('.calwrap').appendChild(tip);
+  /* a mouse shows the chip on hover; touch has no hover, so a tap writes the day into the fixed line under the calendar */
+  const calnote = document.createElement('p'); calnote.className = 'calnote small muted'; calnote.setAttribute('aria-live', 'polite'); calnote.textContent = 'tap a day';
+  cal.querySelector('.calwrap').after(calnote);
+  cal.querySelector('.cal2').addEventListener('click', e => { const c = e.target.closest('[data-tip]'); if (c) calnote.textContent = c.dataset.tip; });
   cal.querySelector('.cal2').addEventListener('pointerover', e => {
+    if (e.pointerType !== 'mouse') return;
     const c = e.target.closest('[data-tip]'); if (!c) { tip.hidden = true; return; }
     const w = cal.querySelector('.calwrap').getBoundingClientRect(), r = c.getBoundingClientRect();
     tip.textContent = c.dataset.tip; tip.hidden = false;

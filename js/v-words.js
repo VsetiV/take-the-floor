@@ -51,9 +51,9 @@ const DECKS = ['word', 'vocab', 'phrase', 'mine'];
 function entry(c) {
   const k = c.id.slice(3), d = c.data || {};
   if (c.deck === 'word') { const w = T.wordById[k]; return w ? { en: w[0], ru: w[1], note: T.wordListName(w) + (w[2] ? ' · ' + T.posLabel(w[2]) : '') } : null; }
-  if (c.deck === 'vocab') { const v = T.vocabById[k]; return v ? { en: v[2], ru: v[3], ex: v[4], note: 'Term · ' + (((T.vocabTopics || {})[v[1]] || [])[1] || '') } : null; }
-  if (c.deck === 'phrase') { const p = T.phraseById[k]; return p ? { en: p[2], ru: p[3], ex: p[4], note: 'Phrase · ' + (((T.phraseCats || {})[p[1]] || [])[1] || '') } : null; }
-  if (c.deck === 'mine') return d.en ? { en: d.en, ru: d.ru || '', note: 'My phrase' } : null;
+  if (c.deck === 'vocab') { const v = T.vocabById[k]; return v ? { en: v[2], ru: v[3], ex: v[4], note: 'term · ' + (((T.vocabTopics || {})[v[1]] || [])[1] || '') } : null; }
+  if (c.deck === 'phrase') { const p = T.phraseById[k]; return p ? { en: p[2], ru: p[3], ex: p[4], note: 'phrase · ' + (((T.phraseCats || {})[p[1]] || [])[1] || '') } : null; }
+  if (c.deck === 'mine') return d.en ? { en: d.en, ru: d.ru || '', note: 'my phrase' } : null;
   return null;
 }
 T.cardEntry = entry;
@@ -80,12 +80,24 @@ T.views.cards = {
     const st = { list: T.set().cardList || 'ngsl', dir: T.set().cardMode || 'recall', skip: new Set(), done: [], q: [] };
     if (st.list !== 'all' && !byList[st.list]) st.list = 'ngsl';
     let cur = null, busy = false;
+    let setupOpen = false;
     main.innerHTML = T.hero({ title: 'cards' }) +
-      '<div class="chips" id="lists" role="group" aria-label="Word list">' + LISTS.concat([{ id: 'all', name: 'All lists' }]).map(L =>
+      '<div class="setbar" id="setsum"><button type="button" class="setline" id="setchg" aria-expanded="false" aria-controls="setup"><span id="setline"></span><span class="sl-s" aria-hidden="true"> · </span><u>change</u></button></div>' +
+      '<div id="setup" class="setbody">' +
+      '<div class="chips" id="lists" role="group" aria-label="Word list">' + LISTS.concat([{ id: 'all', name: 'all lists' }]).map(L =>
         '<button type="button" class="chip" data-list="' + L.id + '" aria-pressed="' + (L.id === st.list) + '">' + esc(L.name) + (L.lvl ? '&nbsp;<small class="muted">' + esc(L.lvl) + '</small>' : '') + '</button>').join('') + '</div>' +
       '<div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 18px;gap:12px"><p class="small muted" id="lnote" style="margin:0;flex:1 1 260px"></p>' +
       '<div class="seg" role="group" aria-label="Card mode">' + [['recall', 'recall'], ['en', 'en→ru'], ['ru', 'ru→en']].map(d => '<button type="button" data-dir="' + d[0] + '" aria-pressed="' + (d[0] === st.dir) + '">' + d[1] + '</button>').join('') + '</div></div>' +
-      '<div class="row" id="from" style="gap:8px;align-items:center;margin:-6px 0 18px"></div><div id="deck"></div>';
+      '<div class="row" id="from" style="gap:8px;align-items:center;margin:-6px 0 18px"></div></div><div id="deck"></div>';
+    const setupEl = $('#setup', main), sumEl = $('#setsum', main);
+    function setupLine() {
+      const L = LISTS.find(l => l.id === st.list), f = fromOf(st.list);
+      $('#setline', main).textContent = [st.list === 'all' ? 'all lists' : (L ? L.name : st.list), st.dir === 'recall' ? 'recall' : st.dir === 'en' ? 'en→ru' : 'ru→en'].concat(st.list !== 'all' && f > 1 ? ['from ' + f] : [], [(st.done.length % SESSION + 1) + '/' + SESSION]).join(' · ');
+    }
+    const hico = $('.hico', main);
+    function showSetup() { setupEl.hidden = !setupOpen; $('#setchg', main).setAttribute('aria-expanded', String(setupOpen)); $('#setchg u', main).textContent = setupOpen ? 'done' : 'change'; setupLine(); }
+    $('#setchg', main).addEventListener('click', () => { setupOpen = !setupOpen; showSetup(); });
+    showSetup();
     const deck = $('#deck', main);
     $('#from', main).addEventListener('click', e => {
       const b = e.target.closest('[data-from]'); if (!b) return;
@@ -107,6 +119,7 @@ T.views.cards = {
     note(); next();
 
     function note() {
+      if (typeof setupLine === 'function') setupLine();
       const ids = st.list === 'all' ? ALL : [st.list];
       const total = ids.reduce((n, id) => n + (byList[id] || []).length, 0), left = T.wordsLeft(st.list);
       const L = LISTS.find(l => l.id === st.list);
@@ -138,7 +151,7 @@ T.views.cards = {
       const back = en ? face(w[1], '<p class="wsub" lang="en">' + esc(w[0]) + '</p>' + listen, false) : face(w[0], '<p class="wsub">' + esc(w[1]) + '</p>' + listen, true);
       deck.innerHTML = '<div class="wcard rise" id="wc"><div class="wflip" id="wf" role="button" tabindex="0" aria-label="Flip card"><div class="wside front">' + front + '</div><div class="wside back" aria-hidden="true">' + back + '</div></div></div>' +
         '<div class="wacts"><button type="button" class="btn" data-a="learn">← learn</button><button type="button" class="btn ghost sm" data-a="skip">skip</button><button type="button" class="btn" data-a="know">know →</button></div>' +
-        '<p class="small muted wfoot">' + (st.done.length % SESSION + 1) + ' of ' + SESSION + (st.done.length ? ' · <a href="#" id="undo">undo</a>' : '') + '</p>';
+        (st.done.length ? '<p class="small muted wfoot"><a href="#" id="undo">undo</a></p>' : '');
       bind();
       if (T.set().autoSpeak !== false && en) T.speak(w[0]);
     }
@@ -173,11 +186,11 @@ T.views.cards = {
     /* active recall: Russian prompt, the English word typed or said; a hint after the first miss, the answer after the second */
     function recall() {
       busy = false;
-      const w = cur, foot = '<p class="small muted wfoot">' + (st.done.length % SESSION + 1) + ' of ' + SESSION + (st.done.length ? ' · <a href="#" id="undo">undo</a>' : '') + '</p>';
+      const w = cur, foot = (st.done.length ? '<p class="small muted wfoot"><a href="#" id="undo">undo</a></p>' : '');
       deck.innerHTML = '<div class="stage b rise wrecall"><p class="kicker">' + esc(T.wordListName(w) + (w[2] ? ' · ' + T.posLabel(w[2]) : '')) + '</p><p class="wtr">' + esc(w[1]) + '</p>' +
-        '<div id="ab"></div><div id="hint"></div><div class="row" id="acts" style="margin-top:12px"><button class="btn" id="chk" type="button">check</button><button class="btn ghost" id="idk" type="button">don’t remember</button><button class="btn ghost sm" id="skp" type="button">skip</button></div><div id="out" style="margin-top:8px"></div></div>' + foot;
+        '<div id="ab"></div><div id="hint"></div><div class="row" id="acts" style="margin-top:12px"><button class="btn" id="chk" type="button">check</button><button class="btn ghost sm" id="skp" type="button">skip</button></div><div id="idkrow" style="margin-top:14px"><button class="lnk" id="idk" type="button">don’t remember</button></div><div id="out" style="margin-top:8px"></div></div>' + foot;
       let tries = 0, over = false;
-      const box = T.answerBox($('#ab', deck), { placeholder: 'English word', onEnter: () => check(false) });
+      const box = T.answerBox($('#ab', deck), { placeholder: 'english word', onEnter: () => check(false) });
       $('#chk', deck).addEventListener('click', () => check(false));
       $('#idk', deck).addEventListener('click', () => check(true));
       $('#skp', deck).addEventListener('click', () => act('skip'));
@@ -192,18 +205,18 @@ T.views.cards = {
         const ck = T.check(text, [w[0]]);
         if (ck.ok) return finish(true, ck, tries > 0);
         const alt = otherMeaning(text, w);
-        if (alt) { $('#hint', deck).innerHTML = '<div class="hintbox" role="status"><b>Right meaning, but a different word:</b> <span class="mask" lang="en">' + esc(T.mask(w[0])) + '</span></div>'; box.text = ''; box.focus(); return; }
+        if (alt) { $('#hint', deck).innerHTML = '<div class="hintbox" role="status"><b>Смысл верный, но слово другое:</b> <span class="mask" lang="en">' + esc(T.mask(w[0])) + '</span></div>'; box.text = ''; box.focus(); return; }
         tries++;
         if (tries === 1) { $('#hint', deck).innerHTML = T.hintHTML(T.hintFor(text, [w[0]])); $('#chk', deck).textContent = 'check again'; box.focus(); return; }
         finish(false, null, false, text);
       }
       function finish(ok, ck, hinted, text) {
-        over = true; box.lock(true); $('#acts', deck).hidden = true;
+        over = true; box.lock(true); $('#acts', deck).hidden = true; $('#idkrow', deck).hidden = true;
         const kind = ok && !hinted ? 'know' : 'learn';
-        const msg = ok && !hinted ? '' : ok ? 'Back in review: tomorrow.' : 'Back in review: today.';
+        const msg = ok && !hinted ? '' : ok ? 'back in review: tomorrow' : 'back in review: today';
         $('#out', deck).innerHTML = '<div class="verdict ' + (ok && !hinted ? 'good">✓ correct' : ok ? 'mid">✓ correct on second try' : 'bad">' + (text ? '✗ wrong word' : 'answer')) + '</div>' + (ck ? T.typoHTML(ck.fixes) : '') +
           (text ? '<p class="answer">' + T.diffHTML(text, w[0]) + '</p>' : '') + '<p class="wword" lang="en" style="margin:6px 0">' + esc(w[0]) + '</p><p class="small muted" style="margin:0 0 10px">' + msg + '</p>' +
-          '<div class="row">' + T.sayBtn(w[0], 'Listen') + '<button class="btn" type="button" id="nx">next →</button>' + (ok ? '' : '<button class="btn ghost sm" type="button" id="iknow">I knew it</button>') + '</div>';
+          '<div class="row">' + T.sayBtn(w[0], 'listen') + '<button class="btn" type="button" id="nx">next →</button>' + (ok ? '' : '<button class="btn ghost sm" type="button" id="iknow">I knew it</button>') + '</div>';
         $('#nx', deck).addEventListener('click', () => act(kind, { hinted: ok && hinted }));
         const ik = $('#iknow', deck); if (ik) ik.addEventListener('click', () => act('know'));
         $('#nx', deck).focus({ preventScroll: true });
@@ -215,6 +228,7 @@ T.views.cards = {
     function act(kind, o) {
       if (busy || !cur) return; busy = true;
       const w = cur, id = 'wd:' + w[0], had = !!T.S.cards[id];
+      if (!T.set().cardsStarted) { T.saveSettings({ cardsStarted: true }); }
       if (kind !== 'skip') T.log('wseen'); /* the daily goal on Today counts every decided card */
       if (kind === 'know') T.markKnown(w[0], true);
       else if (kind === 'learn') { T.ensureCard(id, 'word'); if (o && o.hinted && !had) T.grade(id, 2); T.log('wnew'); }
@@ -257,7 +271,7 @@ T.views.words = {
     const st = { f: 'all', sort: 'new', q: '', n: 60 };
     let items = [];
     main.innerHTML = '<div id="hd"></div>' +
-      '<div class="row" style="gap:10px;margin:0 0 14px"><input id="q" type="search" placeholder="Search in English or Russian" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1 1 240px;min-width:0" aria-label="Search dictionary">' +
+      '<div class="row" style="gap:10px;margin:0 0 14px"><input id="q" type="search" placeholder="search in english or russian" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1 1 240px;min-width:0" aria-label="Search dictionary">' +
       '<button type="button" class="btn ghost" id="add">+ add word</button></div>' +
       '<div class="chips" id="flt" role="group" aria-label="Filter"></div>' +
       '<div class="row" id="srow" style="justify-content:space-between;align-items:center;margin:12px 0"><p class="small muted" id="cnt" style="margin:0"></p><div class="seg" id="srt" role="group" aria-label="Sort">' +
@@ -338,7 +352,7 @@ T.views.words = {
     function detail(k) {
       if (k.indexOf('wk:') === 0) {
         const en = k.slice(3), w = T.wordById[en];
-        return T.modal('<p class="kicker">Known · ' + esc(w ? T.wordListName(w) : '') + '</p><h2 class="disp" lang="en" style="word-break:break-word">' + esc(en) + '</h2>' + (w ? '<p class="prompt">' + esc(w[1]) + '</p>' : '') +
+        return T.modal('<p class="kicker">known · ' + esc(w ? T.wordListName(w) : '') + '</p><h2 class="disp" lang="en" style="word-break:break-word">' + esc(en) + '</h2>' + (w ? '<p class="prompt">' + esc(w[1]) + '</p>' : '') +
           '<div class="row" style="margin-top:14px">' + T.sayBtn(en) +
           '<button type="button" class="btn" id="toL">learn</button><button type="button" class="btn ghost" id="unK">remove</button><button type="button" class="btn ghost" data-close>close</button></div>', (box, close) => {
           $('#toL', box).addEventListener('click', () => { T.markKnown(en, false); T.ensureCard('wd:' + en, 'word'); close(); refresh(); });
@@ -360,8 +374,8 @@ T.views.words = {
     }
     function addOwn() {
       T.modal('<h2 class="disp">Add a word</h2>' +
-        '<label class="small" for="nen">English</label><input type="text" id="nen" lang="en" autocapitalize="off" spellcheck="false" maxlength="200" style="width:100%;margin:4px 0 12px">' +
-        '<label class="small" for="nru">Translation</label><input type="text" id="nru" maxlength="200" style="width:100%;margin:4px 0 12px">' +
+        '<label class="small" for="nen">english</label><input type="text" id="nen" lang="en" autocapitalize="off" spellcheck="false" maxlength="200" style="width:100%;margin:4px 0 12px">' +
+        '<label class="small" for="nru">translation</label><input type="text" id="nru" maxlength="200" style="width:100%;margin:4px 0 12px">' +
         '<div class="row end"><button type="button" class="btn ghost" data-close>cancel</button><button type="button" class="btn" id="ok">add</button></div>', (box, close) => {
         const go = () => { const en = $('#nen', box).value.trim(), ru = $('#nru', box).value.trim(); if (!en) { $('#nen', box).focus(); return; } T.addPhrase(en, ru); close(); T.toast('Added: ' + en); refresh(); };
         $('#ok', box).addEventListener('click', go);

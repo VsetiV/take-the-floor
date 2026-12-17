@@ -24,7 +24,7 @@ T.views.mistakes = {
     const st = { f: 'all', type: '', q: '', sort: 'new', n: 40 };
     let items = [];
     main.innerHTML = '<div id="hd"></div><div id="types"></div>' +
-      '<div class="row" style="gap:10px;margin:18px 0 14px"><input id="q" type="search" placeholder="Search mistakes" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1 1 240px;min-width:0" aria-label="Search mistakes"></div>' +
+      '<div class="row" style="gap:10px;margin:18px 0 14px"><input id="q" type="search" placeholder="search mistakes" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1 1 240px;min-width:0" aria-label="Search mistakes"></div>' +
       '<div class="chips" id="flt" role="group" aria-label="Status"></div>' +
       '<div class="row" style="justify-content:space-between;align-items:center;margin:12px 0"><p class="small muted" id="cnt" style="margin:0"></p><div class="seg" id="srt" role="group" aria-label="Sort order">' +
       [['new', 'newest'], ['often', 'most frequent'], ['due', 'due']].map(s => '<button type="button" data-s="' + s[0] + '" aria-pressed="' + (s[0] === st.sort) + '">' + s[1] + '</button>').join('') + '</div></div>' +
@@ -102,7 +102,7 @@ T.views.mistakes = {
         '<div class="kv"><span>Seen</span><b>' + times(c) + (times(c) === 1 ? ' time' : ' times') + '</b></div><div class="kv"><span>First time</span><b>' + fmtDate(d.first || c.created) + '</b></div>' +
         '<div class="kv"><span>Last time</span><b>' + fmtDate(d.last || c.created) + '</b></div><div class="kv"><span>Fixed in a row</span><b>' + (c.reps || 0) + '</b></div>' +
         '<div class="kv"><span>Status</span><b>' + STATUS[statusOf(c)][0] + '</b></div><div class="kv"><span>Next review</span><b>' + nd + '</b></div>' +
-        '<div class="row" style="margin-top:16px">' + T.sayBtn(d.right, 'Listen') + '<button type="button" class="btn" id="now">fix now</button>' +
+        '<div class="row" style="margin-top:16px">' + T.sayBtn(d.right, 'listen') + '<button type="button" class="btn" id="now">fix now</button>' +
         '<button type="button" class="btn ghost" id="rst">relearn</button><button type="button" class="btn ghost" id="off">' + (c.off ? 'back to review' : 'stop reviewing') + '</button>' +
         '<button type="button" class="btn ghost" id="del">delete</button><button type="button" class="btn" data-close>close</button></div>', (box, close) => {
         $('#now', box).addEventListener('click', () => { close(); practice([id]); });

@@ -8,27 +8,33 @@ const setDraft = (id, v) => { try { if (v) localStorage.setItem(dkey(id), v); el
 const LINK_CATS = ['st', 'cc', 'ce', 'ev', 'hd', 'cn'];
 
 /* ================= Writing ================= */
-function writeHome(main, tab) {
-  tab = tab || 'para';
+const WRITE_TABS = [['para', 'paragraph'], ['essay', 'essay'], ['free', 'own text']];
+function writeHome(main, tab, st) {
+  main = T.root(main);
+  tab = tab || 'para'; st = st || { open: false };
   const list = T.attemptsList('write'), tries = {};
   list.forEach(a => { tries[a.task] = (tries[a.task] || 0) + 1; });
-  const back = { label: 'all topics', go: () => writeHome(main, tab) };
-  main.innerHTML = T.hero({ title: 'writing' }) +
-    '<div class="tabs" role="tablist">' + [['para', 'Paragraph'], ['essay', 'Essay'], ['free', 'Own text']].map(t => '<button role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>').join('') + '</div>' +
-    (tab === 'free' ? '' : '<div id="domh" style="margin-bottom:16px">' + T.domainSeg() + '</div>') + '<div id="pane"></div>';
-  main.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) writeHome(main, b.dataset.tab); });
-  if (tab !== 'free') T.onDomain($('#domh', main), () => writeHome(main, tab));
-  const pane = $('#pane', main);
+  const dom = T.set().domain || '';
+  const lineOf = () => [tab === 'free' ? '' : T.domName(dom), WRITE_TABS.find(t => t[0] === tab)[1]].filter(Boolean).join(' · ');
+  const sh = T.setupShell(main, { title: 'writing', line: lineOf(), open: tab === 'free' || st.open, onToggle: v => { st.open = v; },
+    body: '<div class="tabs" role="tablist">' + WRITE_TABS.map(t => '<button role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>').join('') + '</div>' +
+      (tab === 'free' ? '' : '<div id="domh">' + T.domainSeg() + '</div>') + '<div id="pane" style="margin-top:14px"></div>' });
+  const back = { label: 'another topic', go: () => { writeHome(main, tab, st); window.scrollTo(0, 0); } };
+  main.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) writeHome(main, b.dataset.tab, st); });
+  if (tab !== 'free') T.onDomain($('#domh', main), () => writeHome(main, tab, st));
+  const pane = $('#pane', main), host = sh.host;
+  const open = task => { sh.setOpen(false); editor(host, task, back); window.scrollTo(0, 0); };
   if (tab === 'free') {
-    pane.innerHTML = '<div class="card y"><label class="lab" for="ft">About the text</label><input type="text" id="ft" placeholder="e.g. email to my professor"><div class="row" style="margin-top:14px"><button class="btn" id="go" type="button">open editor</button></div></div>';
-    $('#go', pane).addEventListener('click', () => editor(main, { id: 'free', kind: 'free', prompt: $('#ft', pane).value.trim() || 'Free writing: improve this text.', words: [0, 0] }, back));
+    pane.innerHTML = '<label class="lab" for="ft">about the text</label><input type="text" id="ft" placeholder="e.g. email to my professor"><div class="row" style="margin-top:14px"><button class="btn" id="go" type="button">open editor</button></div>';
+    $('#go', pane).addEventListener('click', () => open({ id: 'free', kind: 'free', prompt: $('#ft', pane).value.trim() || 'Free writing: improve this text.', words: [0, 0] }));
     return;
   }
-  const items = T.byDomain(T.writing.filter(w => w.kind === tab), T.set().domain || '');
-  pane.innerHTML = '<div class="row" style="margin-bottom:14px"><button class="btn" id="rnd" type="button">random topic</button><span class="muted small">' + (tab === 'para' ? '80–130 words' : '200–300 words') + '</span></div><div class="list">' +
+  const items = T.byDomain(T.writing.filter(w => w.kind === tab), dom);
+  pane.innerHTML = '<p class="small muted" style="margin:0 0 8px">' + (tab === 'para' ? '80–130 words' : '200–300 words') + '</p><div class="list">' +
     items.map((w, i) => '<button type="button" class="li tile" data-i="' + i + '" style="background:none;border-bottom:1px solid var(--line)"><span class="tx en">' + esc(w.prompt) + '</span>' + (tries[w.id] ? '<span class="tag b">' + tries[w.id] + '×</span>' : '') + (getDraft(w.id) ? '<span class="tag y">draft</span>' : '') + '</button>').join('') + '</div>';
-  pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) editor(main, items[+b.dataset.i], back); });
-  $('#rnd', pane).addEventListener('click', () => { const fresh = items.filter(w => !tries[w.id]); editor(main, T.pick(fresh.length ? fresh : items), back); });
+  pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) open(items[+b.dataset.i]); });
+  const fresh = items.filter(w => !tries[w.id]);
+  if (items.length) editor(host, T.pick(fresh.length ? fresh : items), back); else host.innerHTML = '<div class="empty">no topics here yet</div>';
 }
 
 function editor(main, task, back, prevText, version, fixList) {
@@ -38,11 +44,11 @@ function editor(main, task, back, prevText, version, fixList) {
   const helpers = [];
   /* emails and everyday paragraphs get message and conversation phrases instead of academic linkers */
   (task.g ? ['tl', 'ex', 'fi', 'cc', 'ce', 'cn'] : LINK_CATS).forEach(c => { T.shuffle((T.phrases || []).filter(p => p[1] === c)).slice(0, 2).forEach(p => helpers.push(p)); });
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">Writing · ' + ({ para: 'Paragraph', essay: 'Essay', free: 'Own text' }[task.kind]) + (version > 1 ? ' · version ' + version : '') + '</p><button class="btn ghost sm" id="back" type="button">← ' + esc(back.label) + '</button></div>' +
+  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">writing · ' + ({ para: 'Paragraph', essay: 'Essay', free: 'Own text' }[task.kind]) + (version > 1 ? ' · version ' + version : '') + '</p><button class="btn ghost sm" id="back" type="button">← ' + esc(back.label) + '</button></div>' +
     '<div class="stage y rise"><p class="prompt">' + esc(task.prompt) + '</p>' + (min ? '<p class="muted" style="margin:0">' + min + '–' + max + ' words</p>' : '') + '</div>' +
     (fixList.length ? '<section class="card r" id="fixes"><p class="kicker">fix</p><div>' +
       fixList.map((e, i) => '<div class="edit" data-fi="' + i + '"><div class="w"><span class="fxst" aria-hidden="true">○</span> <mark>' + esc(e.wrong) + '</mark><span class="fix" hidden> → <ins>' + esc(e.right) + '</ins></span></div><div class="why">' + esc(e.why || '') + ' <button class="btn ghost sm" type="button" data-show="' + i + '">show fix</button></div></div>').join('') + '</div></section>' : '') +
-    '<div class="split" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div><textarea class="big" id="tx" style="min-height:300px" placeholder="Write here in English…" aria-label="Your text" spellcheck="false"></textarea>' +
+    '<div class="split" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div><textarea class="big" id="tx" style="min-height:300px" placeholder="write here in english…" aria-label="Your text" spellcheck="false"></textarea>' +
     '<div class="row" style="justify-content:space-between;margin-top:10px"><span id="wc" class="num" style="font-size:22px">0</span><span class="small muted" id="wch"></span></div>' +
     '<div class="row" style="margin-top:14px"><button class="btn" id="chk" type="button">check</button></div></div>' +
     '<aside><p class="kicker">linkers</p><div class="chips">' + helpers.map((p, i) => '<button type="button" class="chip" data-h="' + i + '" title="' + esc(p[3]) + '">' + esc(p[2]) + '</button>').join('') + '</div>' +
@@ -53,7 +59,7 @@ function editor(main, task, back, prevText, version, fixList) {
   const count = () => {
     const n = T.words(ta.value); wc.textContent = n + ' ' + (n === 1 ? 'word' : 'words');
     wch.textContent = !min ? '' : n < min ? (min - n) + ' more' : n > max ? (n - max) + ' over' : '';
-    wc.style.color = !min || (n >= min && n <= max) ? '' : n < min ? 'var(--muted)' : 'var(--red)';
+    wc.style.color = !min || (n >= min && n <= max) ? '' : n < min ? 'var(--muted)' : 'var(--red-t)';
   };
   count();
   const fx = $('#fixes', main);
@@ -98,7 +104,7 @@ T.views.write = {
     if (it.kind) {
       const items = T.writing.filter(w => w.kind === it.kind), done = {};
       T.attemptsList('write').forEach(a => { done[a.task] = 1; });
-      return editor(main, T.pickFresh(items, w => done[w.id]), { label: 'all topics', go: () => writeHome(main, it.kind) });
+      return editor(main, T.pickFresh(items, w => done[w.id]), { label: 'another topic', go: () => writeHome(main, it.kind) });
     }
     writeHome(main, 'para');
   }
@@ -123,18 +129,21 @@ function rules(sc) {
 }
 
 let chatAbort = null;
-function talkHome(main) {
-  const n = T.attemptsList('talk').length, SC = T.byDomain(T.scenarios, T.set().domain || '');
-  main.innerHTML = T.hero({ title: 'conversation' }) +
-    '<div id="domh" style="margin-bottom:16px">' + T.domainSeg() + '</div>' +
-    '<div class="grid" id="sc">' + SC.map((s, i) => '<div class="card ' + ['b', 'r', 'y'][i % 3] + '"><b class="disp" style="font-size:18px">' + esc(s.title) + '</b><p class="muted" style="margin:6px 0 14px">' + esc(s.ru) + '</p><div class="row"><button class="btn sm" type="button" data-chat="' + i + '">chat</button><button class="btn ghost sm" type="button" data-voice="' + i + '">voice</button></div></div>').join('') + '</div>' +
-        '<section class="card r"><h2 class="disp">analyse a transcript</h2><textarea id="trs" class="big" placeholder="Paste the conversation here…" aria-label="Transcript"></textarea><div class="row" style="margin-top:12px"><button class="btn" id="an" type="button">analyse</button></div><div id="anres" style="margin-top:18px"></div></section>';
-  T.onDomain($('#domh', main), () => talkHome(main));
+function talkHome(main, st) {
+  main = T.root(main); st = st || { open: false };
+  const dom = T.set().domain || '', SC = T.byDomain(T.scenarios, dom);
+  const cur = SC.find(x => x.id === T.set().talkLast) || (SC.length ? SC[T.todayNum() % SC.length] : null);
+  const sh = T.setupShell(main, { title: 'conversation', line: T.domName(dom) + (cur ? ' · ' + cur.title.toLowerCase() : ''), open: st.open, onToggle: v => { st.open = v; },
+    body: '<p class="kicker">topics</p><div id="domh">' + T.domainSeg() + '</div><p class="kicker">scenario</p><div class="list" id="sc">' +
+      SC.map((s, i) => '<div class="li"><span class="tx"><b>' + esc(s.title) + '</b><br><span class="small muted">' + esc(s.ru) + '</span></span><span class="row" style="gap:6px;flex:none"><button class="btn sm" type="button" data-chat="' + i + '">chat</button><button class="btn ghost sm" type="button" data-voice="' + i + '">voice</button></span></div>').join('') + '</div>' +
+      '<details class="more"><summary>analyse a transcript</summary><textarea id="trs" class="big" placeholder="paste the conversation here…" aria-label="Transcript"></textarea><div class="row" style="margin-top:12px"><button class="btn" id="an" type="button">analyse</button></div><div id="anres" style="margin-top:18px"></div></details>' });
+  T.onDomain($('#domh', main), () => talkHome(main, st));
   $('#sc', main).addEventListener('click', e => {
-    const c = e.target.closest('[data-chat]'); if (c) { chat(main, SC[+c.dataset.chat]); return; }
+    const c = e.target.closest('[data-chat]'); if (c) { const sc = SC[+c.dataset.chat]; T.saveSettings({ talkLast: sc.id }); sh.setOpen(false); sh.setLine(T.domName(dom) + ' · ' + sc.title.toLowerCase()); chat(sh.host, sc); window.scrollTo(0, 0); return; }
     const v = e.target.closest('[data-voice]');
     if (v) T.copyText(voicePrompt(SC[+v.dataset.voice])).then(ok => { if (ok) T.toast('Copied', 3000); });
   });
+  if (cur) chat(sh.host, cur);
   let fin = false;
   $('#an', main).addEventListener('click', () => {
     const text = $('#trs', main).value.trim(), words = T.words(text);
@@ -151,16 +160,16 @@ function talkHome(main) {
 function chat(main, sc) {
   const msgs = [{ role: 'user', content: rules(sc) }, { role: 'assistant', content: JSON.stringify({ reply: sc.opener, fix: null }) }];
   const mine = []; let busy = false, ended = false;
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">Conversation · ' + esc(sc.title) + '</p><button class="btn ghost sm" id="back" type="button">← all scenarios</button></div>' +
+  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">conversation · ' + esc(sc.title) + '</p><button class="btn ghost sm" id="back" type="button">← all scenarios</button></div>' +
     '<p class="muted" style="margin:0 0 16px">' + esc(sc.ru) + '</p><div class="chat" id="chat" aria-live="polite"></div><div class="stage b" id="inp"></div><div class="row" id="endrow"><button class="btn" id="end" type="button">finish and get feedback</button></div><div id="res" style="margin-top:22px"></div>';
-  $('#back', main).addEventListener('click', () => { if (chatAbort) chatAbort.abort(); talkHome(main); window.scrollTo(0, 0); });
+  $('#back', main).addEventListener('click', () => { if (chatAbort) chatAbort.abort(); talkHome(T.root(main), { open: true }); window.scrollTo(0, 0); });
   const log = $('#chat', main), inp = $('#inp', main);
   const bubble = (cls, html) => { const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; log.appendChild(d); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return d; };
   const them = text => { bubble('them', '<p style="margin:0 0 6px">' + esc(text) + '</p>' + T.sayBtn(text, '')); };
   them(sc.opener);
   if (T.set().autoSpeak) T.speak(sc.opener);
   if (!T.aiReady()) inp.insertAdjacentHTML('beforebegin', '<div class="note b">' + esc(T.aiBlockMsg()) + '' + (T.claudeLinks() ? '<div class="row" style="margin-top:8px">' + T.claudeLinks() + '</div>' : '') + '</div>');
-  const box = T.answerBox(inp, { placeholder: 'Your reply in English', onEnter: send, defer: { id: 'talk:' + sc.id, view: 'talk', ref: { scenario: sc.id }, title: 'Conversation: ' + sc.title, then: () => { if (chatAbort) chatAbort.abort(); talkHome(main); window.scrollTo(0, 0); } } });
+  const box = T.answerBox(inp, { placeholder: 'your reply in english', onEnter: send, defer: { id: 'talk:' + sc.id, view: 'talk', ref: { scenario: sc.id }, title: 'Conversation: ' + sc.title, then: () => { if (chatAbort) chatAbort.abort(); talkHome(T.root(main), { open: true }); window.scrollTo(0, 0); } } });
   const sendRow = document.createElement('div'); sendRow.className = 'row'; sendRow.style.marginTop = '10px';
   sendRow.innerHTML = '<button class="btn" type="button" id="send">send</button>'; inp.appendChild(sendRow);
   $('#send', inp).addEventListener('click', send);
@@ -205,7 +214,7 @@ function chat(main, sc) {
     T.log('talk'); T.log('words', words); T.undefer('talk:' + sc.id);
     T.feedbackFlow($('#res', main), { mode: 'talk', task: 'Role-play: ' + sc.title + ' (' + sc.ru + ')', text, words, extra: 'role-play: ' + sc.title }, {
       label: 'Checking…', onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); },
-      after: host => { const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '20px'; r.innerHTML = '<button class="btn" type="button">new conversation</button>'; r.firstChild.addEventListener('click', () => { talkHome(main); window.scrollTo(0, 0); }); host.appendChild(r); }
+      after: host => { const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '20px'; r.innerHTML = '<button class="btn" type="button">new conversation</button>'; r.firstChild.addEventListener('click', () => { talkHome(T.root(main), { open: true }); window.scrollTo(0, 0); }); host.appendChild(r); }
     });
   }
 }

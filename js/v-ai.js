@@ -12,10 +12,10 @@ const ext = (href, html) => '<a href="' + href + '" target="_blank" rel="noopene
 let testOnRender = '';
 
 const STEPS = () => [
-  ['b', 'Turn on VPN', 'Needed for the key and while practising.'],
-  ['y', 'Sign up', ext('https://console.groq.com', 'console.groq.com') + ', with Google or email. Free.'],
-  ['r', 'Create a key', ext(GROQ_CONSOLE, '<b>API Keys</b>') + ' → <b>Create API Key</b>. It starts with <b>gsk_</b>.'],
-  ['b', 'Paste the key', 'In the field below, then save.']
+  ['b', 'turn on vpn', 'Needed for the key and while practising.'],
+  ['y', 'sign up', ext('https://console.groq.com', 'console.groq.com') + ', with Google or email. Free.'],
+  ['r', 'create a key', ext(GROQ_CONSOLE, '<b>API Keys</b>') + ' → <b>Create API Key</b>. It starts with <b>gsk_</b>.'],
+  ['b', 'paste the key', 'In the field below, then save.']
 ];
 const stepsHTML = () => '<div class="method">' + STEPS().map((m, i) => '<div class="step"><span class="dot ' + m[0] + '">' + (i + 1) + '</span><div><h3>' + esc(m[1]) + '</h3><p style="margin:0">' + m[2] + '</p></div></div>').join('') + '</div>';
 
@@ -49,7 +49,7 @@ function claudeSettingsHTML() {
     U.row('Check answers automatically', '', U.sw('autoCheck', s.autoCheck));
 }
 
-const faqHTML = () => '<details class="more"><summary>Not working?</summary><ul style="margin:8px 0 0;padding-left:1.2em">' +
+const faqHTML = () => '<details class="more"><summary>not working?</summary><ul style="margin:8px 0 0;padding-left:1.2em">' +
   '<li><b>No connection:</b> turn on VPN.</li>' +
   '<li><b>Key rejected:</b> paste it again, in full.</li>' +
   '<li><b>Rate limit:</b> wait a minute.</li>' +
@@ -71,7 +71,7 @@ function view(main) {
       '<section class="card y" style="margin-bottom:30px"><p class="kicker">optional · kimi via openrouter</p>' + keyBox('o', ok, 'sk-or-…', 'OpenRouter key', 'No key yet.') + '</section>'
       : '') +
     '<section style="margin-bottom:30px"><div class="bar b" style="width:64px"></div><h2 class="disp">settings</h2>' + (own ? freeSettingsHTML() : claudeSettingsHTML()) + '</section>' +
-    (own ? '<section style="margin-bottom:30px">' + (gk ? '<details class="more"><summary>Get a new Groq key</summary><div style="margin-top:8px">' + stepsHTML() + '</div></details>' : '') + faqHTML() + '</section>'
+    (own ? '<section style="margin-bottom:30px">' + (gk ? '<details class="more"><summary>get a new Groq key</summary><div style="margin-top:8px">' + stepsHTML() + '</div></details>' : '') + faqHTML() + '</section>'
       : '') + '</div>';
 
   const root = $('#cv', main);

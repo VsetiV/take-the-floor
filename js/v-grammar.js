@@ -30,19 +30,31 @@ function weakest() {
 T.weakTopic = () => weakest()[0];
 
 /* ================= home ================= */
+/* topics carry no level field: CEFR level by topic id, anything new defaults to B1 */
+const LEVELS = ['A2', 'B1', 'B2', 'C1'];
+const LV = {
+  A2: 'pres art cnt q prep cmp quant adv abil obl used fut tags conf g10num g10pos g10how',
+  B2: 'pfut inv pas2 cobj ptc rrc g9rel g9ar2 g9pre g9mod g9gp g9prv fitp asif cnd2 wev pol dlx g9ncm bset repv wish g9agr g11wf g11head g11col',
+  C1: 'nom mand fprep hedg clft emph ell refr cinv g9sem'
+};
+const lvOf = id => { for (const k in LV) if (LV[k].split(' ').indexOf(id) >= 0) return k; return 'B1'; };
 function home(main) {
   const G = T.grammar || [], lv = G.map(g => gram(g.id).lv || 0), mastered = lv.filter(x => x >= 3).length;
   const diagDone = G.some(g => gram(g.id).diag !== undefined);
   const rec = weakest().slice(0, 3);
   main.innerHTML = T.hero({ title: 'grammar' }) +
-    '<div id="gwrap"><div class="card"><div class="row" style="justify-content:space-between"><div><h3>diagnostic · ' + G.length + ' ' + (G.length === 1 ? 'question' : 'questions') + '</h3></div><button class="btn' + (diagDone ? ' ghost' : '') + '" id="diag" type="button">' + (diagDone ? 'retake' : 'start') + '</button></div></div>' +
-    '<p class="kicker" style="margin-top:26px">start with</p><div class="chips" style="margin-bottom:24px">' + rec.map(g => '<button type="button" class="chip" data-t="' + g.id + '">' + esc(g.title) + '</button>').join('') + '</div>' +
-    '<div class="grid" id="tps">' + G.map((g, i) => {
-      const s = gram(g.id), best = s.best || 0;
-      return '<button type="button" class="card tile ' + (COL[g.color] || '') + '" data-t="' + g.id + '"><span class="row" style="justify-content:space-between;width:100%"><span class="num" style="font-size:26px;color:var(--muted)">' + String(i + 1).padStart(2, '0') + '</span>' +
-        (s.lv >= 3 ? '<span class="tag b">mastered</span>' : s.diag === false ? '<span class="tag r">weak spot</span>' : s.n ? '<span class="tag y">in progress</span>' : '') + '</span><b class="disp" style="font-size:18px">' + esc(g.title) + '</b><span class="muted">' + esc(g.ru) + '</span>' +
-        '<span class="meter" style="width:100%;grid-template-columns:minmax(0,1fr) 44px"><span class="tr"><i style="width:' + best + '%;background:var(--red)"></i></span><b>' + (s.n ? best + '%' : '—') + '</b></span></button>';
-    }).join('') + '</div></div>';
+    '<div id="gwrap">' +
+    (rec[0] ? '<button type="button" class="li tile" data-t="' + rec[0].id + '" style="background:none;border:0;border-top:2px solid var(--ink);padding:14px 0;margin:22px 0 0;width:100%"><span class="tx"><span class="kicker" style="margin:0">continue</span><br><b class="disp" style="font-size:20px">' + esc(rec[0].title) + '</b></span></button>' : '') +
+    '<div id="tps">' + LEVELS.map(L => {
+      const gs = G.map((g, i) => ({ g, i })).filter(x => lvOf(x.g.id) === L); if (!gs.length) return '';
+      const open = rec[0] && lvOf(rec[0].id) === L, done = gs.filter(x => gram(x.g.id).lv >= 3).length;
+      return '<details class="more"' + (open ? ' open' : '') + '><summary><b class="disp" style="font-size:22px">' + L + '</b>&nbsp;<span class="muted small tnum">' + done + '/' + gs.length + '</span></summary><div class="grid" style="margin-top:12px">' + gs.map((x, j) => {
+        const g = x.g, i = j, s = gram(g.id), best = s.best || 0;
+        return '<button type="button" class="card tile ' + (COL[g.color] || '') + '" data-t="' + g.id + '"><span class="row" style="justify-content:space-between;width:100%"><span class="num" style="font-size:26px;color:var(--muted)">' + String(i + 1).padStart(2, '0') + '</span>' +
+          (s.lv >= 3 ? '<span class="tag b">mastered</span>' : s.diag === false ? '<span class="tag r">weak spot</span>' : s.n ? '<span class="tag y">in progress</span>' : '') + '</span><b class="disp" style="font-size:18px">' + esc(g.title) + '</b><span class="muted">' + esc(g.ru) + '</span>' +
+          '<span class="row" style="width:100%;justify-content:space-between"><span></span>' + (s.n ? T.pctHTML(best) : '') + '</span></button>';
+      }).join('') + '</div></details>';
+    }).join('') + '</div>' + '<div class="card"><div class="row" style="justify-content:space-between"><div><h3>diagnostic · ' + G.length + ' ' + (G.length === 1 ? 'question' : 'questions') + ' · ≈ 20 min</h3></div><button class="btn' + (diagDone ? ' ghost' : '') + '" id="diag" type="button">' + (diagDone ? 'retake' : 'start') + '</button></div></div></div>';
   $('#gwrap', main).addEventListener('click', e => {
     const b = e.target.closest('[data-t]'); if (b) { topicPage(main, T.topicById[b.dataset.t]); return; }
     if (e.target.closest('#diag')) diagnostic(main);
@@ -54,7 +66,7 @@ function topicPage(main, tp) {
   window.scrollTo(0, 0);
   const n = (T.grammar || []).indexOf(tp) + 1, s = gram(tp.id);
   main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:6px"><span></span><button class="btn ghost sm" id="back" type="button">← all topics</button></div>' +
-    T.hero({ title: esc(tp.title), extra: '<p style="margin:14px 0 0">' + esc(tp.lead || '') + '</p><div class="row" style="margin-top:20px"><button class="btn" id="prac" type="button">exercises · ' + tp.ex.length + '</button>' + (s.n ? '<span class="muted small">best ' + (s.best || 0) + '%</span>' : '') + '</div>' }) +
+    T.hero({ title: esc(tp.title), extra: '<div class="row" style="margin-top:4px"><button class="btn" id="prac" type="button">exercises · ' + tp.ex.length + '</button>' + (s.n ? T.pctHTML(s.best || 0) : '') + '</div>' + (tp.lead ? '<p class="lead2" id="lead" style="margin:6px 0 0">' + esc(tp.lead) + '</p><button type="button" class="lnk" id="leadmore" aria-expanded="false" hidden>more</button>' : '') }) +
     tp.sec.map((x, i) => '<section style="margin:0 0 30px"><div class="bar ' + ['r', 'b', 'y'][i % 3] + '" style="width:64px"></div><h2 class="disp">' + esc(x[0]) + '</h2><p style="margin-top:12px;font-size:18px">' + esc(x[1]) + '</p>' +
       (x[2] && x[2].length ? '<div class="list" style="margin-top:12px">' + x[2].map(e => '<div class="li"><div class="tx"><div class="en"><b>' + esc(e[0]) + '</b></div><div class="ru">' + esc(e[1]) + '</div></div>' + T.sayBtn(e[0], '') + '</div>').join('') + '</div>' : '') + '</section>').join('') +
     (tp.traps && tp.traps.length ? '<section class="card"><p class="kicker">traps</p><div>' + tp.traps.map(t => '<div class="edit"><div class="w"><del>' + esc(t[0]) + '</del> → <ins>' + esc(t[1]) + '</ins></div><div class="why">' + esc(t[2]) + '</div></div>').join('') + '</div></section>' : '') +
@@ -63,6 +75,8 @@ function topicPage(main, tp) {
   T.$$('[data-drill]', main).forEach(b => b.addEventListener('click', () => T.start('drills', { set: b.dataset.drill })));
   const back = { label: tp.title, go: () => topicPage(main, tp) };
   $('#back', main).addEventListener('click', () => home(main));
+  const lead = $('#lead', main), lm = $('#leadmore', main);
+  if (lead && lm) { lm.hidden = lead.scrollHeight <= lead.clientHeight + 1; lm.addEventListener('click', () => { const o = lead.classList.toggle('open'); lm.textContent = o ? 'less' : 'more'; lm.setAttribute('aria-expanded', String(o)); }); }
   const go = () => runEx(main, T.shuffle(tp.ex).map(ex => ({ ex, topic: tp.id })), { title: tp.title, back, topic: tp.id });
   $('#prac', main).addEventListener('click', go); $('#prac2', main).addEventListener('click', go);
   $('#more', main).addEventListener('click', e => moreEx(main, tp, back, e.currentTarget));
@@ -90,7 +104,7 @@ function runEx(main, items, opts) {
     h += '<div id="out" style="margin-top:8px"></div></div>';
     stage.innerHTML = h;
     let box = null, done = false;
-    if (kind === 'fix' || kind === 'tr') { box = T.answerBox($('#ab', stage), { onEnter: () => check(false), placeholder: kind === 'fix' ? 'Corrected sentence' : 'Your translation' }); if (kind === 'fix') box.text = ex[1]; }
+    if (kind === 'fix' || kind === 'tr') { box = T.answerBox($('#ab', stage), { onEnter: () => check(false), placeholder: kind === 'fix' ? 'corrected sentence' : 'your translation' }); if (kind === 'fix') box.text = ex[1]; }
     if (kind === 'gap') { const gi = $('#gi', stage); gi.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(false); } }); if (!window.matchMedia('(pointer:coarse)').matches) gi.focus(); }
     if (kind === 'mc') {
       $('.opts', stage).addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b && !done) check(false, +b.dataset.o); });
@@ -146,11 +160,11 @@ function runEx(main, items, opts) {
       }
       const V = { correct: ['good', '✓ correct'], minor: ['mid', '≈ almost'], wrong: ['bad', '✗ wrong'], skip: ['bad', 'answer'] }[verdict];
       let o = '<div class="verdict ' + V[0] + '">' + V[1] + '</div>' + T.typoHTML(fixes) + T.synHTML(syn);
-      if (kind === 'gap' && verdict !== 'correct') o += '<p class="answer">Correct: <b>' + esc(right) + '</b></p>';
+      if (kind === 'gap' && verdict !== 'correct') o += '<p class="answer">Правильно: <b>' + esc(right) + '</b></p>';
       if ((kind === 'fix' || kind === 'tr') && verdict !== 'correct') o += (user && verdict !== 'skip' ? '<p class="answer">' + T.diffHTML(user, right) + '</p>' : '') + '<p class="answer"><b>' + esc(right) + '</b></p>';
       if (note) o += '<div class="note">' + esc(note) + '</div>';
       if (why) o += '<p style="margin-top:8px">' + esc(why) + '</p>';
-      o += '<div class="row" style="margin-top:12px">' + T.sayBtn(rightS || right, 'Listen') + '<button class="btn" type="button" id="nx">next</button></div>';
+      o += '<div class="row" style="margin-top:12px">' + T.sayBtn(rightS || right, 'listen') + '<button class="btn" type="button" id="nx">next</button></div>';
       const out = $('#out', stage); out.innerHTML = o;
       const next = () => { i++; show(); };
       $('#nx', out).addEventListener('click', next); $('#nx', out).focus({ preventScroll: true });
@@ -173,7 +187,7 @@ function runEx(main, items, opts) {
     T.log('grammar'); if (opts.topic) { const tp = (T.grammar || []).find(g => g.id === opts.topic); T.logResult('grammar', opts.topic, tp ? tp.title : opts.title, pct, res.length); }
     const wrong = res.filter(r => r.verdict !== 'correct');
     window.scrollTo(0, 0);
-    main.innerHTML = T.hero({ title: pct + '% · ' + (pct >= 85 ? 'great' : pct >= 60 ? 'good' : 'keep practicing'), extra: '<p class="muted" style="margin:10px 0 0">' + esc(opts.title) + '</p>' }) +
+    main.innerHTML = T.hero({ title: T.pctHTML(pct, 'big'), extra: '<p class="muted" style="margin:10px 0 0">' + esc(opts.title) + (pct >= 85 ? ' · great' : pct >= 60 ? ' · good' : ' · keep practicing') + '</p>' }) +
       (wrong.length ? '<p class="kicker">mistakes</p><div class="list">' + wrong.map(r => { const ex = r.it.ex; return '<div class="li"><div class="tx"><div class="en">' + esc(ex[0] === 'tr' ? ex[1] : ex[0] === 'mc' ? fill(ex[1], ex[2][ex[3]]) : ex[0] === 'gap' ? fill(ex[1], ex[2][0]) : ex[2][0]) + '</div>' + (opts.diag || opts.mixed ? '<div class="ru">' + esc((T.topicById[r.it.topic] || {}).title || '') + '</div>' : '') + '</div></div>'; }).join('') + '</div>' : '') +
       '<div class="row" style="margin-top:22px">' + (opts.topic ? '<button class="btn" id="again" type="button">again</button>' : '') + '<button class="btn" id="bk" type="button">' + esc(opts.back.label) + '</button>' + (opts.back.label === 'all topics' ? '' : '<button class="btn ghost" id="all" type="button">all topics</button>') + '</div>';
     const a = $('#again', main); if (a) a.addEventListener('click', () => runEx(main, T.shuffle(items), opts));

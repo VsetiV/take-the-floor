@@ -19,23 +19,22 @@ function pickSet(grp, n) {
 }
 
 function home(main, st) {
-  st = st || { grp: T.set().focus === 'gen' ? 'talk' : 'disc' };
-  const cnt = g => pool(g).length;
-  main.innerHTML = T.hero({ title: 'chunks' }) +
-    '<section class="card y"><p class="kicker">step 1 · build the phrase</p>' +
-    '<div class="chips" id="grp">' + GROUPS.map(g => '<button type="button" class="chip" data-g="' + g[0] + '" aria-pressed="' + (g[0] === st.grp) + '">' + esc(g[1]) + ' · ' + cnt(g[0]) + '</button>').join('') + '</div>' +
-    '<div class="row" style="margin-top:16px"><button class="btn" id="go" type="button">start</button></div></section>' +
-    '<section class="card r"><p class="kicker">step 2 · monologue with chunks</p><div class="row"><button class="btn" id="mono" type="button">monologue</button></div></section>';
-  $('#grp', main).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; st.grp = b.dataset.g; home(main, st); });
-  $('#go', main).addEventListener('click', () => run(main, pickSet(st.grp, 8), st));
-  $('#mono', main).addEventListener('click', () => mono(main, null, st));
+  main = T.root(main);
+  st = st || { grp: T.set().focus === 'gen' ? 'talk' : 'disc', open: false };
+  const cnt = g => pool(g).length, gname = () => GROUPS.find(g => g[0] === st.grp)[1];
+  const sh = T.setupShell(main, { title: 'chunks', line: gname() + ' · 8 phrases', open: st.open, onToggle: v => { st.open = v; },
+    body: '<p class="kicker">phrases</p><div class="chips" id="grp">' + GROUPS.map(g => '<button type="button" class="chip" data-g="' + g[0] + '" aria-pressed="' + (g[0] === st.grp) + '">' + esc(g[1]) + ' · ' + cnt(g[0]) + '</button>').join('') + '</div>' +
+      '<p class="kicker">another drill</p><div><button class="btn ghost sm" id="mono" type="button">monologue with chunks</button></div>' });
+  $('#grp', main).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; st.grp = b.dataset.g; sh.setLine(gname() + ' · 8 phrases'); T.$$('#grp .chip', main).forEach(x => x.setAttribute('aria-pressed', String(x === b))); run(sh.host, pickSet(st.grp, 8), st); });
+  $('#mono', main).addEventListener('click', () => { sh.setOpen(false); mono(sh.host, null, st); window.scrollTo(0, 0); });
+  run(sh.host, pickSet(st.grp, 8), st);
 }
 
 function run(main, list, st) {
-  if (!list.length) { T.toast('No phrases here yet.'); return home(main, st); }
+  if (!list.length) { if (main.id === 'run') { main.innerHTML = '<div class="empty">no phrases here yet</div>'; return; } T.toast('No phrases here yet.'); return home(T.root(main), st); }
   let i = 0; const res = [];
   window.scrollTo(0, 0);
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:10px"><p class="kicker" style="margin:0">Chunks · <span id="cnt"></span></p><button class="btn ghost sm" id="quit" type="button">finish</button></div><div class="prog"><i id="pg"></i></div><div id="stage"></div>';
+  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:10px"><p class="kicker" style="margin:0">chunks · <span id="cnt"></span></p><button class="btn ghost sm" id="quit" type="button">finish</button></div><div class="prog"><i id="pg"></i></div><div id="stage"></div>';
   $('#quit', main).addEventListener('click', finish);
   const stage = $('#stage', main);
   show();
@@ -66,10 +65,10 @@ function run(main, list, st) {
       draw();
       T.keyFn = e => { if (e.key === 'Enter' && !over) { e.preventDefault(); check(false); } };
     } else if (fmt === 'recall') {
-      box = T.answerBox($('#ab', stage), { placeholder: 'Type or say the whole phrase in English', onEnter: () => check(false) });
+      box = T.answerBox($('#ab', stage), { placeholder: 'type or say the whole phrase in english', onEnter: () => check(false) });
       T.keyFn = null;
     } else {
-      box = T.answerBox($('#ab', stage), { placeholder: 'Finish in English', onEnter: () => check(false) });
+      box = T.answerBox($('#ab', stage), { placeholder: 'finish in english', onEnter: () => check(false) });
       T.keyFn = null;
     }
     $('#chk', stage).addEventListener('click', () => check(false));
@@ -124,9 +123,9 @@ function run(main, list, st) {
 
   function finish() {
     T.keyFn = null;
-    if (!res.length) return home(main, st);
+    if (!res.length) return home(T.root(main), st);
     const ok = res.filter(x => x.ok && !x.hinted).length;
-    main.innerHTML = T.hero({ title: ok + ' of ' + res.length + ' first try' }) +
+    main.innerHTML = T.hero({ title: T.pctHTML(Math.round(ok / res.length * 100), 'big'), extra: '<p class="muted" style="margin:10px 0 0">' + ok + ' of ' + res.length + ' first try</p>' }) +
       '<div class="list">' + res.map(x => '<div class="li"><span class="dot ' + (x.ok && !x.hinted ? 'done' : x.ok ? 'y' : 'r') + '" style="width:30px;height:30px;font-size:13px">' + (x.ok ? '✓' : '✗') + '</span><div class="tx"><div class="en"><b>' + esc(x.p[2]) + '</b></div><div class="ru">' + esc(x.p[3]) + '</div></div>' + T.sayBtn(T.chunkCore(x.p[2]), '') + '</div>').join('') + '</div>' +
       '<div class="row" style="margin-top:22px"><button class="btn" id="mono" type="button">monologue with these</button><button class="btn" id="more" type="button">8 more</button><a class="btn ghost" href="#today">back to plan</a></div>';
     $('#more', main).addEventListener('click', () => run(main, pickSet(st.grp, 8), st));
@@ -140,16 +139,16 @@ function mono(main, qid, st, given) {
   const qs = T.byDomain(T.questions || [], T.set().domain || '');
   const done = {}; T.attemptsList('chunkmono').forEach(a => { done[a.task] = 1; });
   const q = (qid && (T.questions || []).find(x => x[0] === qid)) || T.pickFresh(qs.length ? qs : T.questions, x => done[x[0]]);
-  if (!q) return home(main, st);
+  if (!q) return home(T.root(main), st);
   let ch = (given || []).filter(Boolean);
   if (ch.length < 3) {
     const cats = MONO[T.isG(q) ? 'g' : 'pol'];
     T.shuffle(cats).forEach(c => { if (ch.length >= 3) return; const o = (T.phrases || []).filter(p => p[1] === c && usable(p) && ch.indexOf(p) < 0); if (o.length) ch.push(T.pick(o)); });
   }
-  const back = () => home(main, st || {});
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">Chunks · monologue</p><button class="btn ghost sm" id="back" type="button">← chunks</button></div>' +
+  const back = () => home(T.root(main), st || {});
+  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">chunks · monologue</p><button class="btn ghost sm" id="back" type="button">← chunks</button></div>' +
     '<div class="stage r rise"><p class="prompt" lang="en">' + esc(q[1]) + '</p><div class="row">' + T.sayBtn(q[1], 'listen') + '</div>' +
-    '<p class="kicker" style="margin-top:14px">Use all three chunks</p><div class="list chunks" id="chl"></div></div><div id="sb"></div>' +
+    '<p class="kicker" style="margin-top:14px">use all three chunks</p><div class="list chunks" id="chl"></div></div><div id="sb"></div>' +
     '<div class="row" style="margin-top:14px"><button class="btn" id="done" type="button">done, check chunks</button></div><div id="res"></div>';
   $('#back', main).addEventListener('click', back);
   const chl = $('#chl', main);

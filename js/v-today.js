@@ -30,7 +30,8 @@ function sprintTopic() {
   const t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const recent = T.attemptsList('speak').filter(a => a.sub !== 'sprint' && a.created > Date.now() - 7 * 864e5 && a.created < t0.getTime() && a.title).pop();
   if (recent) return { id: 'sp-' + recent.task, prompt: recent.title, familiar: true };
-  const qs = T.byDomain(T.questions || [], T.set().domain || ''), q = qs.length ? qs[T.todayNum() % qs.length] : null;
+  const qs0 = T.byDomain(T.questions || [], T.set().domain || ''), wt = T.weekTopic && T.weekTopic(), onT = wt ? qs0.filter(x => T.onTopic(wt, x)) : [];
+  const qs = onT.length ? onT : qs0, q = qs.length ? qs[T.todayNum() % qs.length] : null;
   return q ? { id: 'sp-' + q[0], prompt: q[1] } : null;
 }
 function agenda() {
@@ -43,13 +44,13 @@ function agenda() {
   const nI = m >= 45 ? 10 : 6;
   const interp = { s: 'lang', t: 'interpreting', d: nI + ' фраз с русского на английский: подсказка, вторая попытка', min: Math.round(nI * 0.7), ok: (c.interpret || 0) >= nI, go: () => T.start('interpret', { n: nI }), col: 'r' };
   const chunks = { s: 'lang', t: 'chunks', d: '8 фраз: собрать из слов и закончить по началу', min: 5, ok: (c.chunks || 0) >= 8, go: () => T.start('chunks', { grp: s.focus === 'gen' ? 'talk' : 'disc' }), col: 'y' };
-  const read = { s: 'in', t: 'article of the day', d: 'Статья по уровню: чтение, новые слова, пересказ за минуту', min: m >= 45 ? 8 : 6, ok: (c.read || 0) >= 1, key: 'read', go: () => { const p = T.readingOfDay ? T.readingOfDay() : {}; T.go(p && p.a ? 'texts/' + encodeURIComponent(p.a.id) : 'texts'); }, col: 'y' };
+  const read = { s: 'in', t: 'article of the day', d: 'Статья по уровню: чтение, новые слова, пересказ за минуту', min: m >= 45 ? 8 : 6, ok: (c.read || 0) >= 1, key: 'read', go: () => { const open = p => T.go(p && p.a ? 'texts/' + encodeURIComponent(p.a.id) : 'texts'); (T.pickReading ? T.pickReading() : Promise.resolve({})).then(open, () => open({})); }, col: 'y' };
   const tid = T.pickText(), tx = T.textById[tid];
   const shadow = tx ? { s: 'flu', t: 'shadowing', d: '«' + tx.title + '»: повтор за диктором и пересказ', min: 6, ok: (c.shadow || 0) >= 1, go: () => T.start('shadow', { text: tid }), col: 'y' } : null;
   const sp = sprintTopic();
-  const sprint = sp ? { s: 'flu', t: 'fluency 4/3/2', d: (sp.familiar ? 'Знакомая тема' : 'Тема') + ' три раза подряд: 2, 1,5 и 1 минута, каждый раз быстрее', min: 6, ok: (c.sprint || 0) >= 1, go: () => T.start('speak', { sprint: sp, short: true }), col: 'r' } : null;
+  const sprint = sp ? { s: 'flu', t: 'fast speaking', suf: '4/3/2', d: 'одна речь три раза: за 2, 1,5 и 1 минуту, каждый раз быстрее', min: 6, ok: (c.sprint || 0) >= 1, go: () => T.start('speak', { sprint: sp, short: true }), col: 'r' } : null;
   const sk = m >= 45 ? (odd ? 'long' : 'uni') : m >= 30 ? ['debate', 'long', 'uni'][dn0 % 3] : 'q';
-  const speak = { s: 'out', t: 'speaking', d: { q: 'Вопрос: подготовка, ответ 45 секунд, образец, повтор', long: 'Монолог: подготовка, две минуты рассказа, образец, повтор', debate: 'Дебаты: 90 секунд за или против, образец, повтор', uni: 'Вузовский формат: брифинг, объяснение или ответ на вопрос за минуту, затем повтор' }[sk], min: m >= 30 ? 8 : 6, ok: (c.speak || 0) >= 1, go: () => sk === 'uni' ? T.start('speak', { uni: 'day' }) : T.start('speak', { kind: sk }), col: 'r' };
+  const speak = { s: 'out', t: 'speaking', d: { q: 'Вопрос: подготовка, ответ 45 секунд, образец, повтор', long: 'Монолог: подготовка, две минуты рассказа, образец, повтор', debate: 'Дебаты: 90 секунд за или против, образец, повтор', uni: 'Вузовский формат: брифинг, объяснение или ответ на вопрос за минуту, затем повтор' }[sk], min: m >= 30 ? 8 : 6, ok: (c.speak || 0) >= 1, go: () => sk === 'uni' ? T.start('speak', { uni: 'day' }) : T.start('speak', { kind: sk, week: true }), col: 'r' };
   const wt = T.weakTopic && T.weakTopic();
   const gItem = wt ? { s: 'lang', t: 'grammar', sub: wt && wt.title, d: wt.title + ': правило, ловушки, упражнения', min: 6, ok: (c.grammar || 0) >= 1, go: () => T.start('grammar', { topic: wt.id }), col: 'b' } : null;
   const wItem = { s: 'out', t: 'writing', d: 'Абзац на 80–130 слов: разбор, сами исправляете, новая версия', min: 12, ok: (c.write || 0) >= 1, go: () => T.start('write', { kind: 'para' }), col: 'y' };
@@ -93,9 +94,9 @@ function agenda() {
 function strandsHTML() {
   const wk = T.strandMinutes(7), tot = T.STRAND_KEYS.reduce((n, k) => n + wk[k], 0), max = Math.max(1, ...T.STRAND_KEYS.map(k => wk[k]));
   const weak = T.STRAND_KEYS.slice().sort((a, b) => wk[a] - wk[b])[0];
-  const EN = { in: ['input', 'reading and listening'], out: ['output', 'speaking and writing'], lang: ['language', 'words, grammar, mistakes'], flu: ['fluency', 'familiar, but faster'] };
+  const EN = { in: ['reading'], out: ['speaking'], lang: ['language'], flu: ['fluency'] };
   return '<section class="strands" aria-label="Balance this week"><p class="kicker">last 7 days</p>' +
-    T.STRAND_KEYS.map(k => '<div class="hbar"><span><b>' + esc(EN[k][0]) + '</b> <small class="muted">' + esc(EN[k][1]) + '</small></span><span class="tr"><i class="s-' + k + '" style="width:' + Math.round(wk[k] / max * 100) + '%"></i></span><b>' + wk[k] + '′</b></div>').join('') +
+    T.STRAND_KEYS.map(k => '<div class="hbar"><span><b>' + esc(EN[k][0]) + '</b></span><span class="tr"><i class="s-' + k + '" style="width:' + Math.round(wk[k] / max * 100) + '%"></i></span><b>' + wk[k] + '′</b></div>').join('') +
     (tot >= 30 && wk[weak] / tot < 0.15 ? '<p class="small muted" style="margin:8px 0 0">Least this week: ' + esc(EN[weak][0]) + ', ' + wk[weak] + ' min.</p>' : '') + '</section>';
 }
 T.strandsHTML = strandsHTML;
@@ -117,12 +118,15 @@ function todayView(main) {
   const items = agenda(), done = items.filter(x => x.ok).length, cur = T.session && T.session.cur();
   const all = done === items.length, left = items.filter(x => !x.ok).reduce((a, x) => a + x.min, 0), total = items.reduce((a, x) => a + x.min, 0);
   const label = cur || (done && !all) ? 'continue' : all ? 'once more' : 'start';
-  const d = new Date();
+  const d = new Date(), st = T.streak(), wt = T.weekTopic && T.weekTopic();
   main.innerHTML = '<section class="home">' + T.hero({ title: 'today' }) +
-    '<p class="home-meta tnum">' + DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' &nbsp; ' + (all ? 'plan done' : (done ? left + ' of ' + total : total) + ' min') + '</p>' +
-    '<ol class="agenda" id="ag">' + items.map((x, i) => '<li class="it' + (x.ok ? ' ok' : '') + (cur && cur.keys[cur.i] === x.t ? ' now' : '') + '"><button type="button" data-i="' + i + '"><span class="n tnum">' + (i < 9 ? '0' : '') + (i + 1) + '</span><span class="tx">' + esc(x.t) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><span class="mn">' + x.min + ' min</span></button></li>').join('') + '</ol>' +
+    (wt ? '<p class="home-meta" style="margin-bottom:4px">week: ' + esc(wt.name) + '</p>' : '') +
+    '<p class="home-meta tnum">' + DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + '<span class="sep" aria-hidden="true">·</span>' + (all ? 'plan done' : (done ? left + ' of ' + total : total) + ' min') + (st > 0 ? '<span class="sep" aria-hidden="true">·</span><b class="tnum" role="img" aria-label="' + st + ' ' + (st === 1 ? 'day' : 'days') + ' in a row">' + st + '</b>' : '') + '</p>' +
+    '<ol class="agenda" id="ag">' + items.map((x, i) => '<li class="it' + (x.ok ? ' ok' : '') + (cur && cur.keys[cur.i] === x.t ? ' now' : '') + '"><button type="button" data-i="' + i + '"><span class="n tnum">' + (i < 9 ? '0' : '') + (i + 1) + '</span><span class="tx">' + esc(x.t) + (x.suf ? ' <span class="suf">' + esc(x.suf) + '</span>' : '') + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><span class="mn"' + (x.ok ? ' aria-label="done"' : '') + '>' + (x.ok ? '✓' : x.min + ' min') + '</span></button></li>').join('') + '</ol>' +
     '<div id="defq"></div><div id="notes"></div></section>' +
     '<div class="dock"><button class="go" id="go" type="button">' + label + '</button></div>';
+  /* the sunrise rises with the plan: low in the morning, fully up when the plan is done */
+  if (T.setSun) T.setSun(items.length ? 0.12 + 0.88 * done / items.length : 0.35);
   $('#go', main).addEventListener('click', () => T.session.start());
   $('#ag', main).addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) items[+b.dataset.i].go(); });
   /* deferred tasks: one compact line */
@@ -163,6 +167,7 @@ function prefsView(main) {
     '<p class="small muted" style="margin:6px 0 0">' + T.aiUsed() + ' of ' + T.aiLimit() + ' requests today, model ' + esc(T.modelName()) + '</p></section>' +
     '<section style="margin-bottom:30px"><h2 class="disp">voice</h2>' +
     row('speak answers automatically', '', sw('autoSpeak', s.autoSpeak, 'speak answers automatically')) +
+    row('vibration on taps', '', sw('haptics', s.haptics !== false, 'vibration on taps')) +
     (tts ? row('Claude voice', '', seg('voice', [['', 'auto'], ['buttery', 'Buttery'], ['airy', 'Airy'], ['glassy', 'Glassy'], ['rounded', 'Rounded']], s.voice)) : row('accent', '', seg('accent', [['en-GB', 'British'], ['en-US', 'American']], s.accent))) +
     row('speech speed', '', seg('rate', [[0.8, '0.8×'], [0.9, '0.9×'], [0.95, '0.95×'], [1, '1×'], [1.1, '1.1×']], s.rate)) +
     '<div class="row" style="margin-top:12px"><button class="btn ghost sm" type="button" id="test">' + T.icon.play + ' test voice</button></div></section>' +

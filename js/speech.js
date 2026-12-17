@@ -16,9 +16,9 @@ const LS = 'take-the-floor.stt';
 const CACHE = 'transformers-cache';
 
 T.STT_MODELS = {
-  'whisper-base': { key: 'whisper-base', id: 'onnx-community/whisper-base.en', kind: 'whisper', name: 'Whisper Base', size: '≈ 105 mb', note: 'Recommended' },
-  'moonshine-base': { key: 'moonshine-base', id: 'onnx-community/moonshine-base-ONNX', kind: 'moonshine', name: 'Moonshine Base', size: '≈ 90 mb', note: 'Fast' },
-  'whisper-small': { key: 'whisper-small', id: 'onnx-community/whisper-small.en', kind: 'whisper', name: 'Whisper Small', size: '≈ 280 mb', note: 'Accurate, for computers' }
+  'whisper-base': { key: 'whisper-base', id: 'onnx-community/whisper-base.en', kind: 'whisper', name: 'Whisper Base', size: '≈ 105 mb', note: 'recommended' },
+  'moonshine-base': { key: 'moonshine-base', id: 'onnx-community/moonshine-base-ONNX', kind: 'moonshine', name: 'Moonshine Base', size: '≈ 90 mb', note: 'fast' },
+  'whisper-small': { key: 'whisper-small', id: 'onnx-community/whisper-small.en', kind: 'whisper', name: 'Whisper Small', size: '≈ 280 mb', note: 'accurate, for computers' }
 };
 
 const ua = navigator.userAgent || '';

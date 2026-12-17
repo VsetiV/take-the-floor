@@ -27,7 +27,7 @@ T.on('cap', n => {
 function iconPNG() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const x = c.getContext('2d');
-  x.fillStyle = '#EFE7D6'; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = '#F0E6CF'; x.fillRect(0, 0, 256, 256);
   x.fillStyle = '#1E4FA3'; x.fillRect(26, 0, 44, 154);
   x.fillStyle = '#E9B32A'; x.fillRect(0, 192, 115, 64);
   x.fillStyle = '#C8352A'; x.beginPath(); x.arc(166, 154, 77, 0, Math.PI * 2); x.fill();

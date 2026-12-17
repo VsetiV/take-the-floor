@@ -98,7 +98,7 @@ function talk(main, tp, saved) {
   if (!saved) say(opener(tp));
   if (!T.aiReady()) inp.insertAdjacentHTML('beforebegin', '<div class="note b">' + esc(T.aiBlockMsg()) + (!T.inClaude && T.aiBlock() === 'no_key' ? '<div class="row" style="margin-top:8px"><a class="btn sm" href="#ai">connect for free</a></div>' : '') + '</div>');
   const dinfo = { id: 'aitalk:' + tp.id, view: 'aitalk', ref: { topic: tp.id }, title: 'AI talk: ' + (tp.en || 'free talk'), then: () => { if (abort) abort.abort(); T.stopSpeak(); save(); home(main); window.scrollTo(0, 0); } };
-  const box = T.answerBox(inp, { placeholder: 'Say or type your reply in English', onEnter: send, autofocus: false, defer: dinfo,
+  const box = T.answerBox(inp, { placeholder: 'say or type your reply in english', onEnter: send, autofocus: false, defer: dinfo,
     /* by voice: the reply goes as soon as recognition has finished */
     onSpoken: () => setTimeout(() => { const d = T.cap.dictation; if (!busy && !ended && !(d && d.active())) send(); }, 60) });
   const sendRow = document.createElement('div'); sendRow.className = 'row'; sendRow.style.marginTop = '10px';

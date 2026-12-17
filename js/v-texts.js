@@ -51,22 +51,61 @@ function markRead(it) {
 const minutes = w => Math.max(1, Math.round((w || 0) / 170));
 const fmtDay = s => { const p = String(s || '').split('-'); return p.length === 3 ? (+p[2]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] : ''; };
 
-/* the reading of the day: from the daily job when it ran today, otherwise picked once a day here */
+/* the reading of the day: the article whose share of known words is >= 80% (closest to ~90%, this week's topic first);
+   chosen once a day by T.pickReading (async: it needs the full texts), T.readingOfDay only reads the saved choice */
+const KNOWN_MIN = 0.8, KNOWN_BEST = 0.9;
+function plainText(html) { return String(html || '').replace(/<[^>]+>/g, ' ').replace(/&#?\w+;/g, ' '); }
+/* share of known words in running text: words in T.S.wk, words with cards and the first 2000 NGSL words; names are skipped */
+const FUNC = {}; ('the a an of in on at to for from by with without about into over under between through during against among and or but nor so yet if than that which who whom whose what when where why how while because although though as is are was were be been being am do does did done have has had having will would can could shall should may might must not no yes it its he him his she her they them their we us our you your i me my this these those there here then also very too just only more most much many some any all each both other another such own same up down out off again once now new one two three first second last s t d ll re ve m don didn doesn isn wasn aren weren hasn haven hadn won wouldn couldn shouldn').split(' ').forEach(w => { FUNC[w] = 1; });
+T.knownShare = function (text) {
+  const toks = String(text).match(/[A-Za-z][A-Za-z'’-]*/g) || [], lower = {}, memo = {};
+  toks.forEach(t => { if (/^[a-z]/.test(t)) lower[t] = 1; });
+  let n = 0, k = 0;
+  toks.forEach(tok => {
+    if (/^[A-Z]/.test(tok) && !lower[tok.toLowerCase()]) return;
+    n++;
+    const key = tok.toLowerCase(); let ok = memo[key];
+    if (ok === undefined && FUNC[key]) ok = memo[key] = true;
+    if (ok === undefined) { const w = T.lookupWord(tok); ok = memo[key] = !!(w && ((T.S.wk || {})[w[0]] || T.S.cards['wd:' + w[0]] || (w[3] === 'ngsl' && w[4] <= 2000))); }
+    if (ok) k++;
+  });
+  return n ? k / n : 0;
+};
 T.readingOfDay = function (L) {
   L = L || lib; if (!L || !L.items.length) return {};
   const byId = id => L.items.find(x => x.id === id), d = (L.days || {})[T.today()];
-  let a = d && byId(d.a), r = d && byId(d.r);
+  const saved = T.set().artDay || {}, sv = saved.d === T.today() ? saved : {};
+  let a = sv.lv && byId(sv.a), r = (d && byId(d.r)) || byId(sv.r);
   if (!a || !r) {
-    const saved = T.set().artDay || {};
-    if (saved.d === T.today()) { a = a || byId(saved.a); r = r || byId(saved.r); }
-    if (!a || !r) {
-      const fresh = (kind, best) => L.items.filter(x => (kind === 'abstract') === (x.kind === 'abstract') && !isRead(x.id)).sort((x, y) => String(y.date).localeCompare(String(x.date)) || Math.abs(x.words - best) - Math.abs(y.words - best))[0];
-      a = a || fresh('article', 950) || L.items.find(x => x.kind !== 'abstract');
-      r = r || fresh('abstract', 200) || L.items.find(x => x.kind === 'abstract');
-      if (!d) T.saveSettings({ artDay: { d: T.today(), a: a && a.id, r: r && r.id } });
-    }
+    const fresh = (kind, best) => L.items.filter(x => (kind === 'abstract') === (x.kind === 'abstract') && !isRead(x.id)).sort((x, y) => String(y.date).localeCompare(String(x.date)) || Math.abs(x.words - best) - Math.abs(y.words - best))[0];
+    a = a || byId(sv.a) || (d && byId(d.a)) || fresh('article', 950) || L.items.find(x => x.kind !== 'abstract');
+    r = r || fresh('abstract', 200) || L.items.find(x => x.kind === 'abstract');
   }
-  return { a, r };
+  return { a, r, pct: sv.lv && sv.a === (a && a.id) ? sv.pct : null };
+};
+let pickP = null;
+T.pickReading = function (L) {
+  if (pickP) return pickP;
+  pickP = (async () => {
+    L = L || await loadLib();
+    const saved = T.set().artDay || {};
+    if (saved.d === T.today() && saved.lv && L.items.some(x => x.id === saved.a)) return T.readingOfDay(L);
+    const topic = T.weekTopic ? T.weekTopic() : null;
+    const cands = L.items.filter(x => x.kind !== 'abstract' && !isRead(x.id)).sort((x, y) => String(y.date).localeCompare(String(x.date))).slice(0, 16);
+    const full = (await Promise.all(cands.map(x => getArticle(x.id).catch(() => null)))).filter(Boolean);
+    const sc = full.map(x => ({ it: x, p: T.knownShare(x.title + '. ' + plainText(x.html)), on: !!(topic && T.onTopic(topic, x)) }));
+    const ok = sc.filter(x => x.p >= KNOWN_MIN), dist = x => Math.abs(x.p - KNOWN_BEST);
+    let pool = ok.filter(x => x.on); if (!pool.length) pool = ok;
+    let best = pool.sort((x, y) => dist(x) - dist(y))[0];
+    if (!best) best = sc.sort((x, y) => y.p - x.p)[0]; /* nothing reaches 80%: the easiest one */
+    const p = T.readingOfDay(L);
+    if (best) {
+      const rid = p.r && p.r.id;
+      T.saveSettings({ artDay: { d: T.today(), a: best.it.id, r: rid, lv: 1, pct: Math.round(best.p * 100) } });
+    } else if (p.a) T.saveSettings({ artDay: { d: T.today(), a: p.a.id, r: p.r && p.r.id } });
+    return T.readingOfDay(L);
+  })().finally(() => { pickP = null; });
+  return pickP;
 };
 
 /* ---------- safe HTML: the text and its structure only ---------- */
@@ -185,21 +224,21 @@ function listView(main) {
   $('#hd', main).innerHTML = T.hero({ title: 'texts' });
   $('#day', main).innerHTML = '<p class="muted">Loading…</p>';
   own();
-  loadLib().then(L => { if (!main.isConnected) return; day(L); more(L); lic(L); });
+  loadLib().then(L => T.pickReading(L).catch(() => null).then(() => { if (!main.isConnected) return; day(L); more(L); lic(L); }));
 
-  function card(it, kind) {
+  function card(it, kind, pct) {
     if (!it) return '';
     const done = isRead(it.id), ab = it.kind === 'abstract';
     return '<article class="card ' + (ab ? 'b' : 'r') + ' artcard rise"><p class="kicker" style="margin:0 0 8px">' + (kind === 'a' ? 'Article of the day' : 'Research of the day') + ' · ' + esc(ab ? (it.journal || it.feed || 'research') : it.source) + '</p>' +
       '<h2 class="disp" lang="en" style="font-size:clamp(22px,3.4vw,34px);margin:0 0 10px;word-break:break-word">' + esc(it.title) + '</h2>' + (it.dek ? '<p lang="en" style="margin:0 0 10px;color:var(--body)">' + esc(it.dek) + '</p>' : '') +
-      '<p class="small muted" style="margin:0 0 14px">' + esc(byline(it, true)) + ' · ' + fmtDay(it.date) + ' · ≈' + minutes(it.words) + ' min · ' + it.words + ' ' + (it.words === 1 ? 'word' : 'words') + '</p>' +
+      '<p class="small muted" style="margin:0 0 14px">' + esc(byline(it, true)) + ' · ' + fmtDay(it.date) + ' · ≈' + minutes(it.words) + ' min · ' + it.words + ' ' + (it.words === 1 ? 'word' : 'words') + (pct ? ' · ' + pct + '% known words' : '') + '</p>' +
       '<div class="row"><a class="btn ' + (kind === 'a' ? 'red' : 'blue') + '" href="#texts/' + encodeURIComponent(it.id) + '">' + (done ? 'open again' : 'read') + '</a>' + (done ? '<span class="tag o">read ✓</span>' : '') + '</div></article>';
   }
   function day(L) {
     const D = $('#day', main); D.style.minHeight = '';
     if (L.none) { D.innerHTML = '<div class="note r">Articles failed to load. Check your connection.</div>'; return; }
     const p = T.readingOfDay(L);
-    D.innerHTML = card(p.a, 'a') + card(p.r, 'r');
+    D.innerHTML = card(p.a, 'a', p.pct) + card(p.r, 'r');
   }
   function more(L) {
     const p = T.readingOfDay(L), skip = [p.a && p.a.id, p.r && p.r.id];
@@ -212,7 +251,7 @@ function listView(main) {
       [['all', 'all'], ['unread', 'unread'], ['article', 'articles'], ['abstract', 'research']].map(f => '<button type="button" class="chip" data-f="' + f[0] + '" aria-pressed="' + (f[0] === st.f) + '">' + f[1] + '&nbsp;<small>' + cnt[f[0]] + '</small></button>').join('') + '</div>' +
       '<div class="list" style="margin-top:12px">' + v.slice(0, st.n).map(x => '<a class="li tile" style="text-decoration:none" href="#texts/' + encodeURIComponent(x.id) + '"><span class="tx"><b lang="en">' + esc(x.title) + '</b><br><span class="small muted">' +
         esc(x.kind === 'abstract' ? (x.journal || x.feed || 'Research') : x.source + (x.feed ? ' · ' + x.feed : '')) + ' · ' + fmtDay(x.date) + ' · ≈' + minutes(x.words) + ' min</span></span>' +
-        '<span style="flex:none">' + (isRead(x.id) ? '<span class="tag o">✓</span>' : x.kind === 'abstract' ? '<span class="tag b">research</span>' : '') + '</span></a>').join('') + '</div>' +
+        '<span style="flex:none">' + (T.getResult(x.id) != null ? T.pctHTML(T.getResult(x.id)) : isRead(x.id) ? '<span class="tag o">read</span>' : x.kind === 'abstract' ? '<span class="tag b">research</span>' : '') + '</span></a>').join('') + '</div>' +
       (v.length > st.n ? '<div class="row" style="margin-top:12px"><button type="button" class="btn ghost" id="moreA">show more (' + (v.length - st.n) + ')</button></div>' : '');
     M.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { st.f = b.dataset.f; st.n = 12; more(L); }));
     const m = $('#moreA', M); if (m) m.addEventListener('click', () => { st.n += 24; more(L); });
@@ -222,7 +261,7 @@ function listView(main) {
     if (!list.length) return;
     $('#own', main).innerHTML = '<h3 class="disp" style="font-size:22px;margin:30px 0 4px">Short texts B1–B2</h3><div class="list">' +
       list.map(t => '<a class="li tile" style="text-decoration:none" href="#texts/own-' + encodeURIComponent(t.id) + '"><span class="tx"><b lang="en">' + esc(t.title) + '</b><br><span class="small muted">' + esc(t.ru || '') + (t.era ? ' · ' + esc(t.era) : '') + ' · ' + (t.s || []).length + ' ' + ((t.s || []).length === 1 ? 'sentence' : 'sentences') + '</span></span>' +
-        (isRead('own-' + t.id) ? '<span class="tag o" style="flex:none">✓</span>' : '') + '</a>').join('') + '</div>';
+        (T.getResult(t.id) != null ? T.pctHTML(T.getResult(t.id)) : isRead('own-' + t.id) ? '<span class="tag o" style="flex:none">read</span>' : '') + '</a>').join('') + '</div>';
   }
   function lic(L) {
     $('#lic', main).innerHTML = '<p class="small muted" style="margin:28px 0 0">Sources: The Conversation (CC BY-ND 4.0, articles unchanged), Global Voices (CC BY 3.0), abstracts of research articles under CC BY (OpenAlex data).' +
@@ -267,9 +306,9 @@ function ownReader(main, tid) {
   if (!t) { main.innerHTML = '<div class="note r">Text not found.</div><a class="btn ghost" href="#texts">← all texts</a>'; return; }
   const words = T.words((t.s || []).join(' '));
   main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:12px"><a class="btn ghost sm" href="#texts">← all texts</a><span class="small muted">≈' + minutes(words) + ' min · ' + words + ' ' + (words === 1 ? 'word' : 'words') + '</span></div>' +
-    '<article class="article" lang="en"><p class="kicker">Take the Floor · ' + esc(t.ru || '') + (t.era ? ' · ' + esc(t.era) : '') + '</p><h1 class="disp arttitle">' + esc(t.title) + '</h1>' +
+    '<article class="article" lang="en"><p class="kicker">take the Floor · ' + esc(t.ru || '') + (t.era ? ' · ' + esc(t.era) : '') + '</p><h1 class="disp arttitle">' + esc(t.title) + '</h1>' +
     '<div class="row" id="ctl" style="margin:6px 0 18px"></div><div class="artbody" id="body"><p>' + (t.s || []).map(esc).join(' ') + '</p></div></article>' +
-    ((t.keys || []).length ? '<p class="kicker" style="margin-top:18px">Key words</p><div class="chips">' + t.keys.map(k => '<span class="chip" lang="en" style="cursor:default">' + esc(k) + '</span>').join('') + '</div>' : '') +
+    ((t.keys || []).length ? '<p class="kicker" style="margin-top:18px">key words</p><div class="chips">' + t.keys.map(k => '<span class="tag o" lang="en">' + esc(k) + '</span>').join('') + '</div>' : '') +
     '<section id="after" style="margin-top:30px"></section>';
   wire(main, $('#body', main), { id: 'own-' + t.id, words, title: t.title, qs: t.qs }, 'own-' + t.id, t.title, 'text');
 }
@@ -306,18 +345,18 @@ function wire(main, body, it, id, title, what) {
   const after = $('#after', main);
   const words = newWords(body.textContent, 12);
   const qs = it.qs && it.qs.length ? it.qs : null;
-  after.innerHTML = '<div class="row" style="align-items:center;gap:12px;margin-bottom:22px"><button type="button" class="btn" id="done">' + (isRead(id) ? 'read ✓' : 'mark as read') + '</button><span class="small muted" id="dn"></span></div>' +
-    (words.length ? '<div class="card y"><p class="kicker" style="margin:0 0 6px">New words</p><div class="list">' +
+  after.innerHTML = '<div class="row" style="align-items:center;gap:12px;margin-bottom:22px"><button type="button" class="btn" id="done">' + (isRead(id) ? 'read' : 'mark as read') + '</button><span class="small muted" id="dn"></span></div>' +
+    (words.length ? '<div class="card y"><p class="kicker" style="margin:0 0 6px">new words</p><div class="list">' +
       words.map(w => '<div class="li" data-w="' + esc(w[0]) + '"><span class="tx"><b lang="en">' + esc(w[0]) + '</b> <span class="small muted">' + esc(T.posLabel(w[2])) + '</span><br><span class="small">' + esc(w[1]) + '</span></span>' +
         '<span class="row" style="gap:6px;flex:none">' + T.sayBtn(w[0], ' ') + '<button type="button" class="btn sm" data-learn>learn</button><button type="button" class="btn ghost sm" data-know>know</button></span></div>').join('') + '</div></div>' : '') +
-    '<div class="card r" style="margin-top:22px"><p class="kicker" style="margin:0 0 6px">Retell</p><h3 class="disp" style="font-size:20px;margin:0 0 6px">What is this text about?</h3>' +
+    '<div class="card r" style="margin-top:22px"><p class="kicker" style="margin:0 0 6px">retell</p><h3 class="disp" style="font-size:20px;margin:0 0 6px">retell in 1 minute</h3>' +
     '<p class="small" style="margin:0 0 4px">' + (qs ? qs.map(esc).join(' ') : '') + '</p>' +
     '<p class="small muted" lang="en" style="margin:0 0 12px">Useful: <i>The article is about… · The author argues that… · According to… · What struck me was… · I (don’t) agree because…</i></p><div id="sb"></div>' +
     '<div class="row" style="margin-top:10px"><button type="button" class="btn" id="rt">get feedback</button></div><div id="fb" style="margin-top:12px"></div></div>';
   const done = $('#done', after), dn = $('#dn', after);
-  done.addEventListener('click', () => { const ok = markRead(Object.assign({ id }, it)); done.textContent = 'read ✓'; if (ok) dn.textContent = 'Counted'; });
+  done.addEventListener('click', () => { const ok = markRead(Object.assign({ id }, it)); done.textContent = 'read'; if (ok) dn.textContent = 'Counted'; });
   if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting && Date.now() - opened > Math.min(90e3, minutes(it.words) * 25e3)) { if (markRead(Object.assign({ id }, it))) { done.textContent = 'read ✓'; dn.textContent = 'Counted'; } io.disconnect(); } }); });
+    const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting && Date.now() - opened > Math.min(90e3, minutes(it.words) * 25e3)) { if (markRead(Object.assign({ id }, it))) { done.textContent = 'read'; dn.textContent = 'Counted'; } io.disconnect(); } }); });
     io.observe(done);
   }
   after.querySelectorAll('[data-w]').forEach(r => {
@@ -326,7 +365,7 @@ function wire(main, body, it, id, title, what) {
     r.querySelector('[data-know]').addEventListener('click', () => { T.markKnown(w, true); r.querySelector('.row').innerHTML = '<span class="tag o">known</span>'; });
   });
   const dh = (location.hash || '').replace(/^#/, ''), did = 'retell-text:' + id;
-  const sb = T.speakBox($('#sb', after), { placeholder: 'Your retelling', defer: { id: did, view: 'texts', ref: { hash: dh }, title: 'Retell article: ' + title, then: () => T.go('texts') } });
+  const sb = T.speakBox($('#sb', after), { placeholder: 'your retelling', limit: 60, defer: { id: did, view: 'texts', ref: { hash: dh }, title: 'Retell article: ' + title, then: () => T.go('texts') } });
   $('#rt', after).addEventListener('click', async () => {
     await sb.stop();
     const text = sb.text, sec = Math.max(1, sb.seconds), nw = T.words(text);
@@ -334,7 +373,7 @@ function wire(main, body, it, id, title, what) {
     if (nw >= 3) {
       const a = T.addAttempt({ kind: 'speak', sub: 'retell', task: id, title: ('Retell: ' + title).slice(0, 160), text: text.slice(0, 4000), sec, words: nw, wpm: sec >= 10 ? Math.round(nw / (sec / 60)) : 0 });
       T.log('speak'); T.log('words', nw); T.undefer(did);
-      T.feedbackFlow($('#fb', after), { mode: 'speak', task, text, sec, words: nw, wpm: a.wpm }, { onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); } });
+      T.feedbackFlow($('#fb', after), { mode: 'speak', task, text, sec, words: nw, wpm: a.wpm }, { onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); const sv = Object.keys(fb.scores || {}).map(k => fb.scores[k]).filter(v => typeof v === 'number'); if (sv.length) { const v = sv.reduce((x, y) => x + y, 0) / sv.length * 10; T.setResult(id, v); $('#fb', after).insertAdjacentHTML('beforebegin', '<div class="row" style="margin:0 0 10px"><span class="muted">retell</span>' + T.pctHTML(v) + '</div>'); } } });
     } else T.feedbackFlow($('#fb', after), { mode: 'speak', task, text });
   });
 }

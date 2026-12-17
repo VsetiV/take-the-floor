@@ -149,12 +149,23 @@ T.pic = {
 /* v4.1: every screen opens the same way: the section's big icon (only on the five main screens) and a lowercase title */
 T.hero = (o) => {
   const name = (location.hash || '').replace(/^#/, '').split(/[^a-z0-9-]/)[0] || 'today';
-  const ic = T.isTab(name) ? '<div class="hico">' + T.ico(name, 112) + '</div>' : '';
+  let ic = '';
+  if (T.isTab(name)) {
+    /* a re-render of the same screen right away must not replay the entrance */
+    const still = T._hn === name && Date.now() - (T._ht || 0) < 4000;
+    T._hn = name; T._ht = Date.now();
+    const sun = name === 'today' ? ' style="--sun:' + (still || !T.setSun ? (T._sun == null ? 0.35 : T._sun) : 0) + '"' : '';
+    ic = '<div class="hico' + (still ? ' still' : '') + '" data-icon="' + name + '"' + sun + '>' + T.ico(name, 112, 'ha') + '</div>';
+    /* the sun rises to its value on the next frames */
+    if (name === 'today' && !still) requestAnimationFrame(() => requestAnimationFrame(() => T.setSun && T.setSun(T._sun == null ? 0.35 : T._sun)));
+  }
   return '<header class="hero">' + ic + '<h1 class="disp">' + String(o.title).replace(/^→\s*/, '') + '</h1>' + (o.extra || '') + '</header>';
 };
-T.toast = function (msg, ms) {
+T.toast = function (msg, ms, act) {
   const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = msg;
-  document.body.appendChild(el); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 180); }, ms || 2600);
+  const gone = () => { el.classList.add('out'); setTimeout(() => el.remove(), 180); };
+  if (act) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lnk inv'; b.textContent = act.label; b.addEventListener('click', () => { gone(); act.fn(); }); el.appendChild(b); }
+  document.body.appendChild(el); setTimeout(gone, ms || 2600);
 };
 T.modal = function (html, bind) {
   const m = document.createElement('div'); m.className = 'modal';
@@ -229,7 +240,7 @@ T.speakBox = function (host, opts) {
   opts = opts || {};
   const el = document.createElement('div'); el.className = 'speakbox';
   el.innerHTML = '<div class="microw"><button class="mic" type="button" aria-label="Start speaking">' + T.icon.mic + '</button><div><div class="tm" aria-live="off">0:00</div><div class="hint st" role="status"></div></div></div>' +
-    '<div class="partial" aria-live="polite"></div><textarea class="' + (opts.big ? 'big' : '') + '" placeholder="' + esc(opts.placeholder || 'Your answer appears here. You can also type or correct it.') + '" aria-label="Your answer"></textarea>' +
+    '<div class="partial" aria-live="polite"></div><textarea class="' + (opts.big ? 'big' : '') + '" placeholder="' + esc(String(opts.placeholder || 'Your answer appears here. You can also type or correct it.').toLowerCase()) + '" aria-label="Your answer"></textarea>' +
     '<div class="row"><button class="btn ghost sm" type="button" data-me hidden>' + T.icon.play + ' listen to yourself</button>' + (opts.defer ? T.deferBtn('speak') : '') + '</div><p class="hint kb"></p>';
   host.appendChild(el);
   if (opts.defer) T.deferBind(el, 'speak', opts.defer);
@@ -304,7 +315,7 @@ T.speakBox = function (host, opts) {
 T.answerBox = function (host, opts) {
   opts = opts || {};
   const el = document.createElement('div'); el.className = 'ansbox';
-  el.innerHTML = '<div class="ansrow"><textarea rows="2" placeholder="' + esc(opts.placeholder || 'Say or type it in English') + '" aria-label="Your answer" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea><button class="mic sm" type="button" aria-label="Speak">' + T.icon.mic + '</button></div><div class="partial" aria-live="polite"></div><p class="hint"></p>' + (opts.defer ? '<div class="row" style="margin-top:6px">' + T.deferBtn('speak') + '</div>' : '');
+  el.innerHTML = '<div class="ansrow"><textarea rows="2" placeholder="' + esc(String(opts.placeholder || 'Say or type it in English').toLowerCase()) + '" aria-label="Your answer" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea><button class="mic sm" type="button" aria-label="Speak">' + T.icon.mic + '</button></div><div class="partial" aria-live="polite"></div><p class="hint"></p>' + (opts.defer ? '<div class="row" style="margin-top:6px">' + T.deferBtn('speak') + '</div>' : '');
   host.appendChild(el);
   if (opts.defer) T.deferBind(el, 'speak', opts.defer);
   const ta = T.$('textarea', el), mic = T.$('.mic', el), part = T.$('.partial', el), hint = T.$('.hint', el);
@@ -436,7 +447,7 @@ function swipeBack() {
     if (!on) return; on = false;
     const c = col(), v = dx / Math.max(1, performance.now() - t0), go = !cancel && (dx > innerWidth * 0.33 || v > 0.6);
     /* hand the finger's speed to the release: a fast flick finishes faster */
-    const rest = go ? innerWidth - dx : dx, dur = Math.min(0.32, Math.max(0.16, rest / Math.max(v * 1000, 900)));
+    const rest = go ? innerWidth - dx : dx, dur = Math.min(0.42, Math.max(0.2, rest / Math.max(v * 1000, 900)));
     c.style.transition = 'transform ' + dur.toFixed(2) + 's cubic-bezier(.32,.72,0,1)';
     if (go) {
       c.style.transform = 'translateX(100%)';

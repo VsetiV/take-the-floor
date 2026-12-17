@@ -9,35 +9,63 @@ const T = window.TTF, esc = T.esc, $ = T.$;
 const S = T.session = {};
 S.cur = () => { const s = T.S.session; if (!s || s.date !== T.today() || !Array.isArray(s.keys)) return null; return { i: s.i, n: s.keys.length, keys: s.keys, date: s.date }; };
 const items = () => (T.agenda ? T.agenda() : []);
-const item = key => items().find(x => x.t === key);
+const item = key => items().find(x => x.t === (key === 'fluency 4/3/2' ? 'fast speaking' : key));
 function open(i) {
   const s = T.S.session; s.i = i; T.save();
   const it = item(s.keys[i]);
   if (it) it.go(); else { if (i + 1 < s.keys.length) open(i + 1); else S.end(); }
 }
 S.start = function () {
+  S.armed = true;
   const cur = S.cur(); if (cur) return open(cur.i);
   const list = items(); if (!list.length) return;
   const first = Math.max(0, list.findIndex(x => !x.ok));
   T.S.session = { date: T.today(), keys: list.map(x => x.t), i: first, t0: Date.now(), sec0: T.day().sec || 0 };
   open(first);
 };
-S.next = function () { const cur = S.cur(); if (!cur) return; if (cur.i + 1 < cur.n) open(cur.i + 1); else S.end(); };
+S.next = function () { const cur = S.cur(); if (!cur) return; S.armed = true; if (cur.i + 1 < cur.n) open(cur.i + 1); else S.end(); };
 S.end = function () {
   const s = T.S.session; T.S.session = null;
   T.S.lastSession = s ? { date: s.date, t0: s.t0, sec0: s.sec0, keys: s.keys, upto: s.i } : null; T.save();
   T.go('summary');
 };
 
-/* the bar on top of every screen while a session runs */
+/* the bar shows only on the screen of the current step; on other screens a slim «back to plan» link stands in */
+const seg = () => ((location.hash || '').replace(/^#/, '').split(/[^a-z0-9-]/)[0]) || 'today';
+S.armed = false;
+function reopen(i) { S.armed = true; open(i); }
+S.skip = function () {
+  const cur = S.cur(); if (!cur) return;
+  if (cur.i + 1 >= cur.n) return S.end();
+  const from = cur.i; S.next();
+  T.toast('step skipped', 3000, { label: 'undo', fn: () => { const c = S.cur(); if (c) reopen(from); } });
+};
+S.confirmEnd = function () {
+  T.modal('<h2 class="disp">end session?</h2><p class="muted" style="margin:12px 0 18px">Your progress today stays saved.</p><div class="row"><button type="button" class="btn" data-ok>end session</button><button type="button" class="btn ghost" data-close>keep going</button></div>',
+    (box, close) => box.querySelector('[data-ok]').addEventListener('click', () => { close(); S.end(); }));
+};
 T.afterRender = function (name) {
   const old = $('.stepbar'); if (old) old.remove();
+  document.body.classList.remove('insess');
   const cur = S.cur(); if (!cur || name === 'summary') return;
-  const bar = document.createElement('div'); bar.className = 'stepbar';
-  bar.innerHTML = '<span class="sb-n tnum">' + (cur.i + 1) + '/' + cur.n + '</span><span class="sb-t">' + esc(cur.keys[cur.i]) + '</span>' +
-    '<button type="button" class="btn sm red" data-next>' + (cur.i + 1 < cur.n ? 'next' : 'summary') + '</button><button type="button" class="tbbtn sb-x" data-end aria-label="End session">' + T.icon.close + '</button>';
-  const main = $('#main'); main.parentNode.insertBefore(bar, main);
-  bar.addEventListener('click', e => { if (e.target.closest('[data-next]')) S.next(); else if (e.target.closest('[data-end]')) S.end(); });
+  const s = T.S.session;
+  if (S.armed || !s.h) { s.h = seg(); S.armed = false; T.save(); }
+  const main = $('#main'), bar = document.createElement('div');
+  if (seg() === s.h) {
+    document.body.classList.add('insess');
+    bar.className = 'stepbar';
+    bar.innerHTML = '<span class="sb-n tnum">' + (cur.i + 1) + '/' + cur.n + '</span><span class="sb-t">' + esc(cur.keys[cur.i]) + '</span>' +
+      '<button type="button" class="lnk" data-next>' + (cur.i + 1 < cur.n ? 'skip step' : 'summary') + '</button><button type="button" class="tbbtn sb-x" data-end aria-label="end session" title="end session">' + T.icon.close + '</button>';
+  } else if (name !== 'today') {
+    bar.className = 'stepbar slim';
+    bar.innerHTML = '<button type="button" class="lnk" data-back>back to plan</button>';
+  } else return;
+  main.parentNode.insertBefore(bar, main);
+  bar.addEventListener('click', e => {
+    if (e.target.closest('[data-next]')) S.skip();
+    else if (e.target.closest('[data-end]')) S.confirmEnd();
+    else if (e.target.closest('[data-back]')) reopen(cur.i);
+  });
 };
 
 /* ---------- gaps ---------- */
@@ -62,7 +90,7 @@ S.gaps = function () {
   const sp = T.attemptsList('speak').filter(a => a.wpm && a.wpm < 260), today = sp.filter(a => a.created >= t0), before = sp.filter(a => a.created < t0).slice(-20);
   if (today.length && before.length >= 3) {
     const usual = median(before.map(a => a.wpm)), now = median(today.map(a => a.wpm));
-    if (now < usual * 0.8) tips.push({ w: Math.round((1 - now / usual) * 100) + 20, area: 'speaking', what: 'pace ' + Math.round(now) + ' wpm, usually ' + Math.round(usual), go: () => T.go('speak'), btn: 'fluency 4/3/2' });
+    if (now < usual * 0.8) tips.push({ w: Math.round((1 - now / usual) * 100) + 20, area: 'speaking', what: 'pace ' + Math.round(now) + ' wpm, usually ' + Math.round(usual), go: () => T.go('speak'), btn: 'fast speaking' });
   }
   const pz = today.filter(a => a.pz != null && a.sec > 20).map(a => a.pz / (a.sec / 60));
   if (pz.length && median(pz) > 8) tips.push({ w: 30, area: 'speaking', what: 'many long pauses', go: () => T.go('chunks'), btn: 'chunks' });
@@ -74,14 +102,41 @@ S.gaps = function () {
   return tips.sort((a, b) => b.w - a.w).slice(0, 3);
 };
 
+/* percent of right answers today: word cards (not «не помню»), finished drills and grammar topics (their share of n answers).
+   Speaking, writing and interpreting have no right/wrong, so they are left out. null when nothing can be counted. */
+S.accuracy = function () {
+  const day = T.day(), c = day.c || {}; let n = c.gn || 0, right = n - (c.g1 || 0);
+  (day.res || []).forEach(r => { if (r.n > 0 && r.pct != null) { n += r.n; right += r.n * r.pct / 100; } });
+  return n >= 1 ? { pct: Math.max(0, Math.min(100, Math.round(right / n * 100))), n } : null;
+};
+function countUp(el, to, ms, done) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || to === 0) { el.textContent = to + '%'; return done && done(); }
+  const t0 = performance.now(); el.textContent = '0%';
+  (function f(now) {
+    if (!el.isConnected) return;
+    const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = Math.round(to * e) + '%';
+    if (k < 1) requestAnimationFrame(f); else if (done) done();
+  })(t0);
+}
 function summary(main) {
-  const plan = items(), done = plan.filter(x => x.ok).length, mins = T.minutesToday(), tips = S.gaps();
-  main.innerHTML = '<section class="sum"><div class="sum-pic" aria-hidden="true"><i class="c"></i><i class="s"></i><i class="b"></i></div>' +
-    '<h1 class="disp">gaps</h1><div class="sum-nums"><div><b class="num tnum">' + mins + '</b><span>min</span></div><div><b class="num tnum">' + done + '/' + plan.length + '</b><span>steps</span></div><div><b class="num tnum">' + T.streak() + '</b><span>' + (T.streak() === 1 ? 'day' : 'days') + ' in a row</span></div></div>' +
-        (tips.length ? '<ol class="gaps">' + tips.map((g, i) => '<li class="' + (i ? '' : 'top') + '"><span class="ga">' + esc(g.area) + '</span><span class="gw">' + esc(g.what) + '</span><button type="button" class="btn sm' + (i ? '' : ' red') + '" data-g="' + i + '">' + esc(g.btn) + '</button></li>').join('') + '</ol>'
+  const tips = S.gaps(), acc = S.accuracy(), st = T.streak();
+  main.innerHTML = '<section class="sum fin"><div class="hico" data-fin style="--sun:0">' + T.ico('today', 112, 'ha') + '</div>' +
+    '<h1 class="disp">done</h1>' +
+    (acc ? '<b class="fin-pct num tnum" aria-hidden="true">0%</b><p class="fin-cap" id="fin-cap">right answers' + (st ? ' · ' + st + ' ' + (st === 1 ? 'day' : 'days') : '') + '</p><span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">' + acc.pct + ' percent right answers today</span>'
+      : (st ? '<p class="fin-cap" style="margin-top:22px">' + st + ' ' + (st === 1 ? 'day' : 'days') + ' in a row</p>' : '')) +
+    '<div class="fin-gaps"><h2 class="fin-h">for tomorrow</h2>' +
+    (tips.length ? '<ol class="gaps">' + tips.map((g, i) => '<li class="' + (i ? '' : 'top') + '"><span class="ga">' + esc(g.area) + '</span><span class="gw">' + esc(g.what) + '</span><button type="button" class="btn sm' + (i ? '' : ' red') + '" data-g="' + i + '">' + esc(g.btn) + '</button></li>').join('') + '</ol>'
       : '<p class="gaps-none">No gaps today. Keep it up.</p>') +
-    '<div class="row" style="margin-top:28px"><a class="btn ghost" href="#today">home</a><a class="btn ghost" href="#progress">progress</a></div></section>';
-  $('.sum', main).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) tips[+b.dataset.g].go(); });
+    '<div class="row" style="margin-top:28px"><a class="btn ghost" href="#today">home</a><a class="btn ghost" href="#progress">progress</a></div></div></section>';
+  const root = $('.sum', main), ico = $('.hico', root), pct = $('.fin-pct', root);
+  root.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) tips[+b.dataset.g].go(); });
+  /* sun rises, then 'done', then the number counts up and settles with one haptic */
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!root.isConnected) return;
+    ico.classList.add('up'); ico.style.setProperty('--sun', 1); root.classList.add('on');
+    if (pct) setTimeout(() => countUp(pct, acc.pct, 600, () => { if (T.haptic) T.haptic('ok'); }), 650);
+  }));
 }
 T.views.summary = { render: summary };
 })();

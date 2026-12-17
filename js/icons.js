@@ -61,11 +61,35 @@ const I = {
   'mic-off': '<rect x="42" y="12" width="36" height="56" rx="18" fill="currentColor"/><path d="M28 54a32 32 0 0 0 64 0" fill="none" stroke="currentColor" stroke-width="9"/><rect x="55" y="86" width="10" height="22" fill="currentColor"/><path d="M14 22l8-8 84 84-8 8z" fill="' + R + '"/>',
   'headphones-off': '<path d="M14 76V62a46 46 0 0 1 92 0v14h-14V62a32 32 0 0 0-64 0v14z" fill="currentColor"/><rect x="10" y="70" width="28" height="40" fill="currentColor"/><rect x="82" y="70" width="28" height="40" fill="currentColor"/><path d="M14 22l8-8 84 84-8 8z" fill="' + R + '"/>'
 };
+/* v4.1 motion: the five big hero icons, same drawing as above but split into parts (class hp) so CSS can move them.
+   Used only when T.ico gets the class "ha" (T.hero does that). Entrance classes e-* play once; poses [data-k="1"] are toggled by a tap. */
+const H = {
+  today: '<svg x="0" y="0" width="120" height="76" viewBox="0 0 120 76" overflow="hidden"><g class="hp hp-sun"><path d="M14 76a46 46 0 0 1 92 0z" fill="' + R + '"/></g></svg><rect x="0" y="76" width="120" height="10" fill="' + K + '"/><path d="M60 86h46a46 46 0 0 1-46 30z" fill="' + B + '"/><rect class="hp e-pop d2 h-sq" x="8" y="96" width="22" height="22" fill="' + Y + '"/>',
+  grammar: '<circle class="hp e-pop g-bowl" cx="48" cy="72" r="34" fill="none" stroke="' + B + '" stroke-width="16"/><rect class="hp e-drop" x="82" y="30" width="16" height="76" fill="' + K + '"/><path class="hp e-pop d2 g-tri" d="M8 8h40L8 48z" fill="' + Y + '"/><circle class="hp e-pop d3 g-dot" cx="104" cy="14" r="8" fill="' + R + '"/>',
+  words: '<g class="hp e-lean w-y"><rect x="10" y="20" width="26" height="92" fill="' + Y + '"/><circle cx="23" cy="44" r="6" fill="' + K + '"/></g><rect class="hp e-rise d2 w-k" x="40" y="36" width="16" height="76" fill="' + K + '"/><g class="hp e-lean d3 w-b"><rect x="66" y="30" width="24" height="84" fill="' + B + '" transform="rotate(14 78 112)"/></g><rect x="0" y="112" width="120" height="8" fill="' + K + '"/>',
+  cards: '<g class="hp e-fan c-o"><rect x="30" y="10" width="62" height="86" fill="none" stroke="' + K + '" stroke-width="8" transform="rotate(10 61 53)"/></g><g class="hp e-rise c-r"><rect x="16" y="26" width="62" height="86" fill="' + R + '"/><circle cx="47" cy="62" r="13" fill="' + P + '"/><rect x="28" y="92" width="38" height="8" fill="' + Y + '"/></g>',
+  texts: '<rect x="8" y="10" width="104" height="100" fill="' + K + '"/><rect class="hp e-draw" x="18" y="20" width="84" height="14" fill="' + P + '"/><circle class="hp e-pop d2 t-c" cx="38" cy="64" r="16" fill="' + R + '"/><rect class="hp e-draw d2" x="62" y="48" width="40" height="6" fill="' + P + '"/><rect class="hp e-draw d3" x="62" y="60" width="40" height="6" fill="' + P + '"/><rect class="hp e-draw d4" x="62" y="72" width="28" height="6" fill="' + P + '"/><rect class="hp e-draw d4 t-y" x="18" y="88" width="84" height="6" fill="' + Y + '"/>'
+};
 /* old names */
 I.tutor = I.aitalk; I.claude = I.ai; I.settings = I.prefs; I.read = I.texts;
 T.icoNames = Object.keys(I);
 T.ico = function (name, size, cls) {
   const s = size || 24;
-  return '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 120 120" width="' + s + '" height="' + s + '" aria-hidden="true" focusable="false">' + (I[name] || I.today) + '</svg>';
+  return '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 120 120" width="' + s + '" height="' + s + '" aria-hidden="true" focusable="false">' + ((cls && cls.indexOf('ha') > -1 && H[name]) || I[name] || I.today) + '</svg>';
 };
+/* Sunrise progress. T.setSun(frac): 0 = the sun is under the horizon, 1 = fully risen (today's plan done).
+   Safe to call at any time, even before the hero is on screen: the value is kept and applied when it appears.
+   Without JS: set the CSS variable --sun (0..1) on the .hico element. Default 0.35. */
+T._sun = 0.35;
+T.setSun = function (frac) {
+  const f = Math.max(0, Math.min(1, +frac || 0));
+  T._sun = f;
+  const el = document.querySelector('.hico[data-icon="today"]');
+  if (el) el.style.setProperty('--sun', f);
+};
+/* a tap on a big icon flips a pose; CSS transitions retarget, so rapid taps never jump */
+document.addEventListener('click', function (e) {
+  const el = e.target.closest && e.target.closest('.hico');
+  if (el) el.dataset.k = el.dataset.k === '1' ? '0' : '1';
+});
 })();
