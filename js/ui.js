@@ -388,6 +388,22 @@ T.shell = function () {
     '<nav class="tabbar" aria-label="Main sections"></nav>' +
     '<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden="true"><div class="sheethead">' + brand + '<button class="tbbtn" type="button" id="sheetClose" aria-label="Close menu">' + T.ico('close', 26) + '</button></div><div class="sheetnav"></div></div>';
   T.$('#sheet').inert = true;
+  /* v4.2: tap any English word in the content to translate it (same popup as in the reader) */
+  const NO_TR = 'button,input,textarea,select,a,label,summary,.opt,[data-no-tr],[contenteditable],.wpop,.modal,.stepbar,.contbar,.grades,.wflip,[role=button]';
+  T.$('#main').addEventListener('click', e => {
+    if (!T.wordAt || !T.wordPop || e.defaultPrevented) return;
+    if (e.target.closest && e.target.closest(NO_TR)) return;
+    if (Date.now() - T.wordPopAt() < 80) return;
+    const sel = window.getSelection && String(window.getSelection()); if (sel && sel.trim()) return;
+    const w = T.wordAt(e.clientX, e.clientY), rs = T.wordRects();
+    if (!w || !/[A-Za-z]{2,}/.test(w) || !rs) return;
+    let hit = false; for (const r of rs) if (e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4) hit = true;
+    if (!hit) return;
+    const r0 = rs[0]; T.wordPop(w, { left: r0.left, top: r0.top, right: r0.right, bottom: r0.bottom });
+  });
+  /* close on outside tap or scroll */
+  document.addEventListener('click', e => { if (T.$('.wpop') && !e.target.closest('.wpop') && Date.now() - T.wordPopAt() > 80 && !(e.target.closest('#main') && T.wordAt && /[A-Za-z]{2,}/.test(T.wordAt(e.clientX, e.clientY) || ''))) T.closeWordPop(); }, true);
+  window.addEventListener('scroll', () => { if (T.$('.wpop') && Date.now() - T.wordPopAt() > 400) T.closeWordPop(); }, { passive: true });
   T.$('#menuBtn').addEventListener('click', () => openSheet(true));
   T.$('#sheetClose').addEventListener('click', () => openSheet(false));
   /* a menu link: the sheet fades away over the new screen, no slide underneath it */

@@ -249,7 +249,8 @@ const local = {
       if (!have) { try { ctx.close(); } catch (e) { /* gone */ } setState('idle', 'need_model'); throw { code: 'need_model' }; }
       load(m).catch(() => {});
       let stream = null;
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+      if (G.warm && G.warm.getTracks().every(t => t.readyState === 'live')) { stream = G.warm; clearTimeout(G.warmT); G.warm = null; G.warmT = 0; }
+      else try { coolMic(); stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
       catch (e) {
         if (cancelled()) return;
         try { ctx.close(); } catch (err) { /* gone */ }
@@ -419,7 +420,7 @@ async function localFromBlob(blob) {
 
 /* Before sending: decode, mix to mono, resample to 16 kHz (what Whisper uses inside anyway), cut the silence at both ends
    (keeping 250 ms of room so the first and last sounds are never clipped) and pack as 16-bit WAV. Any failure: send the original. */
-const PAD_SEC = 0.25;
+const PAD_SEC = 0.45; /* short phrases lose most when a soft first or last sound is cut, so keep more room */
 async function prepareAudio(blob) {
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!OAC || !AC) return blob;
@@ -434,7 +435,7 @@ async function prepareAudio(blob) {
   for (let f = 0; f < nf; f++) { let e = 0; for (let i = f * F; i < (f + 1) * F; i++) e += a[i] * a[i]; en[f] = Math.sqrt(e / F); }
   if (nf < 10) return blob;
   const sorted = Array.from(en).sort((x, y) => x - y), floor = sorted[Math.floor(nf * 0.1)], peak = sorted[nf - 1];
-  const thr = Math.max(floor * 3, peak * 0.06, 0.004);
+  const thr = Math.max(floor * 2.5, peak * 0.04, 0.003);
   let first = -1, last = -1;
   for (let f = 0; f < nf; f++) if (en[f] > thr) { if (first < 0) first = f; last = f; }
   if (first < 0) return blob; /* nothing above the threshold: let Whisper decide */
@@ -442,9 +443,13 @@ async function prepareAudio(blob) {
   const from = Math.max(0, first * F - pad), to = Math.min(a.length, (last + 1) * F + pad);
   return wavBlob([a.slice(from, to)]);
 }
-function groqRelease() {
+/* the mic stays open 45 s after a recording: the next start is instant, so the first word of a short phrase is not lost
+   while the microphone wakes up. Leaving the app or 45 s of quiet closes it. */
+function coolMic() { clearTimeout(G.warmT); G.warmT = 0; try { if (G.warm) G.warm.getTracks().forEach(t => t.stop()); } catch (e) { /* gone */ } G.warm = null; }
+function groqRelease(keep) {
   clearInterval(G.lvlT); clearTimeout(G.capT); G.lvlT = 0; G.capT = 0;
-  try { if (G.stream) G.stream.getTracks().forEach(t => t.stop()); } catch (e) { /* gone */ }
+  if (keep && G.stream && G.stream.getTracks().some(t => t.readyState === 'live')) { coolMic(); G.warm = G.stream; G.warmT = setTimeout(coolMic, 45000); }
+  else try { if (G.stream) G.stream.getTracks().forEach(t => t.stop()); } catch (e) { /* gone */ }
   try { if (G.ctx && G.ctx.state !== 'closed') G.ctx.close(); } catch (e) { /* gone */ }
   G.stream = G.ctx = G.an = null;
 }
@@ -464,7 +469,8 @@ const groq = {
     let ctx = null; try { ctx = AC ? new AC() : null; if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch (e) { ctx = null; }
     return (async () => {
       let stream = null;
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+      if (G.warm && G.warm.getTracks().every(t => t.readyState === 'live')) { stream = G.warm; clearTimeout(G.warmT); G.warm = null; G.warmT = 0; }
+      else try { coolMic(); stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
       catch (e) {
         try { if (ctx) ctx.close(); } catch (err) { /* gone */ }
         const c = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'mic_denied' : 'mic_missing';
@@ -503,14 +509,14 @@ const groq = {
       await new Promise(r => setTimeout(r, 350));
       await new Promise(res => { rec.addEventListener('stop', () => res(), { once: true }); try { rec.stop(); } catch (e) { res(); } setTimeout(res, 3000); });
       G.sec = (Date.now() - G.t0) / 1000; L.lastSec = G.sec;
-      groqRelease(); G.rec = null;
+      groqRelease(true); G.rec = null;
       const blob = new Blob(G.chunks, { type: (G.mime || 'audio/webm').split(';')[0] }); G.chunks = [];
       let reason = '';
       if (blob.size > 800 && G.sec > 0.4) {
         try { G.url = URL.createObjectURL(blob); } catch (e) { G.url = ''; }
         let text = '', send = blob;
         try { send = await prepareAudio(blob); } catch (e) { send = blob; }
-        try { text = clean(await groqTranscribe(send, G.hint || autoHint()), G.sec); }
+        try { text = clean(await groqTranscribe(send, G.hint || (G.sec >= 4 ? autoHint() : '')), G.sec); }
         catch (e) {
           const c = (e && e.code) || 'groq_error';
           if (c === 'groq_net') G.downUntil = Date.now() + 60000;
@@ -528,7 +534,8 @@ const groq = {
     return G.finishing;
   }
 };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && state === 'listening' && cur === groq) groq.stop(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') return; if (state === 'listening' && cur === groq) groq.stop(); coolMic(); });
+window.addEventListener('hashchange', () => { if (!G.on) coolMic(); });
 
 /* ---------- the engine the app uses (same shape as the platform's dictation) ---------- */
 let cur = null;

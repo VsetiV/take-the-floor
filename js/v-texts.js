@@ -1,6 +1,6 @@
 /* Texts: a short article every day from open-licence sources (about five minutes of reading), a research abstract,
    the archive of recent articles and the app's own short texts.
-   In the reader: tap a word for its translation, listen to the text, learn its new words and retell it aloud.
+   In the reader: tap a word for its translation, listen to the text, learn its new words and take a short check (no retelling).
    Fresh articles come from articles/index.json, which a daily job on the site updates (tools/fetch-articles.ps1);
    offline and inside Claude the bundled set in data/articles.js is used. */
 (function () {
@@ -216,9 +216,13 @@ function wordAt(x, y) {
   let a = off, b = off;
   while (a > 0 && isW(s[a - 1])) a--;
   while (b < s.length && isW(s[b])) b++;
-  return s.slice(a, b).replace(/^['’-]+|['’-]+$/g, '');
+  const w = s.slice(a, b).replace(/^['’-]+|['’-]+$/g, '');
+  wordAt.rect = null;
+  try { const r = document.createRange(); r.setStart(node, a); r.setEnd(node, b); const rs = r.getClientRects(); wordAt.rect = rs.length ? rs : null; } catch (e) {}
+  return w;
 }
-function wordPop(word) {
+function wordPop(word, anchorRect) {
+  wordPop.at = Date.now();
   closePop();
   const w = T.lookupWord(word), el = document.createElement('div');
   el.className = 'wpop rise'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Word translation');
@@ -237,6 +241,10 @@ function wordPop(word) {
   });
 }
 function closePop() { T.$$('.wpop').forEach(x => x.remove()); }
+/* v4.2: the same popup for every screen (the tap-a-word listener lives in ui.js) */
+T.wordAt = wordAt; T.wordPop = wordPop; T.closeWordPop = closePop;
+T.wordPopAt = () => wordPop.at || 0;
+T.wordRects = () => wordAt.rect;
 
 /* ---------- views ---------- */
 T.views.texts = {
@@ -352,7 +360,58 @@ function ownReader(main, tid) {
   wire(main, $('#body', main), { id: 'own-' + t.id, words, title: t.title, qs: t.qs }, 'own-' + t.id, t.title, 'text');
 }
 
-/* listening, tapping words, the end of the text: mark as read, new words, retelling */
+/* after reading: a short check instead of a retelling. With a free AI key: 4 questions on the meaning;
+   without one (or if it fails): 4 gaps from the article's own sentences, the missing word chosen from three. */
+const QZ = 'take-the-floor.quiz.';
+function gapQuiz(body, words) {
+  const sents = [];
+  body.querySelectorAll('p').forEach(p => (p.textContent.replace(/\s+/g, ' ').match(/[^.!?]+[.!?]/g) || []).forEach(x => { x = x.trim(); const n = T.words(x); if (n >= 8 && n <= 30) sents.push(x); }));
+  const pool = Array.from(new Set(words.map(w => w[0]).concat(...sents.map(x => (x.match(/\b[a-z]{6,}\b/g) || [])))));
+  const out = [], used = new Set();
+  for (const x of T.shuffle(sents.slice())) {
+    const cands = (x.match(/\b[a-z]{6,}\b/g) || []).filter(w => !used.has(w));
+    const w = cands.sort((p, q) => q.length - p.length)[0]; if (!w) continue;
+    const others = T.shuffle(pool.filter(o => o !== w && Math.abs(o.length - w.length) <= 3)).slice(0, 2); if (others.length < 2) continue;
+    used.add(w); const opts = T.shuffle([w].concat(others));
+    out.push({ q: x.replace(new RegExp('\\b' + w + '\\b'), '_____'), o: opts, a: opts.indexOf(w) });
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+async function aiQuiz(it, body) {
+  const text = body.textContent.replace(/\s+/g, ' ').trim().slice(0, 6000);
+  const v = await T.ask('You write a short reading-comprehension check for a B1-B2 learner of English. Article:\n"""' + text + '"""\nWrite 4 multiple-choice questions in simple English about the main idea and key facts of THIS article (not vocabulary trivia). Each has 3 options, exactly one correct, the wrong ones plausible. Reply as JSON: {"qs":[{"q":"...","o":["...","...","..."],"a":0}]} where a is the index of the correct option.');
+  const qs = v && Array.isArray(v.qs) ? v.qs.filter(x => x && x.q && Array.isArray(x.o) && x.o.length >= 2 && x.o[x.a] !== undefined).slice(0, 4) : [];
+  return qs.length >= 3 ? qs.map(x => { const ok = x.o[x.a], o = T.shuffle(x.o.slice()); return { q: x.q, o, a: o.indexOf(ok) }; }) : null;
+}
+async function quiz(box, body, it, id, words) {
+  let qs = null; try { qs = JSON.parse(localStorage.getItem(QZ + id) || 'null'); } catch (e) { qs = null; }
+  if (!qs) {
+    if (T.aiReady && T.aiReady()) { box.innerHTML = '<p class="small muted">preparing questions…</p>'; try { qs = await aiQuiz(it, body); } catch (e) { qs = null; } }
+    if (!qs) qs = gapQuiz(body, words);
+    if (qs && qs.length) try { localStorage.setItem(QZ + id, JSON.stringify(qs)); } catch (e) { /* full */ }
+  }
+  if (!box.isConnected) return;
+  if (!qs || !qs.length) { box.innerHTML = '<p class="small muted">no questions for this text</p>'; return; }
+  let right = 0, answered = 0;
+  box.innerHTML = qs.map((x, i) => '<div class="qz" data-q="' + i + '" style="margin:0 0 18px"><p style="margin:0 0 8px;font:400 var(--fs-3)/1.4 var(--read)" lang="en">' + (i + 1) + '. ' + esc(x.q) + '</p><div class="opts">' + x.o.map((o, k) => '<button type="button" class="opt" data-k="' + k + '" lang="en">' + esc(o) + '</button>').join('') + '</div></div>').join('') + '<div id="qzr"></div>';
+  box.querySelectorAll('.qz').forEach(el => {
+    const x = qs[+el.dataset.q];
+    el.querySelectorAll('.opt').forEach(b => b.addEventListener('click', () => {
+      const k = +b.dataset.k, ok = k === x.a;
+      el.querySelectorAll('.opt').forEach(o => { o.disabled = true; if (+o.dataset.k === x.a) o.classList.add('good'); });
+      if (!ok) b.classList.add('bad');
+      answered++; if (ok) right++;
+      if (answered === qs.length) {
+        const pct = Math.round(right / qs.length * 100);
+        T.setResult(id, pct); markRead(Object.assign({ id }, it));
+        $('#qzr', box).innerHTML = '<div class="verdict ' + (pct >= 75 ? 'good' : pct >= 50 ? 'mid' : 'bad') + '">' + right + ' / ' + qs.length + ' · ' + pct + '%</div>';
+      }
+    }));
+  });
+}
+
+/* listening, tapping words, the end of the text: mark as read, new words, a quick check */
 function wire(main, body, it, id, title, what) {
   const ctl = $('#ctl', main);
   let playing = false;
@@ -388,10 +447,7 @@ function wire(main, body, it, id, title, what) {
     (words.length ? '<div class="card y"><p class="kicker" style="margin:0 0 6px">new words</p><div class="list">' +
       words.map(w => '<div class="li" data-w="' + esc(w[0]) + '"><span class="tx"><b lang="en">' + esc(w[0]) + '</b> <span class="small muted">' + esc(T.posLabel(w[2])) + '</span><br><span class="small">' + esc(w[1]) + '</span></span>' +
         '<span class="row" style="gap:6px;flex:none">' + T.sayBtn(w[0], ' ') + '<button type="button" class="btn sm" data-learn>learn</button><button type="button" class="btn ghost sm" data-know>know</button></span></div>').join('') + '</div></div>' : '') +
-    '<div class="card r" style="margin-top:22px"><p class="kicker" style="margin:0 0 6px">retell</p><h3 class="disp" style="font-size:var(--fs-4);margin:0 0 6px">retell in 1 minute</h3>' +
-    '<p class="small" style="margin:0 0 4px">' + (qs ? qs.map(esc).join(' ') : '') + '</p>' +
-    '<p class="small muted" lang="en" style="margin:0 0 12px">Useful: <i>The article is about… · The author argues that… · According to… · What struck me was… · I (don’t) agree because…</i></p><div id="sb"></div>' +
-    '<div class="row" style="margin-top:10px"><button type="button" class="btn" id="rt">get feedback</button></div><div id="fb" style="margin-top:12px"></div></div>';
+    '<div class="card r" style="margin-top:22px"><p class="kicker" style="margin:0 0 6px">check</p><h3 class="disp" style="font-size:var(--fs-4);margin:0 0 6px">quick check</h3><p class="small muted" style="margin:0 0 12px">Несколько вопросов по статье, без пересказа.</p><div id="qz"></div></div>';
   const done = $('#done', after), dn = $('#dn', after);
   done.addEventListener('click', () => { const ok = markRead(Object.assign({ id }, it)); done.textContent = 'read'; if (ok) dn.textContent = 'Counted'; });
   if ('IntersectionObserver' in window) {
@@ -403,17 +459,7 @@ function wire(main, body, it, id, title, what) {
     r.querySelector('[data-learn]').addEventListener('click', () => { T.ensureCard('wd:' + w, 'word'); T.log('wnew'); r.querySelector('.row').innerHTML = '<span class="tag b">learning</span>'; });
     r.querySelector('[data-know]').addEventListener('click', () => { T.markKnown(w, true); r.querySelector('.row').innerHTML = '<span class="tag o">known</span>'; });
   });
-  const dh = (location.hash || '').replace(/^#/, ''), did = 'retell-text:' + id;
-  const sb = T.speakBox($('#sb', after), { placeholder: 'your retelling', limit: 60, defer: { id: did, view: 'texts', ref: { hash: dh }, title: 'Retell article: ' + title, then: () => T.go('texts') } });
-  $('#rt', after).addEventListener('click', async () => {
-    await sb.stop();
-    const text = sb.text, sec = Math.max(1, sb.seconds), nw = T.words(text);
-    const task = 'Retell the ' + what + ' "' + title + '" in your own words: the main idea, two or three key points and your opinion.';
-    if (nw >= 3) {
-      const a = T.addAttempt({ kind: 'speak', sub: 'retell', task: id, title: ('Retell: ' + title).slice(0, 160), text: text.slice(0, 4000), sec, words: nw, wpm: sec >= 10 ? Math.round(nw / (sec / 60)) : 0 });
-      T.log('speak'); T.log('words', nw); T.undefer(did);
-      T.feedbackFlow($('#fb', after), { mode: 'speak', task, text, sec, words: nw, wpm: a.wpm }, { onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); const sv = Object.keys(fb.scores || {}).map(k => fb.scores[k]).filter(v => typeof v === 'number'); if (sv.length) { const v = sv.reduce((x, y) => x + y, 0) / sv.length * 10; T.setResult(id, v); $('#fb', after).insertAdjacentHTML('beforebegin', '<div class="row" style="margin:0 0 10px"><span class="muted">retell</span>' + T.pctHTML(v) + '</div>'); } } });
-    } else T.feedbackFlow($('#fb', after), { mode: 'speak', task, text });
-  });
+  quiz($('#qz', after), body, it, id, words);
+
 }
 })();

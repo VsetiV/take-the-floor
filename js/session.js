@@ -15,6 +15,7 @@ const item = key => key === QUICK.t ? QUICK : items().find(x => x.t === (key ===
 function open(i) {
   const s = T.S.session; s.i = i; T.save();
   const it = item(s.keys[i]);
+  S.base = { i, ok: !!(it && it.ok), dirty: false }; hideCont();
   if (it) it.go(); else { if (i + 1 < s.keys.length) open(i + 1); else S.end(); }
 }
 S.start = function (opts) {
@@ -31,6 +32,25 @@ S.start = function (opts) {
   T.S.session = { date: T.today(), keys: list.map(x => x.t), i: first, t0: Date.now(), sec0: T.day().sec || 0 };
   open(first);
 };
+/* v4.2: a full-width «continue» appears when the block is done (its plan item turns ok) and goes straight to the next block */
+let contTimer = 0;
+function hideCont() { const c = $('.contbar'); if (c) c.remove(); document.body.classList.remove('hascont'); }
+function checkCont() {
+  const cur = S.cur(), s = T.S.session;
+  if (!cur || !s || seg() !== s.h || !document.body.classList.contains('insess')) return hideCont();
+  if ($('.contbar')) return;
+  const b = S.base; if (!b || b.i !== cur.i) return;
+  const it = item(cur.keys[cur.i]); if (!it || !it.ok || (b.ok && !b.dirty)) return;
+  const last = cur.i + 1 >= cur.n, nx = last ? '' : cur.keys[cur.i + 1];
+  const el = document.createElement('div'); el.className = 'contbar';
+  el.innerHTML = '<button type="button" class="btn red" data-cont>' + (last ? 'finish · summary' : 'continue · ' + esc(nx)) + '</button>';
+  el.querySelector('button').addEventListener('click', () => { hideCont(); S.next(); });
+  document.body.appendChild(el); document.body.classList.add('hascont');
+}
+S.checkCont = checkCont;
+const log0 = T.log;
+T.log = function () { const r = log0.apply(this, arguments); if (S.base) S.base.dirty = true; clearTimeout(contTimer); contTimer = setTimeout(checkCont, 120); return r; };
+setInterval(() => { if (T.S.session) checkCont(); }, 900);
 S.next = function () { const cur = S.cur(); if (!cur) return; S.armed = true; if (cur.i + 1 < cur.n) open(cur.i + 1); else S.end(); };
 S.end = function () {
   const s = T.S.session; T.S.session = null;
@@ -54,6 +74,7 @@ S.confirmEnd = function () {
 };
 T.afterRender = function (name) {
   const old = $('.stepbar'); if (old) old.remove();
+  hideCont(); setTimeout(checkCont, 200);
   document.body.classList.remove('insess');
   const cur = S.cur(); if (!cur || name === 'summary') return;
   const s = T.S.session;
