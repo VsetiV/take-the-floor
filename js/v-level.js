@@ -32,7 +32,7 @@ function intro(main) {
   const last = T.set().levelTest, pick = {};
   PARTS.forEach(p => { pick[p[0]] = p[0] !== 'listening' || T.canSpeak(); });
   main.innerHTML = T.hero({ title: 'level test' }) +
-    (last ? '<div class="card"><p class="kicker" style="margin:0 0 6px">last result · ' + esc(String(last.d || '').split('-').reverse().join('.')) + '</p><p style="margin:0"><b class="disp" style="font-size:28px">' + esc(last.o) + '</b> &nbsp;' +
+    (last ? '<div class="card"><p class="kicker" style="margin:0 0 6px">last result · ' + esc(String(last.d || '').split('-').reverse().join('.')) + '</p><p style="margin:0"><b class="disp" style="font-size:var(--fs-6)">' + esc(last.o) + '</b> &nbsp;' +
       PARTS.filter(p => last.s && last.s[p[0]]).map(p => esc(p[1]) + ' ' + esc(last.s[p[0]])).join(' · ') + '</p></div>' : '') +
     '<p class="kicker" style="margin:24px 0 8px">parts</p><div class="chips" id="parts" role="group" aria-label="Test parts"></div>' +
     '<p class="small muted" id="pnote" style="margin:10px 0 0"></p><div class="row" style="margin-top:18px"><button type="button" class="btn" id="go">start test</button></div>';
@@ -101,7 +101,7 @@ function run(main, parts) {
     const list = D().reading || [];
     if (k >= list.length) { st.i++; return next(); }
     const r = list[k], picks = r.qs.map(() => null), orders = r.qs.map(q => T.shuffle(q[1].map((x, j) => j)));
-    const stg = frame('reading', 'text ' + (k + 1) + ' of ' + list.length, '<h2 class="disp" style="font-size:22px;margin:0 0 10px;text-transform:none" lang="en">' + esc(r.title) + '</h2><div class="artbody" lang="en" style="font-size:18px"><p>' + esc(r.text) + '</p></div>' +
+    const stg = frame('reading', 'text ' + (k + 1) + ' of ' + list.length, '<h2 class="disp" style="font-size:var(--fs-5);margin:0 0 10px;text-transform:none" lang="en">' + esc(r.title) + '</h2><div class="artbody" lang="en" style="font-size:var(--fs-3)"><p>' + esc(r.text) + '</p></div>' +
       r.qs.map((q, n) => '<div style="margin-top:18px" data-q="' + n + '"><p style="font-weight:700;margin:0 0 8px" lang="en">' + (n + 1) + '. ' + esc(q[0]) + '</p><div class="opts" lang="en">' +
         orders[n].map(j => '<button type="button" class="opt" data-j="' + j + '" aria-pressed="false">' + esc(q[1][j]) + '</button>').join('') + '</div></div>').join('') +
       '<div class="row" style="margin-top:18px"><button type="button" class="btn" id="rn" disabled>next</button></div>');
@@ -179,7 +179,7 @@ function results(main, st) {
   $('#again', main).addEventListener('click', () => intro(main));
   if (spoken.length) {
     const host = $('#spk', main);
-    host.innerHTML = '<h3 class="disp" style="font-size:22px;margin:24px 0 10px">speaking</h3><div id="spfb"></div>';
+    host.innerHTML = '<h3 class="disp" style="font-size:var(--fs-5);margin:24px 0 10px">speaking</h3><div id="spfb"></div>';
     const text = spoken.map((x, n) => 'Answer ' + (n + 1) + ': ' + x.text).join('\n\n');
     const sec = spoken.reduce((a, x) => a + x.sec, 0), nw = T.words(text);
     T.feedbackFlow($('#spfb', host), { mode: 'speak', task: 'Level test. Two spoken answers: (1) ' + spoken.map(x => x.prompt).join(' (2) '), text, sec, words: nw, wpm: sec >= 10 ? Math.round(nw / (sec / 60)) : 0 }, {
@@ -189,7 +189,7 @@ function results(main, st) {
   }
   const wrong = [];
   ['grammar', 'vocab', 'reading', 'listening'].forEach(p => (st.ans[p] || []).forEach(a => { if (!a.ok) wrong.push(Object.assign({ p }, a)); }));
-  if (wrong.length) $('#rev', main).innerHTML = '<h3 class="disp" style="font-size:22px;margin:26px 0 10px">mistakes (' + wrong.length + ')</h3><div class="list">' +
+  if (wrong.length) $('#rev', main).innerHTML = '<h3 class="disp" style="font-size:var(--fs-5);margin:26px 0 10px">mistakes (' + wrong.length + ')</h3><div class="list">' +
     wrong.map(a => '<div class="li"><span class="tx"><span class="small muted">' + esc(PART_RU[a.p]) + ' · ' + esc(a.lv) + '</span><br><span lang="en">' + gapHTML(a.q) + '</span><br>' +
       (a.pick ? '<del lang="en">' + esc(a.pick) + '</del> ' : '<span class="small muted">skipped</span> ') + '→ <ins lang="en">' + esc(a.right) + '</ins>' + (a.why ? '<br><span class="small">' + esc(a.why) + '</span>' : '') + '</span></div>').join('') + '</div>';
 }

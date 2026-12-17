@@ -9,7 +9,7 @@ T.navItems = [
   ['speak', 'Speak', 'Говорение с разбором', 'speak'],
   ['aitalk', 'AI talk', 'Разговор с ИИ голосом', 'speak'],
   ['talk', 'Role play', 'Ролевые разговоры', 'speak'],
-  ['shadow', 'Shadowing', 'Повтор за диктором', 'speak'],
+  ['shadow', 'echo', 'Слушай фразу и повторяй', 'speak'],
   ['interpret', 'Interpreting', 'Перевод с русского вслух', 'speak'],
   ['chunks', 'Chunks', 'Готовые блоки: собери и скажи', 'speak'],
   ['grammar', 'Grammar', 'Грамматика', 'practice'],
@@ -150,16 +150,13 @@ T.pic = {
 T.hero = (o) => {
   const name = (location.hash || '').replace(/^#/, '').split(/[^a-z0-9-]/)[0] || 'today';
   let ic = '';
-  if (T.isTab(name)) {
+  if (T.isTab(name) && !o.compact) {
     /* a re-render of the same screen right away must not replay the entrance */
     const still = T._hn === name && Date.now() - (T._ht || 0) < 4000;
     T._hn = name; T._ht = Date.now();
-    const sun = name === 'today' ? ' style="--sun:' + (still || !T.setSun ? (T._sun == null ? 0.35 : T._sun) : 0) + '"' : '';
-    ic = '<div class="hico' + (still ? ' still' : '') + '" data-icon="' + name + '"' + sun + '>' + T.ico(name, 112, 'ha') + '</div>';
-    /* the sun rises to its value on the next frames */
-    if (name === 'today' && !still) requestAnimationFrame(() => requestAnimationFrame(() => T.setSun && T.setSun(T._sun == null ? 0.35 : T._sun)));
+    ic = '<div class="hico' + (still ? ' still' : '') + '" data-icon="' + name + '">' + T.ico(name, 112, 'ha') + '</div>';
   }
-  return '<header class="hero">' + ic + '<h1 class="disp">' + String(o.title).replace(/^→\s*/, '') + '</h1>' + (o.extra || '') + '</header>';
+  return '<header class="hero' + (o.compact ? ' compact' : '') + '">' + ic + '<h1 class="disp">' + String(o.title).replace(/^→\s*/, '') + '</h1>' + (o.extra || '') + '</header>';
 };
 T.toast = function (msg, ms, act) {
   const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = msg;
@@ -178,6 +175,7 @@ T.modal = function (html, bind) {
   const f = m.querySelector('button,textarea,input'); if (f) f.focus();
   return close;
 };
+T.sayIcon = (text, what) => T.canSpeak() ? '<button class="btn ghost icon" data-say="' + esc(text) + '" type="button" aria-label="' + esc(what || 'listen') + ': ' + esc(text) + '">' + T.icon.play + '</button>' : '';
 T.sayBtn = (text, label) => T.canSpeak() ? '<button class="btn ghost sm" data-say="' + esc(text) + '" type="button">' + T.icon.play + (label ? ' ' + esc(label) : ' Listen') + '</button>' : '';
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-say]'); if (!b) return;
@@ -482,6 +480,8 @@ function render() {
   const main = T.$('#main'); main.innerHTML = '';
   current = v;
   try { v.render(main); } catch (e) { console.error(e); main.innerHTML = '<div class="note r">Something went wrong. Reload the page.</div>'; }
+  /* v4.2: the home is exactly one screen and cannot scroll (phones only; CSS decides) */
+  document.body.classList.toggle('home-lock', name === 'today' && !!document.querySelector('main .home'));
   if (T.afterRender) { try { T.afterRender(name); } catch (e) { console.error(e); } }
   markNav(); window.scrollTo(0, 0);
   const t = T.navItems.find(n => n[0] === name); document.title = 'Take the Floor' + (t && name !== 'today' ? ' · ' + t[1] : '');

@@ -340,7 +340,7 @@ T.views.words = {
         if (seen(w)) continue;
         if (w[0].indexOf(qq) === 0 || (qq.length >= 3 && /[а-яё]/.test(qq) && w[1].toLowerCase().indexOf(qq) >= 0)) res.push(w);
       }
-      B.innerHTML = !res.length && !terms.length ? '' : '<h3 class="disp" style="font-size:18px;margin:26px 0 8px">In the word base</h3><div class="list">' + terms.map(v =>
+      B.innerHTML = !res.length && !terms.length ? '' : '<h3 class="disp" style="font-size:var(--fs-3);margin:26px 0 8px">In the word base</h3><div class="list">' + terms.map(v =>
         '<div class="li"><span class="tx"><b lang="en">' + esc(v[2]) + '</b> <span class="tag o">term</span><br><span class="small muted">' + esc(v[3]) + '</span></span>' +
         '<span class="row" style="gap:6px;flex:none"><button type="button" class="btn sm" data-learnv="' + esc(v[0]) + '">learn</button></span></div>').join('') + res.map(w =>
         '<div class="li"><span class="tx"><b lang="en">' + esc(w[0]) + '</b> <span class="small muted">' + esc(T.posLabel(w[2])) + '</span><br><span class="small muted">' + esc(w[1]) + '</span></span>' +

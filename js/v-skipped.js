@@ -4,7 +4,7 @@
 'use strict';
 const T = window.TTF, esc = T.esc, $ = T.$;
 const KIND = { listen: ["can't listen", 'headphones-off', 'b'], speak: ["can't speak", 'mic-off', 'r'] };
-const VIEW = { speak: 'speaking', interpret: 'interpreting', aitalk: 'ai talk', shadow: 'shadowing', talk: 'conversation', level: 'level test', texts: 'texts' };
+const VIEW = { speak: 'speaking', interpret: 'interpreting', aitalk: 'ai talk', shadow: 'echo', talk: 'conversation', level: 'level test', texts: 'texts' };
 const ico = n => (T.icoNames || []).indexOf(n) >= 0 ? T.ico(n, 18) + ' ' : '';
 
 function draw(main) {

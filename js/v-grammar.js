@@ -44,14 +44,14 @@ function home(main) {
   const rec = weakest().slice(0, 3);
   main.innerHTML = T.hero({ title: 'grammar' }) +
     '<div id="gwrap">' +
-    (rec[0] ? '<button type="button" class="li tile" data-t="' + rec[0].id + '" style="background:none;border:0;border-top:2px solid var(--ink);padding:14px 0;margin:22px 0 0;width:100%"><span class="tx"><span class="kicker" style="margin:0">continue</span><br><b class="disp" style="font-size:20px">' + esc(rec[0].title) + '</b></span></button>' : '') +
+    (rec[0] ? '<button type="button" class="li tile" data-t="' + rec[0].id + '" style="background:none;border:0;border-top:2px solid var(--ink);padding:14px 0;margin:22px 0 0;width:100%"><span class="tx"><span class="kicker" style="margin:0">continue</span><br><b class="disp" style="font-size:var(--fs-4)">' + esc(rec[0].title) + '</b></span></button>' : '') +
     '<div id="tps">' + LEVELS.map(L => {
       const gs = G.map((g, i) => ({ g, i })).filter(x => lvOf(x.g.id) === L); if (!gs.length) return '';
       const open = rec[0] && lvOf(rec[0].id) === L, done = gs.filter(x => gram(x.g.id).lv >= 3).length;
-      return '<details class="more"' + (open ? ' open' : '') + '><summary><b class="disp" style="font-size:22px">' + L + '</b>&nbsp;<span class="muted small tnum">' + done + '/' + gs.length + '</span></summary><div class="grid" style="margin-top:12px">' + gs.map((x, j) => {
+      return '<details class="more"' + (open ? ' open' : '') + '><summary><b class="disp" style="font-size:var(--fs-5)">' + L + '</b>&nbsp;<span class="muted small tnum">' + done + '/' + gs.length + '</span></summary><div class="grid" style="margin-top:12px">' + gs.map((x, j) => {
         const g = x.g, i = j, s = gram(g.id), best = s.best || 0;
-        return '<button type="button" class="card tile ' + (COL[g.color] || '') + '" data-t="' + g.id + '"><span class="row" style="justify-content:space-between;width:100%"><span class="num" style="font-size:26px;color:var(--muted)">' + String(i + 1).padStart(2, '0') + '</span>' +
-          (s.lv >= 3 ? '<span class="tag b">mastered</span>' : s.diag === false ? '<span class="tag r">weak spot</span>' : s.n ? '<span class="tag y">in progress</span>' : '') + '</span><b class="disp" style="font-size:18px">' + esc(g.title) + '</b><span class="muted">' + esc(g.ru) + '</span>' +
+        return '<button type="button" class="card tile ' + (COL[g.color] || '') + '" data-t="' + g.id + '"><span class="row" style="justify-content:space-between;width:100%"><span class="num" style="font-size:var(--fs-5);color:var(--muted)">' + String(i + 1).padStart(2, '0') + '</span>' +
+          (s.lv >= 3 ? '<span class="tag b">mastered</span>' : s.diag === false ? '<span class="tag r">weak spot</span>' : s.n ? '<span class="tag y">in progress</span>' : '') + '</span><b class="disp" style="font-size:var(--fs-3)">' + esc(g.title) + '</b><span class="muted">' + esc(g.ru) + '</span>' +
           '<span class="row" style="width:100%;justify-content:space-between"><span></span>' + (s.n ? T.pctHTML(best) : '') + '</span></button>';
       }).join('') + '</div></details>';
     }).join('') + '</div>' + '<div class="card"><div class="row" style="justify-content:space-between"><div><h3>diagnostic · ' + G.length + ' ' + (G.length === 1 ? 'question' : 'questions') + ' · ≈ 20 min</h3></div><button class="btn' + (diagDone ? ' ghost' : '') + '" id="diag" type="button">' + (diagDone ? 'retake' : 'start') + '</button></div></div></div>';
@@ -65,9 +65,11 @@ function home(main) {
 function topicPage(main, tp) {
   window.scrollTo(0, 0);
   const n = (T.grammar || []).indexOf(tp) + 1, s = gram(tp.id);
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:6px"><span></span><button class="btn ghost sm" id="back" type="button">← all topics</button></div>' +
-    T.hero({ title: esc(tp.title), extra: '<div class="row" style="margin-top:4px"><button class="btn" id="prac" type="button">exercises · ' + tp.ex.length + '</button>' + (s.n ? T.pctHTML(s.best || 0) : '') + '</div>' + (tp.lead ? '<p class="lead2" id="lead" style="margin:6px 0 0">' + esc(tp.lead) + '</p><button type="button" class="lnk" id="leadmore" aria-expanded="false" hidden>more</button>' : '') }) +
-    tp.sec.map((x, i) => '<section style="margin:0 0 30px"><div class="bar ' + ['r', 'b', 'y'][i % 3] + '" style="width:64px"></div><h2 class="disp">' + esc(x[0]) + '</h2><p style="margin-top:12px;font-size:18px">' + esc(x[1]) + '</p>' +
+  /* v4.2: Settings → explanations: en uses tp.en = {lead, sec:[[title, text]]} when the topic has it; otherwise the Russian text stays */
+  const E = T.set().expl === 'en' && tp.en && tp.en.sec ? tp.en : null, lead0 = E ? E.lead : tp.lead, secs = E ? E.sec.map((x, i) => [x[0], x[1], (tp.sec[i] || [])[2]]) : tp.sec;
+  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← all topics</button><p class="kicker">grammar</p></div>' +
+    T.hero({ compact: true, title: esc(tp.title), extra: '<div class="row" style="margin-top:4px"><button class="btn" id="prac" type="button">exercises · ' + tp.ex.length + '</button>' + (s.n ? T.pctHTML(s.best || 0) : '') + '</div>' + (lead0 ? '<p class="lead2" id="lead" style="margin:6px 0 0">' + esc(lead0) + '</p><button type="button" class="lnk" id="leadmore" aria-expanded="false" hidden>more</button>' : '') }) +
+    secs.map((x, i) => '<section class="tsec"><div class="bar sm ' + ['r', 'b', 'y'][i % 3] + '"></div><h2 class="disp">' + esc(x[0]) + '</h2><p style="margin-top:12px;font-size:var(--fs-3)">' + esc(x[1]) + '</p>' +
       (x[2] && x[2].length ? '<div class="list" style="margin-top:12px">' + x[2].map(e => '<div class="li"><div class="tx"><div class="en"><b>' + esc(e[0]) + '</b></div><div class="ru">' + esc(e[1]) + '</div></div>' + T.sayBtn(e[0], '') + '</div>').join('') + '</div>' : '') + '</section>').join('') +
     (tp.traps && tp.traps.length ? '<section class="card"><p class="kicker">traps</p><div>' + tp.traps.map(t => '<div class="edit"><div class="w"><del>' + esc(t[0]) + '</del> → <ins>' + esc(t[1]) + '</ins></div><div class="why">' + esc(t[2]) + '</div></div>').join('') + '</div></section>' : '') +
     '<div class="row" style="margin-top:8px"><button class="btn" id="prac2" type="button">exercises · ' + tp.ex.length + '</button><button class="btn ghost" id="more" type="button">8 more from ' + AI() + '</button><button class="btn ghost" id="intr" type="button">interpret phrases</button>' +

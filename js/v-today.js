@@ -34,7 +34,9 @@ function sprintTopic() {
   const qs = onT.length ? onT : qs0, q = qs.length ? qs[T.todayNum() % qs.length] : null;
   return q ? { id: 'sp-' + q[0], prompt: q[1] } : null;
 }
+const IELTS = ' <span class="ielts">ielts</span>';
 function agenda() {
+  const U = T.unit(); if (U) T.startUnit(U.id);
   const s = T.set(), m = T.planMinutes(s.minutes), c = T.day().c || {}, dn0 = T.todayNum(), odd = dn0 % 2 === 1;
   const newAvail = Math.min(T.newLeftToday(), T.wordOrder().filter(id => !T.S.cards[id]).length);
   const rv = Math.min(T.due().length, m >= 45 ? 60 : 40) + newAvail;
@@ -46,12 +48,13 @@ function agenda() {
   const chunks = { s: 'lang', t: 'chunks', d: '8 фраз: собрать из слов и закончить по началу', min: 5, ok: (c.chunks || 0) >= 8, go: () => T.start('chunks', { grp: s.focus === 'gen' ? 'talk' : 'disc' }), col: 'y' };
   const read = { s: 'in', t: 'article of the day', d: 'Статья по уровню: чтение, новые слова, пересказ за минуту', min: m >= 45 ? 8 : 6, ok: (c.read || 0) >= 1, key: 'read', go: () => { const open = p => T.go(p && p.a ? 'texts/' + encodeURIComponent(p.a.id) : 'texts'); (T.pickReading ? T.pickReading() : Promise.resolve({})).then(open, () => open({})); }, col: 'y' };
   const tid = T.pickText(), tx = T.textById[tid];
-  const shadow = tx ? { s: 'flu', t: 'shadowing', d: '«' + tx.title + '»: повтор за диктором и пересказ', min: 6, ok: (c.shadow || 0) >= 1, go: () => T.start('shadow', { text: tid }), col: 'y' } : null;
+  const shadow = tx ? { s: 'flu', t: 'echo', d: 'повтори фразы из статьи дня', min: 6, ok: (c.shadow || 0) >= 1, go: () => T.start('shadow', { text: tid }), col: 'y' } : null;
   const sp = sprintTopic();
   const sprint = sp ? { s: 'flu', t: 'fast speaking', suf: '4/3/2', d: 'одна речь три раза: за 2, 1,5 и 1 минуту, каждый раз быстрее', min: 6, ok: (c.sprint || 0) >= 1, go: () => T.start('speak', { sprint: sp, short: true }), col: 'r' } : null;
   const sk = m >= 45 ? (odd ? 'long' : 'uni') : m >= 30 ? ['debate', 'long', 'uni'][dn0 % 3] : 'q';
-  const speak = { s: 'out', t: 'speaking', d: { q: 'Вопрос: подготовка, ответ 45 секунд, образец, повтор', long: 'Монолог: подготовка, две минуты рассказа, образец, повтор', debate: 'Дебаты: 90 секунд за или против, образец, повтор', uni: 'Вузовский формат: брифинг, объяснение или ответ на вопрос за минуту, затем повтор' }[sk], min: m >= 30 ? 8 : 6, ok: (c.speak || 0) >= 1, go: () => sk === 'uni' ? T.start('speak', { uni: 'day' }) : T.start('speak', { kind: sk, week: true }), col: 'r' };
-  const wt = T.weakTopic && T.weakTopic();
+  const speak = { s: 'out', t: 'speaking', ielts: !!(U && U.speak && U.speak.ielts), d: { q: 'Вопрос: подготовка, ответ 45 секунд, образец, повтор', long: 'Монолог: подготовка, две минуты рассказа, образец, повтор', debate: 'Дебаты: 90 секунд за или против, образец, повтор', uni: 'Вузовский формат: брифинг, объяснение или ответ на вопрос за минуту, затем повтор' }[sk], min: m >= 30 ? 8 : 6, ok: (c.speak || 0) >= 1, go: () => U ? T.start('speak', { task: { kind: 'q', id: 'unit-' + U.id, label: 'unit ' + T.unitNum(U) + ' · speaking', prompt: U.speak.q, limit: m >= 30 ? 60 : 45, ielts: !!U.speak.ielts } }) : sk === 'uni' ? T.start('speak', { uni: 'day' }) : T.start('speak', { kind: sk, week: true }), col: 'r' };
+  if (U) speak.d = 'Вопрос по теме юнита: подготовка, ответ, образец, повтор';
+  const ug = U ? T.unitGrammar(U).map(id => T.topicById[id]).filter(Boolean) : [], wt = ug.find(g => ((T.S.gram || {})[g.id] || {}).best < 85 || !(T.S.gram || {})[g.id]) || ug[0] || (T.weakTopic && T.weakTopic());
   const gItem = wt ? { s: 'lang', t: 'grammar', sub: wt && wt.title, d: wt.title + ': правило, ловушки, упражнения', min: 6, ok: (c.grammar || 0) >= 1, go: () => T.start('grammar', { topic: wt.id }), col: 'b' } : null;
   const wItem = { s: 'out', t: 'writing', d: 'Абзац на 80–130 слов: разбор, сами исправляете, новая версия', min: 12, ok: (c.write || 0) >= 1, go: () => T.start('write', { kind: 'para' }), col: 'y' };
   const dr = T.drillPick && T.drillPick(), dn = m >= 45 ? 20 : 10;
@@ -62,9 +65,10 @@ function agenda() {
   /* professor's review (notes/reviews/2026-12-16-methods-v41.md): interpreting every other day; on the other days chunks / drill / grammar picked by mistakes */
   const langTurn = [chunks, dItem, gItem].filter(Boolean), langX = langTurn[Math.floor(dn0 / 2) % Math.max(1, langTurn.length)];
   let items;
-  if (m >= 45) items = [review, words, read, speak, flu, langX, odd ? wItem : talk, flu === sprint ? shadow : sprint, odd ? mono : interp];
-  else if (m >= 30) items = [review, odd ? interp : langX, read, speak, flu];
-  else items = [review, speak, flu, odd ? interp : read];
+  const unitG = U && gItem ? gItem : null;
+  if (m >= 45) items = [review, words, read, speak, flu, unitG || langX, odd ? wItem : talk, flu === sprint ? shadow : sprint, odd ? mono : interp];
+  else if (m >= 30) items = [review, unitG || (odd ? interp : langX), read, speak, flu];
+  else items = [review, speak, flu, unitG && odd ? unitG : odd ? interp : read];
   items = items.filter(Boolean).filter((x, i, a) => a.indexOf(x) === i);
   /* the strand with the fewest minutes this week comes right after review */
   const wk = T.strandMinutes(7), tot = T.STRAND_KEYS.reduce((n, k) => n + wk[k], 0);
@@ -118,15 +122,21 @@ function todayView(main) {
   const items = agenda(), done = items.filter(x => x.ok).length, cur = T.session && T.session.cur();
   const all = done === items.length, left = items.filter(x => !x.ok).reduce((a, x) => a + x.min, 0), total = items.reduce((a, x) => a + x.min, 0);
   const label = cur || (done && !all) ? 'continue' : all ? 'once more' : 'start';
-  const d = new Date(), st = T.streak(), wt = T.weekTopic && T.weekTopic();
+  const d = new Date(), st = T.streak(), U = T.unit();
   main.innerHTML = '<section class="home">' + T.hero({ title: 'today' }) +
-    (wt ? '<p class="home-meta" style="margin-bottom:4px">week: ' + esc(wt.name) + '</p>' : '') +
+    (U ? '<p class="home-meta unit-line"><a href="#unit/' + U.id + '">unit ' + Number(T.unitNum(U)) + ' · ' + esc(U.title) + '</a></p>' : '') +
     '<p class="home-meta tnum">' + DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + '<span class="sep" aria-hidden="true">·</span>' + (all ? 'plan done' : (done ? left + ' of ' + total : total) + ' min') + (st > 0 ? '<span class="sep" aria-hidden="true">·</span><b class="tnum" role="img" aria-label="' + st + ' ' + (st === 1 ? 'day' : 'days') + ' in a row">' + st + '</b>' : '') + '</p>' +
-    '<ol class="agenda" id="ag">' + items.map((x, i) => '<li class="it' + (x.ok ? ' ok' : '') + (cur && cur.keys[cur.i] === x.t ? ' now' : '') + '"><button type="button" data-i="' + i + '"><span class="n tnum">' + (i < 9 ? '0' : '') + (i + 1) + '</span><span class="tx">' + esc(x.t) + (x.suf ? ' <span class="suf">' + esc(x.suf) + '</span>' : '') + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><span class="mn"' + (x.ok ? ' aria-label="done"' : '') + '>' + (x.ok ? '✓' : x.min + ' min') + '</span></button></li>').join('') + '</ol>' +
+    '<div class="planbar" role="img" aria-label="' + done + ' of ' + items.length + ' done"><span class="pb-t" aria-hidden="true"><i id="pbi" style="transform:scaleX(0)"></i></span><b class="tnum" aria-hidden="true">' + done + '/' + items.length + '</b></div>' +
+    '<ol class="agenda" id="ag">' + items.map((x, i) => '<li class="it' + (x.ok ? ' ok' : '') + (cur && cur.keys[cur.i] === x.t ? ' now' : '') + '"><button type="button" data-i="' + i + '"><span class="n tnum">' + (i < 9 ? '0' : '') + (i + 1) + '</span><span class="tx">' + esc(x.t) + (x.suf ? ' <span class="suf">' + esc(x.suf) + '</span>' : '') + (x.sub || x.ielts ? '<small>' + (x.sub ? esc(x.sub) : '') + (x.ielts ? IELTS : '') + '</small>' : '') + '</span><span class="mn"' + (x.ok ? ' aria-label="done"' : '') + '>' + (x.ok ? '✓' : x.min + ' min') + '</span></button></li>').join('') + '</ol>' +
     '<div id="defq"></div><div id="notes"></div></section>' +
-    '<div class="dock"><button class="go" id="go" type="button">' + label + '</button></div>';
-  /* the sunrise rises with the plan: low in the morning, fully up when the plan is done */
-  if (T.setSun) T.setSun(items.length ? 0.12 + 0.88 * done / items.length : 0.35);
+    '<div class="dock"><button class="go" id="go" type="button">' + label + '</button>' +
+    '<div class="dock-sub"><button class="lnk" id="quick" type="button">quick · 10 min</button><button class="lnk qt" id="quiet" type="button" aria-pressed="' + !!T.set().quiet + '"><i aria-hidden="true"></i>quiet</button></div></div>';
+  /* v4.2: a thin ink bar above the plan fills with done / total (scaleX, one frame after paint so it grows) */
+  const pbi = $('#pbi', main);
+  if (pbi) requestAnimationFrame(() => requestAnimationFrame(() => { if (pbi.isConnected) pbi.style.transform = 'scaleX(' + (items.length ? done / items.length : 0) + ')'; }));
+  $('#quick', main).addEventListener('click', () => T.session.start({ quick: true }));
+  /* quiet: no listening and no speaking today (the same setting as «can't right now» in settings: '' or 'both') */
+  $('#quiet', main).addEventListener('click', () => { T.saveSettings({ quiet: T.set().quiet ? '' : 'both' }); T.rerender(); });
   $('#go', main).addEventListener('click', () => T.session.start());
   $('#ag', main).addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) items[+b.dataset.i].go(); });
   /* deferred tasks: one compact line */
@@ -147,6 +157,12 @@ function todayView(main) {
   upd(); T.viewOn('cap', upd); T.viewOn('sync', upd);
 }
 T.views.today = { render: todayView };
+/* ielts tag on the speaking task screen of a unit (plain text tag) */
+if (T.speakTask && !T.speakTask.wrapped) {
+  const orig = T.speakTask;
+  T.speakTask = function (main, task, back) { const r = orig.apply(this, arguments); if (task && task.ielts) { const k = main.querySelector('.kicker'); if (k) k.insertAdjacentHTML('beforeend', IELTS); } return r; };
+  T.speakTask.wrapped = true;
+}
 
 /* ================= preferences ================= */
 function prefsView(main) {
@@ -158,6 +174,7 @@ function prefsView(main) {
     row('can\'t right now', '', seg('quiet', [['', 'all fine'], ['listen', 'listening'], ['speak', 'speaking'], ['both', 'both']], s.quiet || '')) +
     row('goal', '', seg('goal', [['uni', 'study'], ['ielts', 'IELTS'], ['general', 'general']], s.goal)) +
     row('material focus', '', seg('focus', [['pol', 'politics'], ['mix', 'mixed'], ['gen', 'daily life']], s.focus)) +
+    row('explanations', '', seg('expl', [['ru', 'ru'], ['en', 'en']], s.expl || 'ru')) +
     row('explain mistakes', '', seg('explain', [['ru', 'in Russian'], ['en', 'in English']], s.explain)) +
     row('new cards a day', '', seg('newPerDay', [[4, '4'], [8, '8'], [12, '12'], [16, '16']], s.newPerDay)) + '</section>' +
     '<section style="margin-bottom:30px" id="claudeSec"><h2 class="disp">' + (own ? 'AI' : 'Claude') + '</h2>' +

@@ -144,7 +144,7 @@ function interpretRun(main, queue) {
     if (!res.length) return interpretHome(T.root(main));
     const ok = res.filter(x => x.verdict === 'correct' && !x.hinted).length;
     main.innerHTML = T.hero({ title: T.pctHTML(Math.round(ok / res.length * 100), 'big'), extra: '<p class="muted" style="margin:10px 0 0">' + ok + ' of ' + res.length + ' first try</p>' }) +
-      '<div class="list">' + res.map(x => '<div class="li"><span class="dot ' + (x.verdict === 'correct' && !x.hinted ? 'done' : x.verdict === 'correct' || x.verdict === 'minor' ? 'y' : 'r') + '" style="width:30px;height:30px;font-size:13px">' + (x.verdict === 'correct' ? '✓' : x.verdict === 'minor' ? '≈' : '✗') + '</span><div class="tx"><div>' + esc(x.s[2]) + '</div><div class="ru">' + esc(x.s[3].split('|')[0]) + '</div></div></div>').join('') + '</div>' +
+      '<div class="list">' + res.map(x => '<div class="li"><span class="dot ' + (x.verdict === 'correct' && !x.hinted ? 'done' : x.verdict === 'correct' || x.verdict === 'minor' ? 'y' : 'r') + '" style="width:30px;height:30px;font-size:var(--fs-1)">' + (x.verdict === 'correct' ? '✓' : x.verdict === 'minor' ? '≈' : '✗') + '</span><div class="tx"><div>' + esc(x.s[2]) + '</div><div class="ru">' + esc(x.s[3].split('|')[0]) + '</div></div></div>').join('') + '</div>' +
       '<div class="row" style="margin-top:22px"><button class="btn" id="more" type="button">8 more</button><a class="btn ghost" href="#today">back to plan</a></div>';
     $('#more', main).addEventListener('click', () => interpretRun(main, pickSentences(8, [])));
   }
@@ -280,10 +280,10 @@ function reviewRun(main, introduced, decks, opt) {
   }
   /* first meeting with a card: look, listen, say it aloud; the test comes a few cards later */
   function study(c, d, col) {
-    stage.innerHTML = '<div class="stage ' + col + ' rise"><div class="row" style="margin-bottom:12px"><span class="tag">' + esc(d.kick) + '</span><span class="tag y">new</span></div>' +
+    stage.innerHTML = '<div class="stage study ' + col + ' rise"><div class="row" style="margin-bottom:12px"><span class="tag">' + esc(d.kick) + '</span><span class="tag y">new</span></div>' +
       '<p class="prompt">' + esc(d.prompt) + '</p>' +
       '<div class="better" style="margin-top:8px">' + esc(d.show).replace(/\n/g, '<br>') + '</div>' + (d.ex ? '<p style="margin-top:10px">' + esc(d.ex) + '</p>' : '') +
-      '<div class="row" style="margin-top:8px">' + T.sayBtn(d.say, 'listen') + '<button class="btn" type="button" id="nx">next →</button></div></div>';
+      '<div class="row acts">' + T.sayBtn(d.say, 'listen') + '<button class="btn" type="button" id="nx">next →</button></div></div>';
     if (T.set().autoSpeak) T.speak(d.say);
     const go = () => { studied.add(c.id); queue.shift(); queue.splice(Math.min(queue.length, 3 + Math.floor(Math.random() * 2)), 0, c); show(); };
     $('#nx', stage).addEventListener('click', go); $('#nx', stage).focus({ preventScroll: true });

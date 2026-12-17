@@ -126,7 +126,7 @@ function run(main, list, st) {
     if (!res.length) return home(T.root(main), st);
     const ok = res.filter(x => x.ok && !x.hinted).length;
     main.innerHTML = T.hero({ title: T.pctHTML(Math.round(ok / res.length * 100), 'big'), extra: '<p class="muted" style="margin:10px 0 0">' + ok + ' of ' + res.length + ' first try</p>' }) +
-      '<div class="list">' + res.map(x => '<div class="li"><span class="dot ' + (x.ok && !x.hinted ? 'done' : x.ok ? 'y' : 'r') + '" style="width:30px;height:30px;font-size:13px">' + (x.ok ? '✓' : '✗') + '</span><div class="tx"><div class="en"><b>' + esc(x.p[2]) + '</b></div><div class="ru">' + esc(x.p[3]) + '</div></div>' + T.sayBtn(T.chunkCore(x.p[2]), '') + '</div>').join('') + '</div>' +
+      '<div class="list">' + res.map(x => '<div class="li"><span class="dot ' + (x.ok && !x.hinted ? 'done' : x.ok ? 'y' : 'r') + '" style="width:30px;height:30px;font-size:var(--fs-1)">' + (x.ok ? '✓' : '✗') + '</span><div class="tx"><div class="en"><b>' + esc(x.p[2]) + '</b></div><div class="ru">' + esc(x.p[3]) + '</div></div>' + T.sayBtn(T.chunkCore(x.p[2]), '') + '</div>').join('') + '</div>' +
       '<div class="row" style="margin-top:22px"><button class="btn" id="mono" type="button">monologue with these</button><button class="btn" id="more" type="button">8 more</button><a class="btn ghost" href="#today">back to plan</a></div>';
     $('#more', main).addEventListener('click', () => run(main, pickSet(st.grp, 8), st));
     $('#mono', main).addEventListener('click', () => mono(main, null, st, T.shuffle(res.map(x => x.p)).slice(0, 3)));
@@ -146,13 +146,13 @@ function mono(main, qid, st, given) {
     T.shuffle(cats).forEach(c => { if (ch.length >= 3) return; const o = (T.phrases || []).filter(p => p[1] === c && usable(p) && ch.indexOf(p) < 0); if (o.length) ch.push(T.pick(o)); });
   }
   const back = () => home(T.root(main), st || {});
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">chunks · monologue</p><button class="btn ghost sm" id="back" type="button">← chunks</button></div>' +
+  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← chunks</button><p class="kicker">chunks · monologue</p></div>' +
     '<div class="stage r rise"><p class="prompt" lang="en">' + esc(q[1]) + '</p><div class="row">' + T.sayBtn(q[1], 'listen') + '</div>' +
     '<p class="kicker" style="margin-top:14px">use all three chunks</p><div class="list chunks" id="chl"></div></div><div id="sb"></div>' +
     '<div class="row" style="margin-top:14px"><button class="btn" id="done" type="button">done, check chunks</button></div><div id="res"></div>';
   $('#back', main).addEventListener('click', back);
   const chl = $('#chl', main);
-  const drawCh = text => { chl.innerHTML = ch.map(p => { const u = text != null && T.chunkUsed(text, p[2]); return '<div class="li"><span class="dot ' + (text == null ? 'y' : u ? 'done' : 'o') + '" style="width:28px;height:28px;font-size:13px">' + (text == null ? '•' : u ? '✓' : '–') + '</span><div class="tx"><div class="en"><b>' + esc(p[2]) + '</b> <span class="ru">' + esc(p[3]) + '</span></div></div></div>'; }).join(''); };
+  const drawCh = text => { chl.innerHTML = ch.map(p => { const u = text != null && T.chunkUsed(text, p[2]); return '<div class="li"><span class="dot ' + (text == null ? 'y' : u ? 'done' : 'o') + '" style="width:28px;height:28px;font-size:var(--fs-1)">' + (text == null ? '•' : u ? '✓' : '–') + '</span><div class="tx"><div class="en"><b>' + esc(p[2]) + '</b> <span class="ru">' + esc(p[3]) + '</span></div></div></div>'; }).join(''); };
   drawCh(null);
   const dinfo = { id: 'chunkmono:' + q[0], view: 'chunks', ref: { mono: q[0] }, title: 'Chunk monologue: ' + String(q[1]).slice(0, 110), then: back };
   const sb = T.speakBox($('#sb', main), { defer: dinfo, limit: 60, big: true, onInput: v => drawCh(v), onLimit: () => T.toast('Minute is up.') });

@@ -1,0 +1,44 @@
+# Daily reading for Take the Floor: adds two open-licence articles and one research abstract to articles/
+# (see scripts/fetch-articles.ps1 for the sources and their licences). Copied to .github/workflows/ in the site.
+name: Daily articles
+
+on:
+  schedule:
+    - cron: '17 3 * * *'   # every day at 03:17 UTC (06:17 Moscow time)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: daily-articles
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Fetch today's articles
+        shell: pwsh
+        run: ./scripts/fetch-articles.ps1 -Out articles
+
+      - name: Commit
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add articles
+          if git diff --cached --quiet; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git commit -m "Articles for $(date -u +%F)"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Rebuild the site
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages will rebuild on its own"

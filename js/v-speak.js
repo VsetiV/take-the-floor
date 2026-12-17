@@ -24,7 +24,7 @@ T.speakTask = function (main, task, back) {
   const prev = T.attemptsList('speak').filter(a => a.task === task.id);
   const targets = phrasesFor(task).slice(0, 3).map(p => ({ en: p[2], ru: p[3], ex: p[4] }));
   let side = '', notes = '';
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">' + esc(task.label || KIND[task.kind] || '') + (prev.length ? ' · attempt ' + (prev.length + 1) : '') + '</p><button class="btn ghost sm" id="back" type="button">← ' + esc(back.label) + '</button></div>' +
+  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← ' + esc(back.label) + '</button><p class="kicker">' + esc(task.label || KIND[task.kind] || '') + (prev.length ? ' · attempt ' + (prev.length + 1) : '') + '</p></div>' +
     '<div id="flow"></div><div class="stage r rise"><p class="prompt">' + esc(task.prompt) + '</p>' +
     (task.points ? '<p class="kicker">plan</p><ul class="points">' + task.points.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
     (task.pro ? '<div class="seg" id="side" style="margin:4px 0 14px"><button type="button" data-s="for" aria-pressed="false">for</button><button type="button" data-s="against" aria-pressed="false">against</button></div><div id="args"></div>' : '') +
@@ -43,7 +43,7 @@ T.speakTask = function (main, task, back) {
   }
   const prep = $('#prep', main), sp = $('#sp', main), res = $('#res', main), rep = $('#rep', main);
   const dinfo = { id: 'task:' + task.id, view: 'speak', ref: { task }, title: String(task.label ? task.label + ': ' : '') + String(task.prompt).slice(0, 110), then: () => back.go() };
-  const chunkList = (text, big) => '<div class="list chunks">' + targets.map(t => { const u = text != null && T.chunkUsed(text, t.en); return '<div class="li"><span class="dot ' + (text == null ? 'y' : u ? 'done' : 'o') + '" style="width:28px;height:28px;font-size:13px">' + (text == null ? '•' : u ? '✓' : '–') + '</span><div class="tx"><div class="en"><b>' + esc(t.en) + '</b> <span class="ru">' + esc(t.ru) + '</span></div>' + (big && t.ex ? '<div class="small" style="margin-top:4px">' + esc(t.ex) + '</div>' : '') + '</div>' + (big && t.ex ? T.sayBtn(t.ex, '') : '') + '</div>'; }).join('') + '</div>';
+  const chunkList = (text, big) => '<div class="list chunks">' + targets.map(t => { const u = text != null && T.chunkUsed(text, t.en); return '<div class="li"><span class="dot ' + (text == null ? 'y' : u ? 'done' : 'o') + '" style="width:28px;height:28px;font-size:var(--fs-1)">' + (text == null ? '•' : u ? '✓' : '–') + '</span><div class="tx"><div class="en"><b>' + esc(t.en) + '</b> <span class="ru">' + esc(t.ru) + '</span></div>' + (big && t.ex ? '<div class="small" style="margin-top:4px">' + esc(t.ex) + '</div>' : '') + '</div>' + (big && t.ex ? T.sayBtn(t.ex, '') : '') + '</div>'; }).join('') + '</div>';
   const used = text => targets.filter(t => T.chunkUsed(text, t.en)).length;
 
   /* 1. preparation: time to plan, keywords only, the blocks to use */
@@ -75,7 +75,7 @@ T.speakTask = function (main, task, back) {
     const x = measure(sb);
     if (x.words < 3) { T.toast('Say at least a couple of sentences.'); return; }
     fin1 = true; x1 = x; T.undefer(dinfo.id); T.$$('#sp button', main).forEach(b => { b.disabled = true; }); sb.ta.readOnly = true;
-    a1 = T.addAttempt({ kind: 'speak', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: x.text.slice(0, 4000), sec: x.sec, words: x.words, wpm: x.wpm, pz: x.pauses ? x.pauses.n : null, side });
+    a1 = T.addAttempt({ kind: 'speak', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: x.text.slice(0, 4000), sec: x.sec, words: x.words, wpm: x.wpm, pz: x.pauses ? x.pauses.n : null, pzs: x.pauses ? Math.round(x.pauses.sec * 10) / 10 : null, side });
     T.log('speak'); T.log('words', x.words);
     sample();
   }
@@ -116,7 +116,7 @@ T.speakTask = function (main, task, back) {
       const x2 = measure(sb2);
       if (x2.words < 3) { T.toast('Say at least a couple of sentences.'); return; }
       fin2 = true; $('#done2', rep).disabled = true; sb2.ta.readOnly = true; T.undefer(dinfo.id);
-      const a2 = T.addAttempt({ kind: 'speak', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: x2.text.slice(0, 4000), sec: x2.sec, words: x2.words, wpm: x2.wpm, pz: x2.pauses ? x2.pauses.n : null, side, rep: 2 });
+      const a2 = T.addAttempt({ kind: 'speak', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: x2.text.slice(0, 4000), sec: x2.sec, words: x2.words, wpm: x2.wpm, pz: x2.pauses ? x2.pauses.n : null, pzs: x2.pauses ? Math.round(x2.pauses.sec * 10) / 10 : null, side, rep: 2 });
       T.log('speak2'); T.log('words', x2.words);
       const gain = x1.wpm && x2.wpm ? Math.round((x2.wpm - x1.wpm) / x1.wpm * 100) : 0, goal = x2.chunks[0] >= Math.min(2, targets.length);
       const cmp = $('#cmp', rep);
@@ -142,7 +142,7 @@ function sprintRun(main, topic, short, back) {
   const lims = short ? [120, 90, 60] : [240, 180, 120], rounds = [];
   let r = 0, sb = null, closing = false;
   T.strandNow = 'flu'; /* fluency strand: the same familiar content, faster */
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">4/3/2 Sprint</p><button class="btn ghost sm" id="back" type="button">← ' + esc(back.label) + '</button></div>' +
+  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← ' + esc(back.label) + '</button><p class="kicker">4/3/2 Sprint</p></div>' +
     '<div class="stage r"><p class="prompt">' + esc(topic.prompt) + '</p>' + (topic.points ? '<ul class="points">' + topic.points.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') + '</div><div id="rd"></div>';
   $('#back', main).addEventListener('click', () => back.go());
   const rd = $('#rd', main);
@@ -264,10 +264,10 @@ function speakHome(main, tab, st) {
     if (topics.length) sprintRun(host, T.pick(topics), st.short !== false, back); else noTasks();
   } else {
     const list = T.attemptsList().filter(a => a.kind === 'speak' || a.kind === 'write' || a.kind === 'talk').reverse().slice(0, 60);
-    pane.innerHTML = list.length ? '<div class="list">' + list.map(a => '<button type="button" class="li tile" data-a="' + esc(a.id) + '" style="background:none;border-bottom:1px solid var(--line)"><span class="dot ' + (a.kind === 'write' ? 'y' : a.kind === 'talk' ? 'b' : 'r') + '" style="width:40px;height:40px;font-size:12px">' + esc(a.level || '·') + '</span><span class="tx"><span class="en">' + esc(a.title || '') + '</span><br><span class="small muted">' + new Date(a.created).toLocaleDateString('en-GB') + ' · ' + (a.words || 0) + ' words' + (a.wpm ? ' · ' + a.wpm + ' wpm' : '') + '</span></span></button>').join('') + '</div>' : '<div class="empty">Nothing here yet.</div>';
+    pane.innerHTML = list.length ? '<div class="list">' + list.map(a => '<button type="button" class="li tile" data-a="' + esc(a.id) + '" style="background:none;border-bottom:1px solid var(--line)"><span class="dot ' + (a.kind === 'write' ? 'y' : a.kind === 'talk' ? 'b' : 'r') + '" style="width:40px;height:40px;font-size:var(--fs-1)">' + esc(a.level || '·') + '</span><span class="tx"><span class="en">' + esc(a.title || '') + '</span><br><span class="small muted">' + new Date(a.created).toLocaleDateString('en-GB') + ' · ' + (a.words || 0) + ' words' + (a.wpm ? ' · ' + a.wpm + ' wpm' : '') + '</span></span></button>').join('') + '</div>' : '<div class="empty">Nothing here yet.</div>';
     pane.addEventListener('click', e => {
       const b = e.target.closest('[data-a]'); if (!b) return; const a = T.S.attempts[b.dataset.a]; if (!a) return;
-      T.modal('<p class="kicker">' + new Date(a.created).toLocaleString('en-GB') + '</p><h2 class="disp" style="font-size:22px">' + esc(a.title || '') + '</h2><p class="answer" style="margin-top:12px">' + esc(a.text || '') + '</p><div id="mfb"></div><div class="row end" style="margin-top:14px"><button class="btn" data-close type="button">close</button></div>', box => {
+      T.modal('<p class="kicker">' + new Date(a.created).toLocaleString('en-GB') + '</p><h2 class="disp" style="font-size:var(--fs-5)">' + esc(a.title || '') + '</h2><p class="answer" style="margin-top:12px">' + esc(a.text || '') + '</p><div id="mfb"></div><div class="row end" style="margin-top:14px"><button class="btn" data-close type="button">close</button></div>', box => {
         if (a.fb) T.renderFeedback($('#mfb', box), T.cleanFeedback(a.fb), { original: a.text });
       });
     });
@@ -294,7 +294,7 @@ T.views.speak = {
 function shadowHome(main, o) {
   main = T.root(main); o = o || {};
   const done = {}; Object.values(T.S.days).forEach(d => { (d.texts || []).forEach(id => { done[id] = 1; }); });
-  const dom = T.set().domain || '', list = T.byDomain(T.texts, dom);
+  const dom = T.set().domain || '', list = T.byDomain(T.modernTexts(), dom);
   const first = o.pick ? null : (T.textById[T.pickText()] || list[0] || null);
   const sh = T.setupShell(main, { title: 'shadowing', line: T.domName(dom) + (first ? ' · ' + first.title.toLowerCase() : ' · pick a text'), open: !!o.pick || !!o.open, onToggle: v => { o.open = v; },
     body: '<p class="kicker">topics</p><div id="domh">' + T.domainSeg() + '</div><p class="kicker">texts</p><div class="list" id="texts">' + list.map((t, i) => '<button type="button" class="li tile" data-i="' + i + '"><span class="tx"><b>' + esc(t.title) + '</b> <span class="small muted">' + esc(t.era) + '</span><br><span class="small muted">' + esc(t.ru) + '</span></span>' +
@@ -308,7 +308,7 @@ function markText(id) { const d = T.day(); d.texts = d.texts || []; if (d.texts.
 function shadowText(main, t, mode) {
   mode = mode || 'sh';
   const back = { label: t.title, go: () => shadowText(main, t, 'qs') };
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:6px"><p class="kicker" style="margin:0">shadowing · ' + esc(t.era) + '</p><button class="btn ghost sm" id="back" type="button">← all texts</button></div>' +
+  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← all texts</button><p class="kicker">shadowing · ' + esc(t.era) + '</p></div>' +
     T.hero({ title: esc(t.title) }) + '<p class="muted small">' + esc(t.ru) + '</p>' +
     '<div class="tabs" role="tablist">' + [['sh', 'Shadowing'], ['rt', 'Retell'], ['qs', 'Discuss']].map(x => '<button role="tab" data-m="' + x[0] + '" aria-selected="' + (x[0] === mode) + '">' + x[1] + '</button>').join('') + '</div><div id="body"></div>';
   $('#back', main).addEventListener('click', () => { T.stopSpeak(); T.dictStop(); shadowHome(T.root(main), { pick: true }); window.scrollTo(0, 0); });
@@ -357,7 +357,7 @@ function shadowText(main, t, mode) {
       else { const b = document.createElement('button'); b.className = 'btn sm'; b.type = 'button'; b.textContent = 'go to retell'; b.addEventListener('click', () => shadowText(main, t, 'rt')); out.appendChild(b); }
     }
   } else if (mode === 'rt') {
-    body.innerHTML = '<p class="kicker">key words</p><div class="chips" style="margin-bottom:14px">' + t.keys.map(k => '<span class="tag o" style="font-size:13px">' + esc(k) + '</span>').join('') + '</div>' +
+    body.innerHTML = '<p class="kicker">key words</p><div class="chips" style="margin-bottom:14px">' + t.keys.map(k => '<span class="tag o" style="font-size:var(--fs-1)">' + esc(k) + '</span>').join('') + '</div>' +
       '<div class="stage"><div id="sb"></div><div class="row" style="margin-top:14px"><button class="btn" id="done" type="button">done, feedback</button><button class="btn ghost" id="peek" type="button">peek at text</button></div><p class="answer" id="orig" hidden style="margin-top:12px"></p></div><div id="res"></div>';
     const sb = T.speakBox($('#sb', body), { limit: 120, big: true, defer: { id: 'retell:' + t.id, view: 'shadow', ref: { text: t.id, mode: 'rt' }, title: 'Retell: ' + t.title, then: () => { shadowHome(T.root(main)); window.scrollTo(0, 0); } } });
     $('#peek', body).addEventListener('click', () => { const o = $('#orig', body); o.hidden = !o.hidden; o.textContent = t.s.join(' '); });
@@ -376,7 +376,89 @@ function shadowText(main, t, mode) {
     body.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) T.speakTask(main, { kind: 'q', id: t.id + '-q' + b.dataset.q, label: 'Discuss · ' + t.title, prompt: t.qs[+b.dataset.q], limit: 60, ctx: 'Context: the learner has just studied a short text about ' + t.title + '.' }, back); });
   }
 }
-T.views.shadow = { render(main) { const it = T.takeIntent(); if (it.text) { const t = T.textById[it.text]; if (t) return shadowText(main, t, it.mode); } shadowHome(main); } };
+/* ================= Echo: listen and repeat, one sentence at a time ================= */
+const ECHO_FUNC = /^(the|a|an|and|or|but|of|in|on|at|to|for|from|by|with|is|are|was|were|be|been|it|its|that|this|these|those|as|not|have|has|had|will|would|can|could|they|their|there|which|who|than|then|also)$/i;
+/* the hint for the recogniser: the harder words of the sentence, not the whole sentence (a full sentence would make Whisper "hear" it even when it was said wrong) */
+const echoHint = s => { const w = (String(s).match(/[A-Za-z][A-Za-z'’-]{3,}/g) || []).filter(x => !ECHO_FUNC.test(x)); return w.length ? 'Vocabulary: ' + w.join(', ') + '.' : ''; };
+async function echoSource(intent) {
+  /* today's article first; if there is none (offline), the modern short texts */
+  try {
+    if (T.loadReading && !(intent && intent.fixed)) {
+      const L = await T.loadReading(); const p = L.items.length ? await T.pickReading(L) : null;
+      if (p && p.a) { const it = await T.getArticle(p.a.id); const s = it && T.articleSentences(it, 10); if (s && s.length >= 3) return { id: 'art-' + p.a.id, title: p.a.title, s }; }
+    }
+  } catch (e) { /* fall back */ }
+  const t = (intent && T.textById[intent.text]) || T.textById[T.pickText()] || T.modernTexts()[0];
+  return t ? { id: t.id, title: t.title, s: t.s.slice(0, 10) } : null;
+}
+function echoView(main, intent) {
+  main.innerHTML = '<div id="hd"></div><div id="echo"><p class="muted">Loading…</p></div>';
+  $('#hd', main).innerHTML = T.hero({ title: 'echo' });
+  const box = $('#echo', main);
+  echoSource(intent).then(src => {
+    if (!main.isConnected) return;
+    if (!src) { box.innerHTML = '<div class="note r">No text to repeat yet.</div>'; return; }
+    let i = 0; const scs = []; let logged = false;
+    const can = T.canDictate && T.canDictate();
+    function show() {
+      const s = src.s[i];
+      if (T.speech && T.speech.setHint) T.speech.setHint(echoHint(s));
+      box.innerHTML = '<p class="small muted echo-help">Послушай фразу и повтори её вслух. Потом смотри на процент.</p>' +
+        '<p class="kicker echo-n">' + (i + 1) + ' / ' + src.s.length + ' · ' + esc(src.title.toLowerCase()) + '</p>' +
+        '<p class="disp echo-s" lang="en">' + esc(s) + '</p>' +
+        '<div class="row echo-act"><button type="button" class="btn red big" id="ls">' + T.icon.play + ' listen</button>' +
+        (can ? '<button type="button" class="btn big" id="rp">' + T.icon.mic + ' repeat</button>' : '') + '</div>' +
+        '<p class="hint st" id="st" role="status"></p><div id="res"></div>';
+      const ls = $('#ls', box), rp = $('#rp', box), st = $('#st', box), res = $('#res', box);
+      ls.addEventListener('click', () => T.speak(s, { rate: 0.95 }));
+      if (!rp) { res.innerHTML = '<p class="muted small">Микрофон недоступен: можно просто повторять за диктором.</p>' + nextBtn(); bindNext(); return; }
+      const target = {
+        partial() {},
+        final(t) { text += String(t); },
+        state(sv, reason) {
+          const on = sv === 'listening' || sv === 'starting';
+          rp.innerHTML = (on ? T.icon.stop + ' stop' : T.icon.mic + ' repeat'); rp.classList.toggle('on', on);
+          st.textContent = sv === 'starting' ? 'Starting the microphone…' : sv === 'listening' ? 'Speak. Tap stop when done.' : sv === 'finishing' ? 'Processing…' : '';
+          if (sv === 'idle') { if (reason && T.sttError && !/switched/.test(reason)) st.textContent = T.sttError(reason); if (text.trim()) done(text.trim()); }
+        },
+        error(c) { st.textContent = T.sttError ? T.sttError(c) : 'Could not start the microphone.'; }
+      };
+      let text = '', finished = false;
+      function done(t) {
+        if (finished) return; finished = true;
+        const sc = Math.round(T.similarity(t, s) * 100); scs[i] = sc;
+        res.innerHTML = '<div class="row echo-score"><span class="disp">' + sc + '%</span><span class="muted small">' + (sc >= 90 ? 'great' : sc >= 70 ? 'close' : 'try again') + '</span></div><p class="answer" lang="en">' + T.diffHTML(t, s) + '</p>' +
+          '<div class="row"><button type="button" class="btn ghost" id="again">again</button>' + nextBtn() + '</div>';
+        $('#again', res).addEventListener('click', show); bindNext();
+        const n = scs.filter(x => x != null).length;
+        if (n >= 3 && !logged) { logged = true; T.log('shadow'); markText(src.id); }
+        if (n >= 3) T.setResult(src.id, scs.filter(x => x != null).reduce((a, c) => a + c, 0) / n);
+      }
+      rp.addEventListener('click', () => { text = ''; finished = false; T.dictToggle(target); });
+    }
+    const nextBtn = () => '<button type="button" class="btn" id="nx">' + (i + 1 < src.s.length ? 'next' : 'finish') + '</button>';
+    function bindNext() {
+      const nx = $('#nx', box); if (!nx) return;
+      nx.addEventListener('click', () => {
+        T.stopSpeak(); T.dictStop();
+        if (i + 1 < src.s.length) { i++; show(); window.scrollTo(0, 0); return; }
+        const v = scs.filter(x => x != null), avg = v.length ? Math.round(v.reduce((a, c) => a + c, 0) / v.length) : 0;
+        box.innerHTML = '<p class="disp echo-avg">' + avg + '%</p><p class="muted">average match</p><div class="row"><button type="button" class="btn" id="re">once more</button><a class="btn ghost" href="#today">today</a></div>';
+        $('#re', box).addEventListener('click', () => { i = 0; scs.length = 0; show(); });
+      });
+    }
+    show();
+  });
+}
+T.views.shadow = {
+  render(main) {
+    const it = T.takeIntent();
+    /* old deferred items open the retell / discuss tabs of a text */
+    if (it.text && (it.mode === 'rt' || it.mode === 'qs')) { const t = T.textById[it.text]; if (t) return shadowText(main, t, it.mode); }
+    echoView(main, it);
+  },
+  leave() { T.stopSpeak(); T.dictStop(); if (T.speech && T.speech.setHint) T.speech.setHint(''); }
+};
 /* the text for today's plan: a fresh one, political or everyday by the focus setting, stable for the whole day */
-T.pickText = function () { const done = {}; Object.values(T.S.days).forEach(d => (d.texts || []).forEach(id => { done[id] = 1; })); return T.pickFresh(T.texts, t => done[t.id], 1).id; };
+T.pickText = function () { const done = {}; Object.values(T.S.days).forEach(d => (d.texts || []).forEach(id => { done[id] = 1; })); return T.pickFresh(T.modernTexts(), t => done[t.id], 1).id; };
 })();

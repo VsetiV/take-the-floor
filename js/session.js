@@ -9,14 +9,22 @@ const T = window.TTF, esc = T.esc, $ = T.$;
 const S = T.session = {};
 S.cur = () => { const s = T.S.session; if (!s || s.date !== T.today() || !Array.isArray(s.keys)) return null; return { i: s.i, n: s.keys.length, keys: s.keys, date: s.date }; };
 const items = () => (T.agenda ? T.agenda() : []);
-const item = key => items().find(x => x.t === (key === 'fluency 4/3/2' ? 'fast speaking' : key));
+/* the quick session (home, «quick · 10 min»): cards that are due, then one minute of speaking */
+const QUICK = { t: 'quick speaking', min: 2, go: () => T.start('speak', { uni: 'day' }) };
+const item = key => key === QUICK.t ? QUICK : items().find(x => x.t === (key === 'fluency 4/3/2' ? 'fast speaking' : key));
 function open(i) {
   const s = T.S.session; s.i = i; T.save();
   const it = item(s.keys[i]);
   if (it) it.go(); else { if (i + 1 < s.keys.length) open(i + 1); else S.end(); }
 }
-S.start = function () {
+S.start = function (opts) {
   S.armed = true;
+  if (opts && opts.quick) {
+    const rv = items().find(x => x.t === 'review'), keys = (rv && !rv.ok ? ['review'] : []).concat(T.blocked && T.blocked('speak') ? [] : [QUICK.t]);
+    if (!keys.length) return T.toast('quiet mode is on');
+    T.S.session = { date: T.today(), keys, i: 0, t0: Date.now(), sec0: T.day().sec || 0, quick: true };
+    return open(0);
+  }
   const cur = S.cur(); if (cur) return open(cur.i);
   const list = items(); if (!list.length) return;
   const first = Math.max(0, list.findIndex(x => !x.ok));
@@ -58,7 +66,7 @@ T.afterRender = function (name) {
       '<button type="button" class="lnk" data-next>' + (cur.i + 1 < cur.n ? 'skip step' : 'summary') + '</button><button type="button" class="tbbtn sb-x" data-end aria-label="end session" title="end session">' + T.icon.close + '</button>';
   } else if (name !== 'today') {
     bar.className = 'stepbar slim';
-    bar.innerHTML = '<button type="button" class="lnk" data-back>back to plan</button>';
+    bar.innerHTML = '<button type="button" class="lnk" data-back>← back to plan</button>';
   } else return;
   main.parentNode.insertBefore(bar, main);
   bar.addEventListener('click', e => {

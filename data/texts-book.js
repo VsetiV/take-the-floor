@@ -76,7 +76,7 @@ TTF.texts.push(
  "Russia has jury trials too, but only for a limited list of serious crimes."],
  keys:["twelve ordinary citizens","chosen at random","reach a verdict","guilty or not guilty","complex fraud cases"],
  qs:["Would you trust a jury of ordinary people to decide your case?","What are the advantages of professional judges?"]},
-{id:"bt9", title:"A pianist in Moscow", ru:"Пианист в Москве", era:"1958", tag:"dip",
+{id:"bt9", hist:1, title:"A pianist in Moscow", ru:"Пианист в Москве", era:"1958", tag:"dip",
  s:["In 1958, at the height of the Cold War, a 23-year-old pianist from Texas, Van Cliburn, won the first International Tchaikovsky Competition in Moscow.",
  "It is said that the judges asked Khrushchev for permission before giving the prize to an American, and he simply asked whether Cliburn was the best.",
  "Back home, Cliburn was greeted with a ticker-tape parade in New York, the only classical musician ever to receive one.",

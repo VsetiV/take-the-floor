@@ -77,7 +77,7 @@ function talk(main, tp, saved) {
   let busy = false, ended = false;
   mutedHere = false;
   if (T.speech && T.speech.setHint) T.speech.setHint(tp.en ? 'Conversation about: ' + tp.en : '');
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">AI talk · ' + esc(T.modelName()) + '</p><div class="row"><button class="btn ghost sm" id="mute" type="button" aria-pressed="' + muted() + '"></button><button class="btn ghost sm" id="back" type="button">← topics</button></div></div>' +
+  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← topics</button><button class="btn ghost sm" id="mute" type="button" aria-pressed="' + muted() + '"></button></div><p class="kicker">AI talk · ' + esc(T.modelName()) + '</p>' +
     '<h2 class="disp" style="margin:0 0 8px">' + esc(tp.en || 'Free talk') + '</h2>' +
         '<div class="chat" id="chat" aria-live="polite"></div><div class="stage b" id="inp"></div><div class="row" id="endrow"><button class="btn" id="end" type="button">finish and get feedback</button><span class="tag r" id="left"></span></div><div id="res" style="margin-top:22px"></div>';
   const log = $('#chat', main), inp = $('#inp', main), muteB = $('#mute', main);

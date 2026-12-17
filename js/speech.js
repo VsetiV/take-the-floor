@@ -1,7 +1,7 @@
 /* Speech input for the installed app (iPhone home screen, Windows, any browser).
    Three engines behind the same interface as Claude's dictation capability
    (onPartial / onFinal / onState / active / start / stop):
-   - "groq": free cloud recognition (Whisper large-v3-turbo on Groq) with the person's free Groq key.
+   - "groq": free cloud recognition (Whisper large-v3 on Groq) with the person's free Groq key.
      Recorded with MediaRecorder, sent when the person stops. The default when a key is saved;
      without a key, offline or after an error it falls back to the engines below.
    - "local": an open speech model (Whisper or Moonshine) that runs on this device in js/stt-worker.js.
@@ -32,7 +32,10 @@ const canWeb = !!SR && !(isIOS && standalone);
 const MR = window.MediaRecorder;
 const canGroq = !!(MR && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.fetch && window.FormData);
 const GROQ_STT = 'https://api.groq.com/openai/v1/audio/transcriptions';
-const GROQ_MODEL = 'whisper-large-v3-turbo';
+/* Groq free plan, checked in the docs (rate-limits, Dec 2026): whisper-large-v3 and whisper-large-v3-turbo have the SAME free quota
+   (10 req/min, 100 req/day, 1800 audio sec/hour, 7200 sec/day). large-v3 is the more accurate one (WER 10.3% vs 12%), so it is the default;
+   turbo stays as a fallback if the first model is refused. */
+const GROQ_MODEL = 'whisper-large-v3', GROQ_MODEL_FB = 'whisper-large-v3-turbo';
 
 function prefs() { try { return Object.assign({ engine: 'auto', model: 'whisper-base', webBroken: false, gpuOff: false }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { engine: 'auto', model: 'whisper-base', webBroken: false, gpuOff: false }; } }
 function savePrefs(p) { try { localStorage.setItem(LS, JSON.stringify(Object.assign(prefs(), p))); } catch (e) { /* private mode */ } T.emit('stt', { kind: 'prefs' }); }
@@ -363,10 +366,10 @@ function pickMime() {
 }
 const extOf = mime => /mp4|aac|m4a/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : /wav/.test(mime) ? 'wav' : 'webm';
 /* the request Groq expects (OpenAI-compatible): multipart form with the audio file */
-function groqForm(blob, prompt) {
+function groqForm(blob, prompt, model) {
   const fd = new FormData();
   fd.append('file', blob, 'speech.' + extOf(blob.type || G.mime));
-  fd.append('model', GROQ_MODEL);
+  fd.append('model', model || GROQ_MODEL);
   fd.append('language', 'en');
   fd.append('response_format', 'json');
   fd.append('temperature', '0');
@@ -380,7 +383,12 @@ async function groqTranscribe(blob, prompt) {
   if (!key) throw { code: 'groq_key' };
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 45000), t0 = Date.now();
   let res;
-  try { res = await fetch(GROQ_STT, { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: groqForm(blob, prompt), signal: ac.signal }); }
+  const send = model => fetch(GROQ_STT, { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: groqForm(blob, prompt, model), signal: ac.signal });
+  try {
+    res = await send(GROQ_MODEL);
+    /* the model is unknown or not allowed for this key: try the turbo one (same quota) */
+    if (res.status === 400 || res.status === 404) res = await send(GROQ_MODEL_FB);
+  }
   catch (e) { throw { code: 'groq_net' }; }
   finally { clearTimeout(t); }
   let data = null; try { data = await res.json(); } catch (e) { data = null; }
@@ -408,12 +416,43 @@ async function localFromBlob(blob) {
   const r = await call({ type: 'run', audio: a }, [a.buffer]);
   return clean(r.text, buf.duration);
 }
+
+/* Before sending: decode, mix to mono, resample to 16 kHz (what Whisper uses inside anyway), cut the silence at both ends
+   (keeping 250 ms of room so the first and last sounds are never clipped) and pack as 16-bit WAV. Any failure: send the original. */
+const PAD_SEC = 0.25;
+async function prepareAudio(blob) {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC || !AC) return blob;
+  const tmp = new AC(); let buf;
+  try { const ab = await blob.arrayBuffer(); buf = await new Promise((res, rej) => { const p = tmp.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }); }
+  finally { try { tmp.close(); } catch (e) { /* gone */ } }
+  const off = new OAC(1, Math.max(1, Math.ceil(buf.duration * 16000)), 16000);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  const a = (await off.startRendering()).getChannelData(0);
+  /* energy per 20 ms frame; "voice" = clearly above the noise floor of this recording */
+  const F = 320, nf = Math.floor(a.length / F), en = new Float32Array(nf);
+  for (let f = 0; f < nf; f++) { let e = 0; for (let i = f * F; i < (f + 1) * F; i++) e += a[i] * a[i]; en[f] = Math.sqrt(e / F); }
+  if (nf < 10) return blob;
+  const sorted = Array.from(en).sort((x, y) => x - y), floor = sorted[Math.floor(nf * 0.1)], peak = sorted[nf - 1];
+  const thr = Math.max(floor * 3, peak * 0.06, 0.004);
+  let first = -1, last = -1;
+  for (let f = 0; f < nf; f++) if (en[f] > thr) { if (first < 0) first = f; last = f; }
+  if (first < 0) return blob; /* nothing above the threshold: let Whisper decide */
+  const pad = Math.round(PAD_SEC * 16000);
+  const from = Math.max(0, first * F - pad), to = Math.min(a.length, (last + 1) * F + pad);
+  return wavBlob([a.slice(from, to)]);
+}
 function groqRelease() {
   clearInterval(G.lvlT); clearTimeout(G.capT); G.lvlT = 0; G.capT = 0;
   try { if (G.stream) G.stream.getTracks().forEach(t => t.stop()); } catch (e) { /* gone */ }
   try { if (G.ctx && G.ctx.state !== 'closed') G.ctx.close(); } catch (e) { /* gone */ }
   G.stream = G.ctx = G.an = null;
 }
+/* when the exercise gave no hint: the heading of the current screen (the topic words help spelling) */
+function autoHint() {
+  try { const el = document.querySelector('[data-stt-hint]'); if (el) return el.getAttribute('data-stt-hint'); const h = document.querySelector('main h1, main h2'); return h ? h.textContent.trim().slice(0, 200) : ''; } catch (e) { return ''; }
+}
+window.addEventListener('hashchange', () => { G.hint = ''; }); /* a hint belongs to one screen */
 const groq = {
   active: () => G.on,
   start(opts) {
@@ -460,6 +499,8 @@ const groq = {
     if (!rec || state === 'starting') { G.token++; groqRelease(); G.on = false; setState('idle'); return Promise.resolve(); }
     setState('finishing'); emit('p', { text: '… transcribing' });
     G.finishing = (async () => {
+      /* post-roll: people tap "stop" a moment before the last word is finished; keep recording for 350 ms more */
+      await new Promise(r => setTimeout(r, 350));
       await new Promise(res => { rec.addEventListener('stop', () => res(), { once: true }); try { rec.stop(); } catch (e) { res(); } setTimeout(res, 3000); });
       G.sec = (Date.now() - G.t0) / 1000; L.lastSec = G.sec;
       groqRelease(); G.rec = null;
@@ -467,8 +508,9 @@ const groq = {
       let reason = '';
       if (blob.size > 800 && G.sec > 0.4) {
         try { G.url = URL.createObjectURL(blob); } catch (e) { G.url = ''; }
-        let text = '';
-        try { text = clean(await groqTranscribe(blob, G.hint), G.sec); }
+        let text = '', send = blob;
+        try { send = await prepareAudio(blob); } catch (e) { send = blob; }
+        try { text = clean(await groqTranscribe(send, G.hint || autoHint()), G.sec); }
         catch (e) {
           const c = (e && e.code) || 'groq_error';
           if (c === 'groq_net') G.downUntil = Date.now() + 60000;
@@ -503,7 +545,7 @@ T.speech = {
   setHint(t) { G.hint = String(t || ''); },
   groqForm, pickMime, groqOk,
   /* the engine in use, for people */
-  label() { const m = mode(); return m === 'groq' ? 'Groq · Whisper large-v3-turbo' : m === 'web' ? 'browser service' : m === 'local' ? 'on-device model ' + curModel().name : 'none'; },
+  label() { const m = mode(); return m === 'groq' ? 'Groq · Whisper large-v3' : m === 'web' ? 'browser service' : m === 'local' ? 'on-device model ' + curModel().name : 'none'; },
   engine: () => (mode() === 'none' ? null : engine),
   state: () => state,
   loaded: () => W.loaded && W.key === curModel().key,

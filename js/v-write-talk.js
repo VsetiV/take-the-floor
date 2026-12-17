@@ -44,12 +44,12 @@ function editor(main, task, back, prevText, version, fixList) {
   const helpers = [];
   /* emails and everyday paragraphs get message and conversation phrases instead of academic linkers */
   (task.g ? ['tl', 'ex', 'fi', 'cc', 'ce', 'cn'] : LINK_CATS).forEach(c => { T.shuffle((T.phrases || []).filter(p => p[1] === c)).slice(0, 2).forEach(p => helpers.push(p)); });
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">writing · ' + ({ para: 'Paragraph', essay: 'Essay', free: 'Own text' }[task.kind]) + (version > 1 ? ' · version ' + version : '') + '</p><button class="btn ghost sm" id="back" type="button">← ' + esc(back.label) + '</button></div>' +
+  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← ' + esc(back.label) + '</button><p class="kicker">writing · ' + ({ para: 'Paragraph', essay: 'Essay', free: 'Own text' }[task.kind]) + (version > 1 ? ' · version ' + version : '') + '</p></div>' +
     '<div class="stage y rise"><p class="prompt">' + esc(task.prompt) + '</p>' + (min ? '<p class="muted" style="margin:0">' + min + '–' + max + ' words</p>' : '') + '</div>' +
     (fixList.length ? '<section class="card r" id="fixes"><p class="kicker">fix</p><div>' +
       fixList.map((e, i) => '<div class="edit" data-fi="' + i + '"><div class="w"><span class="fxst" aria-hidden="true">○</span> <mark>' + esc(e.wrong) + '</mark><span class="fix" hidden> → <ins>' + esc(e.right) + '</ins></span></div><div class="why">' + esc(e.why || '') + ' <button class="btn ghost sm" type="button" data-show="' + i + '">show fix</button></div></div>').join('') + '</div></section>' : '') +
     '<div class="split" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div><textarea class="big" id="tx" style="min-height:300px" placeholder="write here in english…" aria-label="Your text" spellcheck="false"></textarea>' +
-    '<div class="row" style="justify-content:space-between;margin-top:10px"><span id="wc" class="num" style="font-size:22px">0</span><span class="small muted" id="wch"></span></div>' +
+    '<div class="row" style="justify-content:space-between;margin-top:10px"><span id="wc" class="num" style="font-size:var(--fs-5)">0</span><span class="small muted" id="wch"></span></div>' +
     '<div class="row" style="margin-top:14px"><button class="btn" id="chk" type="button">check</button></div></div>' +
     '<aside><p class="kicker">linkers</p><div class="chips">' + helpers.map((p, i) => '<button type="button" class="chip" data-h="' + i + '" title="' + esc(p[3]) + '">' + esc(p[2]) + '</button>').join('') + '</div>' +
     '</aside></div><div id="res" style="margin-top:22px"></div>';
@@ -160,7 +160,7 @@ function talkHome(main, st) {
 function chat(main, sc) {
   const msgs = [{ role: 'user', content: rules(sc) }, { role: 'assistant', content: JSON.stringify({ reply: sc.opener, fix: null }) }];
   const mine = []; let busy = false, ended = false;
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:14px"><p class="kicker" style="margin:0">conversation · ' + esc(sc.title) + '</p><button class="btn ghost sm" id="back" type="button">← all scenarios</button></div>' +
+  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← all scenarios</button><p class="kicker">conversation · ' + esc(sc.title) + '</p></div>' +
     '<p class="muted" style="margin:0 0 16px">' + esc(sc.ru) + '</p><div class="chat" id="chat" aria-live="polite"></div><div class="stage b" id="inp"></div><div class="row" id="endrow"><button class="btn" id="end" type="button">finish and get feedback</button></div><div id="res" style="margin-top:22px"></div>';
   $('#back', main).addEventListener('click', () => { if (chatAbort) chatAbort.abort(); talkHome(T.root(main), { open: true }); window.scrollTo(0, 0); });
   const log = $('#chat', main), inp = $('#inp', main);

@@ -37,9 +37,18 @@ const SPELL = [
   [/\b(learn|dream|burn|spoil|leap)t\b/g, '$1ed'], [/\b(spel|smel|spil|dwel)t\b/g, '$1led'], [/\bgotten\b/g, 'got'],
   [/\b(toward|afterward|backward|forward|upward|downward)s\b/g, '$1'], [/\b(among|while|amid)st\b/g, '$1']
 ];
-T.canon = s => SPELL.reduce((t, r) => t.replace(r[0], r[1]), T.norm(s).split(' ').map(w => CONTR[w] || w).join(' ')
+/* numbers are compared as words, so "25", "25%" and "twenty-five per cent" are the same thing (speech engines write either) */
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = ',,twenty,thirty,forty,fifty,sixty,seventy,eighty,ninety'.split(',');
+function numWords(n) {
+  if (n < 20) return ONES[n];
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : '');
+  if (n < 1000) return ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' + numWords(n % 100) : '');
+  return numWords(Math.floor(n / 1000)) + ' thousand' + (n % 1000 ? ' ' + numWords(n % 1000) : '');
+}
+const digitsToWords = s => String(s || '').replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(\d)\s*%/g, '$1 percent').replace(/\b(\d{1,5})(st|nd|rd|th)?\b/g, (m, d) => numWords(+d));
+T.canon = s => SPELL.reduce((t, r) => t.replace(r[0], r[1]), T.norm(digitsToWords(s)).replace(/\btwo thousand and\b/g, 'two thousand').split(' ').map(w => CONTR[w] || w).join(' ')
   .replace(/\bcan not\b/g, 'cannot').replace(/\bdefense\b/g, 'defence').replace(/\bcanceled\b/g, 'cancelled')
-  .replace(/\bpercent\b/g, 'per cent').replace(/\b10\b/g, 'ten').replace(/iz(e|es|ed|ing|ation|ations)\b/g, 'is$1')
+  .replace(/\bpercent\b/g, 'per cent').replace(/iz(e|es|ed|ing|ation|ations)\b/g, 'is$1')
   .replace(/\bthe us\b/g, 'the united states').replace(/\bus\b/g, 'united states')).replace(/\s+/g, ' ').trim();
 T.same = (a, b) => T.canon(a) === T.canon(b);
 
@@ -395,7 +404,7 @@ T.off = (e, f) => { const a = handlers[e]; if (!a) return; const i = a.indexOf(f
 
 /* ---------- state ---------- */
 const KEY = 'take-the-floor.v1';
-const DEFAULTS = { minutes: 30, goal: 'uni', explain: 'ru', newPerDay: 8, rate: 0.95, voice: '', accent: 'en-GB', autoCheck: true, autoSpeak: true, onboarded: false, model: 'haiku', aiLimit: 30, theme: '', focus: 'pol', domain: '', hideKeyNote: false };
+const DEFAULTS = { minutes: 30, goal: 'uni', explain: 'ru', expl: 'ru', newPerDay: 8, rate: 0.95, voice: '', accent: 'en-GB', autoCheck: true, autoSpeak: true, onboarded: false, model: 'haiku', aiLimit: 30, theme: '', focus: 'pol', domain: '', hideKeyNote: false };
 T.DEFAULTS = DEFAULTS;
 function fresh() { return { v: 1, profile: { created: Date.now(), upd: 0, settings: Object.assign({}, DEFAULTS) }, cards: {}, days: {}, attempts: {}, gram: {}, wk: {} }; }
 let store = null;
@@ -416,6 +425,7 @@ T.planMinutes = m => { m = +m || 30; return m === 25 ? 30 : m === 40 ? 45 : m; }
 T.logResult = function (kind, id, title, pct, n) {
   const d = T.day(); d.res = (d.res || []).filter(r => !(r.kind === kind && r.id === id));
   d.res.push({ kind, id, title: String(title || '').slice(0, 80), pct, n }); T.touch('days', d.id);
+  if (kind === 'grammar' && T.unitGrammarSync) T.unitGrammarSync(id);
 };
 
 /* v3 skip: tasks put off with «Не могу слушать» / «Не могу говорить». Item: {id, view, kind:'listen'|'speak', ref, title, ts}.
@@ -465,6 +475,11 @@ T.touch = function (kind, id) {
   else { const coll = T.S[kind]; if (coll && coll[id]) coll[id].upd = now; }
   T.save();
   T.sync.queue(kind, id);
+  /* v4.2: a speaking attempt on a unit question counts for the unit: the AI mean score, or 80 for a spoken answer of 30+ words when there is no AI */
+  if (kind === 'attempts' && T.setUnitPart) {
+    const a = T.S.attempts[id], m = a && /^unit-(u\d+)/.exec(a.task || '');
+    if (m) { const sv = Object.keys(a.scores || {}).map(k => a.scores[k]).filter(v => typeof v === 'number'); T.setUnitPart(m[1], 's', sv.length ? sv.reduce((x, y) => x + y, 0) / sv.length * 10 : (a.words || 0) >= 30 ? 80 : 0); }
+  }
   T.emit('state');
 };
 T.saveSettings = function (patch) { Object.assign(T.S.profile.settings, patch); T.touch('profile'); };
@@ -542,7 +557,7 @@ let wtCache = null;
 T.weekTopic = function () {
   const wk = (T.dayNum(T.today()) - ((new Date().getDay() + 6) % 7)) / 7; /* Monday of this week; stable within the week */
   if (!wtCache) {
-    const pool = [].concat(T.questions || [], T.longTurns || [], T.debates || [], T.texts || []);
+    const pool = [].concat(T.questions || [], T.longTurns || [], T.debates || [], T.modernTexts());
     wtCache = WEEK_TOPICS.filter(t => pool.filter(x => T.onTopic(t, x)).length >= 2);
     if (!wtCache.length) wtCache = WEEK_TOPICS.slice(0, 1);
   }
@@ -573,6 +588,7 @@ T.grade = function (id, g) {
   c.ivl = iv; c.due = T.todayNum() + iv; c.last = Date.now();
   T.touch('cards', id);
   { const d = T.day(); d.c.gn = (d.c.gn || 0) + 1; if (g === 1) d.c.g1 = (d.c.g1 || 0) + 1; T.touch('days', d.id); }
+  if (/^my:/.test(id) && T.unitWordsSync) Object.keys(T.S.unitsStarted || {}).forEach(T.unitWordsSync);
 };
 /* mistake type (from the AI feedback) → grammar topics that train it */
 T.GRAM_FOR = { articles: ['art', 'g9ar2'], tenses: ['pp', 'g10pp', 'pres', 'nar'], prepositions: ['prep', 'g10vp', 'g9adp'], 'word order': ['q', 'g10adv'], agreement: ['g9agr'], conditionals: ['cond'], passive: ['pass'], modals: ['mod', 'obl'], 'reported speech': ['rep'], 'relative clauses': ['rel'], questions: ['q', 'g10iq'], countability: ['cnt'], 'gerund/infinitive': ['ger'], linking: ['link', 'g10cau'], comparison: ['cmp', 'g9cmp'], collocation: ['g11col'], 'word formation': ['g11wf'] };
@@ -684,6 +700,53 @@ T.addPhrase = function (en, ru) {
   if (!en) return null;
   const id = 'my:' + hash(T.canon(en));
   return T.ensureCard(id, 'mine', { en: String(en).slice(0, 200), ru: String(ru || '').slice(0, 200) });
+};
+
+/* ---------- v4.2 units (data/units.js): 36 units, B1 → C1 ----------
+   T.S.units[id] = {g, w, s, t} in percent (best result per part, local to the device).
+   A unit is done when the average of the parts that have a result reaches TTF.masteryPct. */
+T.phraseCardId = en => 'my:' + hash(T.canon(en));
+const LVL = ['B1', 'B2', 'C1'];
+T.startLevel = () => { const o = String((T.set().levelTest || {}).o || '').toUpperCase(), m = o.match(/[ABC][12]/); return m && LVL.indexOf(m[0]) >= 0 ? m[0] : m && m[0] === 'C2' ? 'C1' : 'B1'; };
+T.unitById = id => (T.units || []).find(u => u.id === id);
+T.unitGrammar = u => u.grammar.concat((u.todo || []).filter(g => T.topicById && T.topicById[g]));
+T.unitPct = id => {
+  const r = (T.S.units || {})[id]; if (!r) return null;
+  const v = ['g', 'w', 's', 't'].map(k => r[k]).filter(x => typeof x === 'number'); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
+};
+T.unitDone = id => (T.unitPct(id) || 0) >= (T.masteryPct || 80);
+T.unit = () => {
+  const us = T.units || [], lv = LVL.indexOf(T.startLevel());
+  return us.find(u => LVL.indexOf(u.level) >= lv && !T.unitDone(u.id)) || us[us.length - 1] || null;
+};
+T.unitNum = u => String((T.units || []).indexOf(u) + 1).padStart(2, '0');
+T.setUnitPart = (id, part, pct) => {
+  if (!T.unitById(id) || typeof pct !== 'number' || isNaN(pct)) return;
+  const all = T.S.units || (T.S.units = {}), r = all[id] || (all[id] = {});
+  r[part] = Math.max(r[part] || 0, Math.round(pct)); T.save && T.save();
+};
+/* grammar part: mean of the best result of every topic of the unit (a topic not tried yet counts as 0) */
+T.unitGrammarSync = topicId => (T.units || []).forEach(u => {
+  const ids = T.unitGrammar(u); if (ids.indexOf(topicId) < 0) return;
+  const g = ids.reduce((a, id) => a + (((T.S.gram || {})[id] || {}).best || 0), 0) / ids.length; T.setUnitPart(u.id, 'g', g);
+});
+/* words part: share of the unit's words whose card has settled (interval of 3 days or more) */
+T.unitWordsSync = id => {
+  const u = T.unitById(id); if (!u) return;
+  const k = u.words.filter(w => { const c = T.S.cards[T.phraseCardId(w[0])]; return c && (c.ivl || 0) >= 3; }).length; T.setUnitPart(id, 'w', k / u.words.length * 100);
+};
+/* the unit starts: its words go into the cards deck once (the same card id as «my phrases», so no duplicates) */
+T.startUnit = id => {
+  /* a unit's words enter the deck 8 a day, so day one is not 16 new cards */
+  const u = T.unitById(id); if (!u) return 0; let n = 0;
+  const st = T.S.unitsStarted || (T.S.unitsStarted = {});
+  const day = T.today ? T.today() : new Date().toISOString().slice(0, 10);
+  let rec = st[id]; if (typeof rec === 'number') rec = { t: rec, i: u.words.length, d: day };
+  rec = rec || { t: Date.now(), i: 0, d: '' };
+  if (rec.i >= u.words.length || rec.d === day) { st[id] = rec; return 0; }
+  u.words.slice(rec.i, rec.i + 8).forEach(w => { if (!T.S.cards[T.phraseCardId(w[0])]) { T.addPhrase(w[0], w[1]); n++; } });
+  rec.i = Math.min(u.words.length, rec.i + 8); rec.d = day; st[id] = rec;
+  T.save && T.save(); return n;
 };
 
 /* ---------- attempts (speaking / writing / talk history) ---------- */
@@ -996,4 +1059,6 @@ T.vocabById = {}; (T.vocab || []).forEach(v => { T.vocabById[v[0]] = v; });
 T.sentenceById = {}; (T.sentences || []).forEach(s => { T.sentenceById[s[0]] = s; });
 T.topicById = {}; (T.grammar || []).forEach(g => { T.topicById[g.id] = g; });
 T.textById = {}; (T.texts || []).forEach(t => { T.textById[t.id] = t; });
+/* texts about past events carry hist:1: kept for lookups and grammar examples, hidden from lists and picks */
+T.modernTexts = () => (T.texts || []).filter(t => !t.hist);
 })();
