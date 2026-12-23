@@ -352,14 +352,14 @@ T.hintFor = function (attempt, answers) {
   const d = T.diff(A.join(' '), B.join(' '));
   const segs = d.reduce((n, x, i) => n + (x.t !== 'same' && (i === 0 || d[i - 1].t === 'same') ? 1 : 0), 0);
   const k = d.findIndex(x => x.t !== 'same');
-  if (k < 0) return { msg: 'Сверьте ответ ещё раз.', mask };
+  if (k < 0) return { msg: 'Сверь ответ ещё раз.', mask };
   const prev = k > 0 ? d[k - 1].w : '', ins = [], del = [];
   let j = k; for (; j < d.length && d[j].t !== 'same'; j++) (d[j].t === 'ins' ? ins : del).push(d[j].w);
   const next = j < d.length ? d[j].w : '', u = ins[0], t = del[0];
   const q = w => '«' + w + '»';
   let msg;
   if (B.length === 1 && u && t) msg = sameWord(u, t) ? 'Почти: нужна другая форма этого слова.' : 'Это другое слово. Нужное начинается на ' + q(t.charAt(0)) + ', в нём ' + t.length + ' ' + T.plural(t.length, 'буква', 'буквы', 'букв') + '.';
-  else if (u && t && H_ART.has(u) && H_ART.has(t)) msg = 'Проверьте артикль' + (next ? ' перед ' + q(next) : '') + '.';
+  else if (u && t && H_ART.has(u) && H_ART.has(t)) msg = 'Проверь артикль' + (next ? ' перед ' + q(next) : '') + '.';
   else if (!u && t && H_ART.has(t)) msg = 'Не хватает артикля' + (next ? ' перед ' + q(next) : '') + '.';
   else if (u && !t && H_ART.has(u)) msg = 'Артикль ' + q(u) + ' здесь не нужен.';
   else if (u && t && H_PREP.has(u) && H_PREP.has(t)) msg = 'Нужен другой предлог вместо ' + q(u) + '.';
@@ -372,7 +372,7 @@ T.hintFor = function (attempt, answers) {
   if (segs > 1) msg += ' Мест с ошибками: ' + segs + '.';
   return { msg, mask: B.length === 1 || segs > 2 ? mask : '' };
 };
-T.hintHTML = h => h && (h.msg || h.mask) ? '<div class="hintbox" role="status"><b>hint.</b> ' + T.esc(h.msg || '') + (h.mask ? ' <span class="mask" lang="en">' + T.esc(h.mask) + '</span>' : '') + '<br><span class="small muted">Попробуйте ещё раз — ответ откроется после второй попытки.</span></div>' : '';
+T.hintHTML = h => h && (h.msg || h.mask) ? '<div class="hintbox" role="status"><b>hint.</b> ' + T.esc(h.msg || '') + (h.mask ? ' <span class="mask" lang="en">' + T.esc(h.mask) + '</span>' : '') + '<br><span class="small muted">Попробуй ещё раз — ответ откроется после второй попытки.</span></div>' : '';
 /* chunks: is a ready-made phrase ("In my view, ...", "to strike a deal") used in what was said? Its parts must appear in order;
    the first word may change its ending (strike / strikes / striking). */
 T.chunkUsed = function (text, phrase) {
@@ -452,15 +452,38 @@ T.openDeferred = function (d) {
   T.start(d.view, Object.assign({}, d.ref));
 };
 
-let saveTimer = null;
-T.save = function () {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    if (!store) return;
-    try { store.setItem(KEY, JSON.stringify(T.S)); }
-    catch (e) { trimAttempts(40); try { store.setItem(KEY, JSON.stringify(T.S)); } catch (e2) { console.warn('save failed', e2); } }
-  }, 250);
+/* lastRaw = the saved text this window knows. Another tab or window may have written since then: its changes are taken in first */
+let saveTimer = null, lastRaw = null;
+const readRaw = () => { try { return store ? store.getItem(KEY) : null; } catch (e) { return null; } };
+lastRaw = readRaw();
+T.save = function () { clearTimeout(saveTimer); saveTimer = setTimeout(T.flush, 250); };
+/* write a waiting save now (the app is being closed or hidden) */
+T.flush = function () {
+  if (saveTimer === null) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  if (!store) return;
+  absorb();
+  const put = () => { const raw = JSON.stringify(T.S); store.setItem(KEY, raw); lastRaw = raw; };
+  try { put(); } catch (e) { trimAttempts(40); try { put(); } catch (e2) { console.warn('save failed', e2); } }
 };
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const MERGED = ['cards', 'days', 'attempts', 'gram', 'gramUpd', 'units', 'unitsStarted', 'unitsDone', 'deferred', 'wk', 'wkUpd', 'profile', 'resetAt'];
+function absorb() {
+  const raw = readRaw(); if (!raw || raw === lastRaw) return false;
+  let s, was = {}; try { s = JSON.parse(raw); if (!s || s.v !== 1 || !s.cards) return false; was = JSON.parse(lastRaw || '{}'); } catch (e) { return false; }
+  lastRaw = raw;
+  if ((s.resetAt || 0) > (T.S.resetAt || 0)) { T.S = s; T.S.deferred = s.deferred || []; return true; }
+  if ((s.resetAt || 0) < (T.S.resetAt || 0)) return false;
+  mergeState(s);
+  /* what the other tab has deleted; what it has changed in the simple fields (the session of the day) */
+  ['cards', 'attempts', 'wk', 'units', 'unitsStarted'].forEach(k => Object.keys(was[k] || {}).forEach(id => { if (!own(s[k] || {}, id) && T.S[k]) delete T.S[k][id]; }));
+  (was.deferred || []).forEach(d => { if (!(s.deferred || []).some(x => x.id === d.id)) T.S.deferred = T.S.deferred.filter(x => x.id !== d.id); });
+  Object.keys(Object.assign({}, was, s)).forEach(k => { if (MERGED.indexOf(k) < 0 && JSON.stringify(s[k]) !== JSON.stringify(was[k])) { if (own(s, k)) T.S[k] = s[k]; else delete T.S[k]; } });
+  return true;
+}
+const absorbNow = () => { if (absorb()) T.emit('state'); };
+window.addEventListener('storage', e => { if (e.key === KEY) absorbNow(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') absorbNow(); });
 function trimAttempts(keepFull) {
   const list = Object.values(T.S.attempts).sort((a, b) => b.created - a.created);
   list.forEach((a, i) => { if (i >= keepFull && a.fb) { delete a.fb; } if (i >= 300) delete T.S.attempts[a.id]; });
@@ -475,11 +498,7 @@ T.touch = function (kind, id) {
   else { const coll = T.S[kind]; if (coll && coll[id]) coll[id].upd = now; }
   T.save();
   T.sync.queue(kind, id);
-  /* v4.2: a speaking attempt on a unit question counts for the unit: the AI mean score, or 80 for a spoken answer of 30+ words when there is no AI */
-  if (kind === 'attempts' && T.setUnitPart) {
-    const a = T.S.attempts[id], m = a && /^unit-(u\d+)/.exec(a.task || '');
-    if (m) { const sv = Object.keys(a.scores || {}).map(k => a.scores[k]).filter(v => typeof v === 'number'); T.setUnitPart(m[1], 's', sv.length ? sv.reduce((x, y) => x + y, 0) / sv.length * 10 : (a.words || 0) >= 30 ? 80 : 0); }
-  }
+  if (kind === 'attempts' && T.unitAttempt) T.unitAttempt(T.S.attempts[id]);
   T.emit('state');
 };
 T.saveSettings = function (patch) { Object.assign(T.S.profile.settings, patch); T.touch('profile'); };
@@ -521,7 +540,8 @@ T.strandMinutes = function (n) {
   T.STRAND_KEYS.forEach(s => { out[s] = Math.round((out[s] + (pendingStr[s] || 0)) / 60); });
   return out;
 };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushTime(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { flushTime(); T.flush(); } });
+window.addEventListener('pagehide', () => { flushTime(); T.flush(); });
 T.minutesToday = () => Math.round(((T.day().sec || 0) + pendingSec) / 60);
 
 T.streak = function () {
@@ -647,7 +667,7 @@ T.domainSeg = () => { const cur = T.set().domain || ''; return '<div class="seg 
 T.onDomain = (host, redraw) => host.addEventListener('click', e => { const b = e.target.closest('[data-dom]'); if (!b) return; e.stopPropagation(); T.saveSettings({ domain: b.dataset.dom }); redraw(); });
 /* plain percent results: muted below 80, ink from 80 */
 T.pctHTML = (pct, cls) => pct == null ? '' : '<span class="pct ' + (pct >= 80 ? 'hi' : 'lo') + (cls ? ' ' + cls : '') + '">' + Math.round(pct) + '%</span>';
-/* a text's own result (shadowing match, retell scores): stored with the other results in T.S.gram under r_<id> */
+/* a text's own result (echo match, quiz): stored with the other results in T.S.gram under r_<id> */
 T.setResult = function (key, pct) { const k = 'r_' + String(key).replace(/^own-/, ''), g = T.S.gram[k] || {}; T.S.gram[k] = { best: Math.max(g.best || 0, Math.round(pct)), pct: Math.round(pct), last: Date.now(), n: (g.n || 0) + 1 }; T.touch('gram'); };
 T.getResult = key => { const g = (T.S.gram || {})['r_' + String(key).replace(/^own-/, '')]; return g && g.n ? g.best : null; };
 /* exercise first, settings second: the task fills #run at once; the settings sit behind one muted line ("politics · b1 · change").
@@ -703,28 +723,79 @@ T.addPhrase = function (en, ru) {
 };
 
 /* ---------- v4.2 units (data/units.js): 36 units, B1 → C1 ----------
-   T.S.units[id] = {g, w, s, t} in percent (best result per part, local to the device).
-   A unit is done when the average of the parts that have a result reaches TTF.masteryPct. */
+   T.S.units[id] = {g, w, s, t} in percent: grammar, words, speaking, final task (best result per part; synced together with the grammar).
+   A unit is done when all four parts are there, each at least UNIT_MIN, and their average reaches TTF.masteryPct.
+   T.S.unitsDone keeps the units that were closed under the first rule (the average of the parts that had a result). */
 T.phraseCardId = en => 'my:' + hash(T.canon(en));
 const LVL = ['B1', 'B2', 'C1'];
 T.startLevel = () => { const o = String((T.set().levelTest || {}).o || '').toUpperCase(), m = o.match(/[ABC][12]/); return m && LVL.indexOf(m[0]) >= 0 ? m[0] : m && m[0] === 'C2' ? 'C1' : 'B1'; };
 T.unitById = id => (T.units || []).find(u => u.id === id);
 T.unitGrammar = u => u.grammar.concat((u.todo || []).filter(g => T.topicById && T.topicById[g]));
+const UNIT_PARTS = ['g', 'w', 's', 't'], UNIT_MIN = 60;
+function oldDone() {
+  if (T.S.unitsDone) return T.S.unitsDone;
+  const done = T.S.unitsDone = {};
+  Object.keys(T.S.units || {}).forEach(id => { const r = T.S.units[id], v = UNIT_PARTS.map(k => r[k]).filter(x => typeof x === 'number'); if (v.length && v.reduce((a, b) => a + b, 0) / v.length >= (T.masteryPct || 80)) done[id] = 1; });
+  return done;
+}
+const saveUnits = () => { T.save(); T.sync.queue('gram'); };
 T.unitPct = id => {
-  const r = (T.S.units || {})[id]; if (!r) return null;
-  const v = ['g', 'w', 's', 't'].map(k => r[k]).filter(x => typeof x === 'number'); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
+  const r = (T.S.units || {})[id]; if (!r || !UNIT_PARTS.some(k => typeof r[k] === 'number')) return null;
+  return Math.round(UNIT_PARTS.reduce((a, k) => a + (r[k] || 0), 0) / UNIT_PARTS.length);
 };
-T.unitDone = id => (T.unitPct(id) || 0) >= (T.masteryPct || 80);
+T.unitDone = id => {
+  if (oldDone()[id]) return true;
+  const r = (T.S.units || {})[id];
+  return !!r && UNIT_PARTS.every(k => (r[k] || 0) >= UNIT_MIN) && T.unitPct(id) >= (T.masteryPct || 80);
+};
+/* the first unit: from the level test; "B1+" starts half way through the level */
+T.startUnitIndex = () => {
+  const us = T.units || [], lv = T.startLevel(), list = us.filter(u => u.level === lv), plus = String((T.set().levelTest || {}).o || '').toUpperCase() === lv + '+';
+  return list.length ? us.indexOf(list[plus ? Math.floor(list.length / 2) : 0]) : 0;
+};
 T.unit = () => {
-  const us = T.units || [], lv = LVL.indexOf(T.startLevel());
-  return us.find(u => LVL.indexOf(u.level) >= lv && !T.unitDone(u.id)) || us[us.length - 1] || null;
+  const us = T.units || [], i0 = T.startUnitIndex();
+  return us.find((u, i) => i >= i0 && !T.unitDone(u.id)) || us[us.length - 1] || null;
 };
 T.unitNum = u => String((T.units || []).indexOf(u) + 1).padStart(2, '0');
 T.setUnitPart = (id, part, pct) => {
   if (!T.unitById(id) || typeof pct !== 'number' || isNaN(pct)) return;
   const all = T.S.units || (T.S.units = {}), r = all[id] || (all[id] = {});
-  r[part] = Math.max(r[part] || 0, Math.round(pct)); T.save && T.save();
+  oldDone(); const v = Math.max(r[part] || 0, Math.round(pct)); if (r[part] === v) return; r[part] = v; saveUnits();
 };
+/* ---- speaking questions and the final task of a unit (u.qs and u.task, data/units-more.js) ----
+   Attempt ids: unit-u01 (the first question), unit-u01-q2 … q5, unit-u01-t (the task). */
+const uKey = task => { const m = /^unit-(u\d+)(?:-(q\d|t))?$/.exec(task || ''); return m ? [m[1], m[2] || 'q1'] : null; };
+/* half of the score is the length of the answer (about 60 words a minute), half is the AI mean; without AI the length alone gives up to 80 */
+function unitScore(u, key, a) {
+  const q = key === 't' ? u.task : (u.qs || [])[key.slice(1) - 1] || {}, need = q.type === 'interpret' ? T.words(q.a) * 0.8 : q.words ? q.words[0] : q.limit || 60;
+  const len = Math.min(1, (a.words || 0) / Math.max(1, need)), sv = Object.keys(a.scores || {}).map(k => a.scores[k]).filter(v => typeof v === 'number');
+  return Math.round(sv.length ? len * 50 + sv.reduce((x, y) => x + y, 0) / sv.length * 5 : len * 80);
+}
+/* one record per question: n tries, best = the best earlier attempt, id and v = the latest one (its score is replaced when the AI answers) */
+T.unitAttempt = a => {
+  const k = a && uKey(a.task), u = k && T.unitById(k[0]); if (!u) return;
+  oldDone();
+  const all = T.S.units || (T.S.units = {}), r = all[u.id] || (all[u.id] = {}), qs = r.q || (r.q = {}), x = qs[k[1]] || (qs[k[1]] = { n: 0, best: 0 });
+  if (r.s0 == null) r.s0 = r.s || 0;
+  if (x.id !== a.id) { x.best = Math.max(x.best, x.v || 0); x.id = a.id; if (!a.rep) x.n++; }
+  x.v = unitScore(u, k[1], a);
+  const val = y => Math.max(y.best || 0, y.v || 0);
+  if (k[1] === 't') r.t = val(x);
+  else { const v = Object.keys(qs).filter(y => y !== 't').map(y => val(qs[y])).sort((p, q) => q - p); r.s = Math.max(r.s0, Math.round(((v[0] || 0) + (v[1] || 0)) / 2)); }
+  saveUnits();
+};
+T.unitTries = (id, key) => ((((T.S.units || {})[id] || {}).q || {})[key] || {}).n || 0;
+/* the next question: the one answered least, in order, so the first comes back after all five for a comparison */
+T.unitQuestion = u => {
+  const n = u.qs.map((q, i) => T.unitTries(u.id, 'q' + (i + 1))), i = n.indexOf(Math.min(...n)), q = u.qs[i];
+  return { kind: q.limit >= 90 ? 'long' : 'q', id: 'unit-' + u.id + (i ? '-q' + (i + 1) : ''), unit: u.id, label: 'unit ' + Number(T.unitNum(u)) + ' · question ' + (i + 1) + ' of ' + u.qs.length, prompt: q.q, limit: q.limit, prep: 30, ielts: !!q.ielts };
+};
+T.unitTask = u => {
+  const t = u.task, o = { id: 'unit-' + u.id + '-t', label: 'unit ' + Number(T.unitNum(u)) + ' · task', prompt: t.prompt, points: t.points, model: t.a };
+  return t.type === 'write' ? Object.assign(o, { kind: 'para', words: t.words }) : Object.assign(o, { kind: t.limit >= 90 ? 'long' : 'q', limit: t.limit, prep: 45, interpret: t.type === 'interpret' });
+};
+T.startUnitTask = u => T.start(u.task.type === 'write' ? 'write' : 'speak', { task: T.unitTask(u) });
 /* grammar part: mean of the best result of every topic of the unit (a topic not tried yet counts as 0) */
 T.unitGrammarSync = topicId => (T.units || []).forEach(u => {
   const ids = T.unitGrammar(u); if (ids.indexOf(topicId) < 0) return;
@@ -746,7 +817,7 @@ T.startUnit = id => {
   if (rec.i >= u.words.length || rec.d === day) { st[id] = rec; return 0; }
   u.words.slice(rec.i, rec.i + 8).forEach(w => { if (!T.S.cards[T.phraseCardId(w[0])]) { T.addPhrase(w[0], w[1]); n++; } });
   rec.i = Math.min(u.words.length, rec.i + 8); rec.d = day; st[id] = rec;
-  T.save && T.save(); return n;
+  saveUnits(); return n;
 };
 
 /* ---------- attempts (speaking / writing / talk history) ---------- */
@@ -808,28 +879,28 @@ T.aiError = function (e) {
   const code = (e && e.code) || 'upstream_error';
   return ({
     daily_limit: 'Дневной лимит запросов к Claude исчерпан: ' + T.aiLimit() + ' в день. Он обновится завтра, а изменить его можно на странице Claude (меню ☰ → Claude).',
-    not_granted: 'Вы не разрешили приложению обращаться к Claude. Разрешение можно включить в меню артефакта (Permissions).',
+    not_granted: 'Нет разрешения: приложение не может обращаться к Claude. Разрешение можно включить в меню артефакта (Permissions).',
     sampling_disabled: 'Claude недоступен для этого аккаунта.',
-    rate_limited: (e && e.reason === 'usage_limit') ? 'Достигнут лимит использования Claude. Попробуйте позже.' : 'Слишком много запросов подряд. Подождите немного и повторите.',
+    rate_limited: (e && e.reason === 'usage_limit') ? 'Достигнут лимит использования Claude. Попробуй позже.' : 'Слишком много запросов подряд. Подожди немного и повтори.',
     session_expired: 'Нужно заново войти в Claude.',
-    refused: 'Claude не стал отвечать на этот текст. Измените формулировку.',
-    invalid_json: 'Ответ пришёл в неожиданном формате. Нажмите «Повторить».',
-    empty_completion: 'Пустой ответ. Попробуйте сократить текст.',
-    prompt_too_large: 'Слишком длинный текст. Сократите его.',
+    refused: 'Claude не стал отвечать на этот текст. Измени формулировку.',
+    invalid_json: 'Ответ пришёл в неожиданном формате. Нажми «Повторить».',
+    empty_completion: 'Пустой ответ. Попробуй сократить текст.',
+    prompt_too_large: 'Слишком длинный текст. Сократи его.',
     cancelled: 'Остановлено.',
-    unavailable: 'Проверка через Claude здесь недоступна: откройте приложение в Claude (claude.ai или приложение Claude).',
-    no_key: 'Claude в установленном приложении работает по вашему ключу API: подключите его на странице Claude (меню ☰ → Claude), это займёт минут пять.',
-    bad_key: 'Ключ API не подошёл. Скопируйте его из Claude Console заново и целиком: он начинается с sk-ant-.',
-    forbidden: 'Ключ API не даёт доступа к этой модели. Проверьте настройки ключа в Claude Console.',
-    model_unavailable: 'Модель недоступна для этого ключа. Выберите Haiku 5.5 на странице Claude.',
-    billing: 'На счёте Claude API закончились средства. Пополните баланс в Claude Console (Billing).',
+    unavailable: 'Проверка через Claude здесь недоступна: открой приложение в Claude (claude.ai или приложение Claude).',
+    no_key: 'Claude в установленном приложении работает по твоему ключу API: подключи его на странице Claude (меню ☰ → Claude), это займёт минут пять.',
+    bad_key: 'Ключ API не подошёл. Скопируй его из Claude Console заново и целиком: он начинается с sk-ant-.',
+    forbidden: 'Ключ API не даёт доступа к этой модели. Проверь настройки ключа в Claude Console.',
+    model_unavailable: 'Модель недоступна для этого ключа. Выбери Haiku 5.5 на странице Claude.',
+    billing: 'На счёте Claude API закончились средства. Пополни баланс в Claude Console (Billing).',
     spend_limit: 'Достигнут месячный лимит расходов Claude API. Его можно изменить в Claude Console или дождаться следующего месяца.',
-    api_rate_limited: 'Слишком много запросов к API подряд. Подождите минуту и повторите.',
-    overloaded: 'Claude сейчас перегружен. Повторите через минуту.',
-    network: 'Нет связи с Claude. Проверьте интернет и повторите.',
-    sdk_load: 'Не удалось загрузить модуль Claude. Проверьте интернет и повторите.',
+    api_rate_limited: 'Слишком много запросов к API подряд. Подожди минуту и повтори.',
+    overloaded: 'Claude сейчас перегружен. Повтори через минуту.',
+    network: 'Нет связи с Claude. Проверь интернет и повтори.',
+    sdk_load: 'Не удалось загрузить модуль Claude. Проверь интернет и повтори.',
     bad_request: 'Claude не принял запрос' + (e && e.message ? ': ' + String(e.message).slice(0, 160) : '.')
-  })[code] || 'Сбой связи с Claude. Нажмите «Повторить».';
+  })[code] || 'Сбой связи с Claude. Нажми «Повторить».';
 };
 
 /* Voice output: Claude voice if offered, otherwise the browser's own voice. */
@@ -851,6 +922,8 @@ T.speak = async function (text, opts) {
   opts = opts || {};
   const rate = opts.rate || +T.set().rate || 1;
   text = String(text || '').slice(0, 1900); if (!text.trim() || T.tts.denied) return false;
+  /* iPhone plays everything else quietly while the microphone is open */
+  if (T.speech && !T.inClaude) T.speech.coolMic();
   const t = T.cap.tts;
   if (t) {
     try { const o = { language: 'en', rate }; if (T.set().voice) o.voice = T.set().voice; await t.speak(text, o); return true; }
@@ -905,8 +978,10 @@ T.dictToggle = function (target) {
   }
   T.stopSpeak();
   const prev = dictTarget; dictTarget = target;
+  /* recordings that could not be recognised yet belong to the field they were made for */
+  const keep = prev === target && !!target.keeps;
   if (prev && prev !== target && prev.state) prev.state('idle', 'switched');
-  d.start({ language: 'en' }).catch(e => {
+  d.start({ language: 'en', keep }).catch(e => {
     const c = e && e.code;
     if (T.inClaude && c === 'not_granted') T.dict.denied = true;
     if (T.inClaude && c === 'unavailable') T.dict.unavailable = true;
@@ -915,6 +990,9 @@ T.dictToggle = function (target) {
     if (c === 'need_model' && T.sttSetup) T.sttSetup();
   });
 };
+/* recognise the kept recording again, for the same field */
+T.dictRetry = target => { const d = T.cap.dictation; if (d && d.retry && !d.active() && dictTarget === target) d.retry().catch(() => {}); };
+T.dictKept = target => dictTarget === target && !T.inClaude && !!T.speech && T.speech.pending();
 T.dictStop = function () { const d = T.cap.dictation; if (d && d.active()) return d.stop().catch(() => {}); return Promise.resolve(); };
 T.dictActiveFor = t => !!T.cap.dictation && T.cap.dictation.active() && dictTarget === t;
 
@@ -931,7 +1009,7 @@ T.sync = (function () {
   }
   function bodyFor(kind, id) {
     if (kind === 'profile') return { settings: T.S.profile.settings, created: T.S.profile.created, upd: T.S.profile.upd || 0 };
-    if (kind === 'gram') return { topics: T.S.gram, upd: T.S.gramUpd || 0 };
+    if (kind === 'gram') return { topics: T.S.gram, units: T.S.units || {}, started: T.S.unitsStarted || {}, done: T.S.unitsDone || {}, reset: T.S.resetAt || 0, upd: T.S.gramUpd || 0 };
     if (kind === 'wk') return { words: Object.keys(T.S.wk || {}), upd: T.S.wkUpd || 0 };
     const x = T.S[kind] && T.S[kind][id]; return x ? JSON.parse(JSON.stringify(x)) : null;
   }
@@ -959,8 +1037,13 @@ T.sync = (function () {
     const push = [];
     if (p.exists) { const r = p.data(); if (newer(r, T.S.profile)) { T.S.profile.settings = Object.assign({}, DEFAULTS, r.settings || {}); T.S.profile.upd = r.upd; if (r.created) T.S.profile.created = Math.min(r.created, T.S.profile.created || r.created); } else if (newer(T.S.profile, r)) push.push(['profile']); }
     else if (T.S.profile.upd) push.push(['profile']);
-    if (g.exists) { const r = g.data(); if ((r.upd || 0) > (T.S.gramUpd || 0)) { T.S.gram = JSON.parse(JSON.stringify(r.topics || {})); T.S.gramUpd = r.upd; } else if ((T.S.gramUpd || 0) > (r.upd || 0)) push.push(['gram']); }
-    else if (T.S.gramUpd) push.push(['gram']);
+    /* grammar and units: both devices are joined topic by topic; after a reset on another device the older progress here goes too */
+    if (g.exists) {
+      const r = g.data() || {};
+      if ((r.reset || 0) > (T.S.resetAt || 0)) dropBefore(r.reset);
+      if ((r.reset || 0) >= (T.S.resetAt || 0)) mergeGram({ gram: r.topics, gramUpd: r.upd, units: r.units, unitsStarted: r.started, unitsDone: r.done });
+      const mine = bodyFor('gram'); if (['topics', 'units', 'started', 'done', 'reset'].some(k => canon(mine[k]) !== canon(r[k] || (k === 'reset' ? 0 : {})))) push.push(['gram']);
+    } else if (T.S.gramUpd || Object.keys(T.S.units || {}).length) push.push(['gram']);
     /* known words only grow on each device, so both sides are joined */
     if (kw.exists) { const r = kw.data() || {}; const loc = T.S.wk || (T.S.wk = {}); let extra = false; (r.words || []).forEach(w => { loc[w] = 1; }); const rs = new Set(r.words || []); Object.keys(loc).forEach(w => { if (!rs.has(w)) extra = true; }); T.S.wkUpd = Math.max(T.S.wkUpd || 0, r.upd || 0); if (extra) push.push(['wk']); }
     else if (Object.keys(T.S.wk || {}).length) push.push(['wk']);
@@ -989,7 +1072,7 @@ T.sync = (function () {
     db = await T.use('db'); const user = await T.use('user');
     if (!db || !user) { S.state = 'off'; T.emit('sync'); return; }
     let uid = null; try { uid = await user.id(); } catch (e) { uid = null; }
-    if (!uid) { S.state = 'off'; S.note = 'Войдите в Claude, чтобы прогресс сохранялся на всех устройствах.'; T.emit('sync'); return; }
+    if (!uid) { S.state = 'off'; S.note = 'Войди в Claude, чтобы прогресс сохранялся на всех устройствах.'; T.emit('sync'); return; }
     S.base = 'data/users/' + uid; S.state = 'connecting'; T.emit('sync');
     try {
       const root = db.doc(S.base + '/profile');
@@ -1023,15 +1106,50 @@ T.importData = function (txt) {
   if (T.sync.ready) { T.sync.queue('profile'); T.sync.queue('gram'); T.sync.queue('wk'); ['cards', 'days', 'attempts'].forEach(k => Object.keys(T.S[k]).forEach(id => T.sync.queue(k, id))); }
   T.emit('state');
 };
+/* the same object with the keys in one order, for comparing */
+const canon = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, i) => { o[i] = v[i]; return o; }, {}) : v);
+/* "reset progress": everything here that is older than the reset goes; a mark tells the other tabs and devices */
+function dropBefore(ts) {
+  ['cards', 'days', 'attempts'].forEach(k => Object.keys(T.S[k]).forEach(id => { if ((T.S[k][id].upd || 0) <= ts) delete T.S[k][id]; }));
+  Object.assign(T.S, { gram: {}, gramUpd: 0, units: {}, unitsStarted: {}, unitsDone: {}, wk: {}, wkUpd: 0, deferred: [], resetAt: ts });
+  delete T.S.session; delete T.S.lastSession;
+}
+T.resetAll = function () {
+  const ids = {}; ['cards', 'days', 'attempts'].forEach(k => { ids[k] = Object.keys(T.S[k]); });
+  dropBefore(Infinity); T.S.resetAt = Date.now();
+  Object.keys(ids).forEach(k => ids[k].forEach(id => T.sync.queue(k, id)));
+  T.touch('gram'); T.touch('wk');
+  T.S.profile.settings = Object.assign({}, DEFAULTS); T.touch('profile'); T.emit('deferred');
+};
+/* grammar topics and units of two devices: the best result of each, the later date, nothing is lost */
+const maxOf = (a, b, keys) => keys.reduce((o, k) => { if (typeof a[k] === 'number' || typeof b[k] === 'number') o[k] = Math.max(a[k] || 0, b[k] || 0); return o; }, {});
+function mergeGram(s) {
+  const each = (from, to, f) => Object.keys(from || {}).forEach(id => { to[id] = own(to, id) ? f(to[id], from[id]) : JSON.parse(JSON.stringify(from[id])); });
+  each(s.gram, T.S.gram, (l, r) => Object.assign({}, (r.last || 0) > (l.last || 0) ? Object.assign({}, l, r) : Object.assign({}, r, l), maxOf(l, r, ['best', 'lv', 'n', 'last'])));
+  T.S.gramUpd = Math.max(T.S.gramUpd || 0, s.gramUpd || 0);
+  if (s.unitsDone || s.units) oldDone();
+  each(s.units, T.S.units || (T.S.units = {}), (l, r) => {
+    const m = Object.assign({}, r, l, maxOf(l, r, ['g', 'w', 's', 't', 's0']));
+    if (l.q || r.q) { m.q = Object.assign({}, l.q); each(r.q, m.q, (x, y) => { const z = (y.n || 0) > (x.n || 0) ? y : x, o = z === y ? x : y; return Object.assign({}, z, { best: Math.max(x.best || 0, y.best || 0, z.id === o.id ? 0 : o.v || 0) }); }); }
+    return m;
+  });
+  each(s.unitsStarted, T.S.unitsStarted || (T.S.unitsStarted = {}), (l, r) => typeof l === 'number' ? l : typeof r === 'number' ? r : { t: Math.min(l.t || r.t, r.t || l.t), i: Math.max(l.i || 0, r.i || 0), d: String(l.d || '') > String(r.d || '') ? l.d : r.d });
+  each(s.unitsDone, T.S.unitsDone || (T.S.unitsDone = {}), () => 1);
+}
 /* merge a copy from another device item by item: the newer card wins, day counters take the maximum,
    history is combined. Used to move progress between the iPhone and the computer without losing either side. */
 T.mergeData = function (txt) {
   const s = JSON.parse(txt); if (!s || s.v !== 1 || !s.cards) throw new Error('bad');
-  const newer = (a, b) => (a && a.upd || 0) > (b && b.upd || 0);
+  const n = mergeState(s, (k, id) => T.sync.queue(k, id));
+  trimAttempts(80); T.save(); T.emit('state'); T.emit('deferred');
+  return n;
+};
+function mergeState(s, changed) {
+  const newer = (a, b) => (a && a.upd || 0) > (b && b.upd || 0), queue = changed || (() => {});
   let n = 0;
   ['cards', 'attempts'].forEach(k => Object.keys(s[k] || {}).forEach(id => {
     const r = s[k][id], l = T.S[k][id];
-    if (r && (!l || newer(r, l))) { T.S[k][id] = r; n++; T.sync.queue(k, id); }
+    if (r && (!l || newer(r, l))) { T.S[k][id] = r; n++; queue(k, id); }
   }));
   Object.keys(s.days || {}).forEach(id => {
     const r = s.days[id], l = T.S.days[id]; if (!r) return;
@@ -1043,15 +1161,15 @@ T.mergeData = function (txt) {
       m.texts = Array.from(new Set((l.texts || []).concat(r.texts || []))); m.upd = Math.max(l.upd || 0, r.upd || 0);
       T.S.days[id] = m;
     }
-    n++; T.sync.queue('days', id);
+    n++; queue('days', id);
   });
-  if (s.profile && newer(s.profile, T.S.profile)) { T.S.profile.settings = Object.assign({}, DEFAULTS, s.profile.settings || {}); T.S.profile.upd = s.profile.upd; T.sync.queue('profile'); }
+  if (s.profile && newer(s.profile, T.S.profile)) { T.S.profile.settings = Object.assign({}, DEFAULTS, s.profile.settings || {}); T.S.profile.upd = s.profile.upd; queue('profile'); }
   if (s.profile && s.profile.created) T.S.profile.created = Math.min(T.S.profile.created || s.profile.created, s.profile.created);
-  if ((s.gramUpd || 0) > (T.S.gramUpd || 0)) { T.S.gram = s.gram || {}; T.S.gramUpd = s.gramUpd; T.sync.queue('gram'); }
-  if (s.wk) { const loc = T.S.wk || (T.S.wk = {}); let add = 0; Object.keys(s.wk).forEach(w => { if (!loc[w]) { loc[w] = 1; add++; } }); if (add) { n += add; T.S.wkUpd = Date.now(); T.sync.queue('wk'); } }
-  trimAttempts(80); T.save(); T.emit('state');
+  mergeGram(s); queue('gram');
+  (Array.isArray(s.deferred) ? s.deferred : []).forEach(d => { if (d && typeof d.id === 'string' && d.view && !T.isDeferred(d.id)) T.S.deferred.push(d); });
+  if (s.wk) { const loc = T.S.wk || (T.S.wk = {}); let add = 0; Object.keys(s.wk).forEach(w => { if (!loc[w]) { loc[w] = 1; add++; } }); if (add) { n += add; T.S.wkUpd = Date.now(); queue('wk'); } }
   return n;
-};
+}
 
 /* lookups */
 T.phraseById = {}; (T.phrases || []).forEach(p => { T.phraseById[p[0]] = p; });

@@ -90,7 +90,7 @@ TTF.drills.push(
 ["ord","Were it not for the aid, we would fail.","Were it not for + сущ.; в главной — would."]
 ]},
 {id:"afd", title:"As if, it's time, future in the past", ru:"Нереальное сейчас, would rather, was going to, was about to", color:"yellow", topics:["asif","fitp"], ins:"Выберите или вставьте форму", items:[
-["gap","It's time we ___ (go) home.","went","It's time + Past."],
+["gap","It's time he ___ (stop) blaming others.","stopped","It's time + Past."],
 ["mc","I'd rather you ___ the truth.","tell|told|to tell",1,"would rather + Past."],
 ["gap","He talks as if he ___ (know) everything.","knew","as if + Past: нереально."],
 ["gap","She behaves as though she ___ (be) the boss.","were|was","as though + were."],

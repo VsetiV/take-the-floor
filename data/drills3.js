@@ -8,7 +8,7 @@ TTF.drills.push(
 ["gap","They let us ___ (use) the library at night.","use","let somebody do — без to."],
 ["gap","He made me ___ (repeat) the whole text.","repeat","make somebody do — без to."],
 ["gap","The government decided ___ (raise) taxes.","to raise","decide + to do."],
-["gap","I'm looking forward to ___ (see) you.","seeing","look forward to + -ing (to здесь предлог)."],
+["gap","She is looking forward to ___ (start) her new job.","starting","look forward to + -ing (to здесь предлог)."],
 ["gap","Would you mind ___ (open) the window?","opening","mind + -ing."],
 ["gap","We expect the talks ___ (last) two days.","to last","expect somebody/something to do."],
 ["gap","I saw him ___ (cross) the street.","cross|crossing","see somebody do (всё действие) или doing (в процессе)."],
@@ -237,7 +237,7 @@ TTF.drills.push(
 ["mc","The audience ___ to their feet.","rose|raised|arose",0,"rise to one's feet — встать."],
 ["mc","She has a very ___ voice.","loud|loudly|aloud",0,"loud — прилагательное."],
 ["mc","He works very ___.","hard|hardly|hardy",0,"hard — усердно; hardly — едва."],
-["mc","We arrived ___ for the start of the ceremony.","in time|on time|at time",0,"in time — вовремя, успев к чему-то."]
+["mc","We ran and got there just ___ to see the start of the ceremony.","in time|on time|at time",0,"in time — вовремя, успев к чему-то."]
 ]},
 
 {id:"phd", title:"Phrasal verbs", ru:"Фразовые глаголы: put off, look after, break out …", color:"blue", topics:["conf"], ins:"Вставьте нужное слово (частицу или предлог)", items:[
@@ -251,7 +251,7 @@ TTF.drills.push(
 ["gap","How do you get ___ with your neighbours?","on|along","get on (along) with — ладить."],
 ["gap","I came ___ an old photo in a drawer.","across","come across — случайно найти."],
 ["gap","Fighting broke ___ after the election.","out","break out — вспыхнуть, начаться."],
-["gap","The talks broke ___ after two days.","down","break down — сорваться (о переговорах)."],
+["gap","Our car broke ___ on the way to the airport.","down","break down — сломаться; о переговорах — сорваться."],
 ["gap","The government set ___ a commission to investigate.","up","set up — создать."],
 ["gap","We must carry ___ with the reforms.","on","carry on — продолжать."],
 ["gap","Scientists carried ___ the experiment carefully.","out","carry out — проводить, выполнять."],

@@ -108,7 +108,7 @@ TTF.grammar.push(
   ["too, enough, the first to","too + прилагательное + to do — слишком, чтобы. прилагательное + enough + to do — достаточно, чтобы. the first / the last / the only + to do — первый, кто сделал.",[["The text is too long to read in an hour.","Текст слишком длинный, чтобы прочитать за час."],["She isn't old enough to vote.","Она недостаточно взрослая, чтобы голосовать."],["Valentina Tereshkova was the first woman to fly into space.","Валентина Терешкова — первая женщина, полетевшая в космос."]]],
   ["Без to","После модальных глаголов, let, make (в активе), had better, would rather, why not, а также после see/hear somebody do.",[["Let me explain.","Позвольте объяснить."],["They made him apologise.","Его заставили извиниться."],["Why not ask the professor?","Почему бы не спросить профессора?"]]]
  ],
- traps:[["I came here for to study.","I came here to study.","цель — просто to do"],["He is enough old to drive.","He is old enough to drive.","enough — после прилагательного"],["She was the first who flew …","She was the first to fly …","the first to do"],["They made him to wait.","They made him wait.","make somebody do — без to"]],
+ traps:[["I came here for to study.","I came here to study.","цель — просто to do"],["He is enough old to drive.","He is old enough to drive.","enough — после прилагательного"],["She was the first flying across the ocean.","She was the first to fly across the ocean.","после the first — to do; the first who flew тоже верно, но длиннее"],["They made him to wait.","They made him wait.","make somebody do — без to"]],
  ex:[
   ["mc","He is said ___ a fortune in the 1990s.",["to make","to have made","making"],1,"Раньше — перфектный инфинитив."],
   ["mc","The box is too heavy ___.",["to lift it","to lift","for lift"],1,"too … to do; объект не повторяется: too heavy to lift (не to lift it)."],
@@ -118,7 +118,7 @@ TTF.grammar.push(
   ["gap","It took me two hours ___ (write) this essay.",["to write"],"It takes … to do."],
   ["gap","The hall isn't big ___ for all the delegates.",["enough"],"big enough."],
   ["fix","I went to the library for to find sources.",["I went to the library to find sources."],"Цель — to do."],
-  ["fix","He was the first who came to the meeting.",["He was the first to come to the meeting."],"the first to do."],
+  ["fix","He was the first coming to the meeting.",["He was the first to come to the meeting.","He was the first who came to the meeting."],"the first to do."],
   ["fix","She is enough experienced to lead the team.",["She is experienced enough to lead the team."],"enough — после прилагательного."],
   ["tr","Он был слишком уставшим, чтобы продолжать.",["He was too tired to go on.","He was too tired to continue."],"too … to."],
   ["tr","Кажется, они уже приняли решение.",["They seem to have made a decision already.","They seem to have already decided."],"seem to have done."]

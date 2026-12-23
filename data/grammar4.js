@@ -19,7 +19,7 @@ TTF.grammar.push(
   ["mc","The conference ___ at 9 a.m. on Thursday.",["starts","will be start","is going start"],0,"Расписание — Present Simple."],
   ["gap","I'll text you as soon as I ___ (arrive).",["arrive"],"После as soon as — Present Simple."],
   ["gap","I think the new law ___ (not / pass): too many MPs are against it.",["won't pass","will not pass"],"Прогноз-мнение после I think — will."],
-  ["gap","We ___ (have) a party on Saturday. Do you want to come?",["are having","'re having"],"Договорённость — Present Continuous."],
+  ["gap","We ___ (have) a party on Saturday. Do you want to come?",["are having","'re having","are going to have","'re going to have"],"Договорённость — Present Continuous; намерение — going to."],
   ["fix","When the minister will arrive, the press conference will begin.",["When the minister arrives, the press conference will begin."],"В придаточном времени — Present Simple."],
   ["fix","I promise I call you tomorrow.",["I promise I'll call you tomorrow.","I promise I will call you tomorrow."],"Обещание — will."],
   ["tr","Я собираюсь выучить испанский этим летом.",["I'm going to learn Spanish this summer.","I am going to learn Spanish this summer."],"Заранее принятый план — going to."],

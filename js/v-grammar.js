@@ -7,7 +7,7 @@ const NONE = ['—', '-', '–'];
 const AI = () => T.inClaude ? 'Claude' : 'AI';
 const gram = id => (T.S.gram || {})[id] || {};
 function saveGram(id, patch) { T.S.gram[id] = Object.assign({}, T.S.gram[id] || {}, patch); T.touch('gram'); }
-const gapHTML = q => esc(q).replace(/_{2,}/g, '<span class="blank" aria-label="gap">&nbsp;</span>');
+const gapHTML = q => esc(q).replace(/_{2,}/g, '<span class="blank" role="img" aria-label="gap">&nbsp;</span>');
 function fill(q, opt) {
   let s = NONE.indexOf(String(opt).trim()) >= 0 || !String(opt).trim() ? q.replace(/_{2,}\s?/, '') : q.replace(/_{2,}/, opt);
   s = s.replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+([.,!?])/g, '$1').trim();
@@ -44,7 +44,7 @@ function home(main) {
   const rec = weakest().slice(0, 3);
   main.innerHTML = T.hero({ title: 'grammar' }) +
     '<div id="gwrap">' +
-    (rec[0] ? '<button type="button" class="li tile" data-t="' + rec[0].id + '" style="background:none;border:0;border-top:2px solid var(--ink);padding:14px 0;margin:22px 0 0;width:100%"><span class="tx"><span class="kicker" style="margin:0">continue</span><br><b class="disp" style="font-size:var(--fs-4)">' + esc(rec[0].title) + '</b></span></button>' : '') +
+    (rec[0] ? '<button type="button" class="card tile cont" data-t="' + rec[0].id + '"><span class="tx"><span class="kicker" style="margin:0">continue</span><br><b class="disp" style="font-size:var(--fs-4)">' + esc(rec[0].title) + '</b></span></button>' : '') +
     '<div id="tps">' + LEVELS.map(L => {
       const gs = G.map((g, i) => ({ g, i })).filter(x => lvOf(x.g.id) === L); if (!gs.length) return '';
       const open = rec[0] && lvOf(rec[0].id) === L, done = gs.filter(x => gram(x.g.id).lv >= 3).length;
@@ -54,7 +54,7 @@ function home(main) {
           (s.lv >= 3 ? '<span class="tag b">mastered</span>' : s.diag === false ? '<span class="tag r">weak spot</span>' : s.n ? '<span class="tag y">in progress</span>' : '') + '</span><b class="disp" style="font-size:var(--fs-3)">' + esc(g.title) + '</b><span class="muted">' + esc(g.ru) + '</span>' +
           '<span class="row" style="width:100%;justify-content:space-between"><span></span>' + (s.n ? T.pctHTML(best) : '') + '</span></button>';
       }).join('') + '</div></details>';
-    }).join('') + '</div>' + '<div class="card"><div class="row" style="justify-content:space-between"><div><h3>diagnostic · ' + G.length + ' ' + (G.length === 1 ? 'question' : 'questions') + ' · ≈ 20 min</h3></div><button class="btn' + (diagDone ? ' ghost' : '') + '" id="diag" type="button">' + (diagDone ? 'retake' : 'start') + '</button></div></div></div>';
+    }).join('') + '</div>' + '<div class="card"><div class="row" style="justify-content:space-between"><div><h2 class="h3">diagnostic · ' + G.length + ' ' + (G.length === 1 ? 'question' : 'questions') + ' · ≈ 20 min</h2></div><button class="btn' + (diagDone ? ' ghost' : '') + '" id="diag" type="button">' + (diagDone ? 'retake' : 'start') + '</button></div></div></div>';
   $('#gwrap', main).addEventListener('click', e => {
     const b = e.target.closest('[data-t]'); if (b) { topicPage(main, T.topicById[b.dataset.t]); return; }
     if (e.target.closest('#diag')) diagnostic(main);
@@ -97,9 +97,10 @@ function runEx(main, items, opts) {
     if (i >= items.length) return finish();
     const it = items[i], ex = it.ex, tp = T.topicById[it.topic] || {}, kind = ex[0];
     const why = String((kind === 'mc' ? ex[4] : ex[3]) || '');
+    const order = kind === 'mc' ? T.shuffle(ex[2].map((o, k) => k)) : [];
     $('#cnt', main).textContent = (i + 1) + ' / ' + items.length; $('#pg', main).style.setProperty('--p', i / items.length);
     let h = '<div class="stage ' + (COL[tp.color] || '') + ' rise">' + (opts.mixed ? '<span class="tag" style="margin-bottom:12px;display:inline-block">' + esc(tp.title || '') + '</span>' : '');
-    if (kind === 'mc') h += '<p class="kicker">choose</p><p class="prompt">' + gapHTML(ex[1]) + '</p><div class="opts">' + ex[2].map((o, k) => '<button type="button" class="opt" data-o="' + k + '"><span class="tag o">' + (k + 1) + '</span> ' + esc(o === '—' ? '— (nothing)' : o) + '</button>').join('') + '</div>';
+    if (kind === 'mc') h += '<p class="kicker">choose</p><p class="prompt">' + gapHTML(ex[1]) + '</p><div class="opts">' + order.map((k, n) => '<button type="button" class="opt" data-o="' + k + '"><span class="tag o">' + (n + 1) + '</span> ' + esc(ex[2][k] === '—' ? '— (nothing)' : ex[2][k]) + '</button>').join('') + '</div>';
     else if (kind === 'gap') h += '<p class="kicker">fill the gap</p><p class="prompt">' + gapHTML(ex[1]) + '</p><input type="text" id="gi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Missing word">';
     else h += '<p class="kicker">' + (kind === 'fix' ? 'fix the mistake' : 'translate') + '</p><p class="prompt">' + esc(ex[1]) + '</p><div id="ab"></div>';
     if (kind !== 'mc') h += '<div class="row" id="acts" style="margin-top:12px"><button class="btn" id="chk" type="button">check</button><button class="btn ghost" id="skip" type="button">skip</button></div>';
@@ -110,7 +111,7 @@ function runEx(main, items, opts) {
     if (kind === 'gap') { const gi = $('#gi', stage); gi.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(false); } }); if (!window.matchMedia('(pointer:coarse)').matches) gi.focus(); }
     if (kind === 'mc') {
       $('.opts', stage).addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b && !done) check(false, +b.dataset.o); });
-      T.keyFn = e => { const k = +e.key; if (k >= 1 && k <= ex[2].length && !done) { e.preventDefault(); check(false, k - 1); } };
+      T.keyFn = e => { const k = +e.key; if (k >= 1 && k <= ex[2].length && !done) { e.preventDefault(); check(false, order[k - 1]); } };
     } else {
       $('#chk', stage).addEventListener('click', () => check(false));
       $('#skip', stage).addEventListener('click', () => check(true));
@@ -122,7 +123,7 @@ function runEx(main, items, opts) {
       let verdict = 'wrong', user = '', right = '', note = '', wrongS = '', rightS = '', fixes = [], syn = [];
       if (kind === 'mc') {
         verdict = pick === ex[3] ? 'correct' : 'wrong'; user = ex[2][pick];
-        T.$$('.opt', stage).forEach((b, k) => { b.disabled = true; if (k === ex[3]) b.classList.add('good'); else if (k === pick) b.classList.add('bad'); });
+        T.$$('.opt', stage).forEach(b => { const k = +b.dataset.o; b.disabled = true; if (k === ex[3]) b.classList.add('good'); else if (k === pick) b.classList.add('bad'); });
         rightS = fill(ex[1], ex[2][ex[3]]); wrongS = fill(ex[1], user);
       } else if (kind === 'gap') {
         const gi = $('#gi', stage); user = gi.value.trim();
@@ -135,7 +136,7 @@ function runEx(main, items, opts) {
         gi.readOnly = true; right = ex[2].filter(a => NONE.indexOf(a) < 0)[0] || '— (nothing)';
         rightS = fill(ex[1], ck && ck.ok ? ck.ans : ex[2][0]); wrongS = fill(ex[1], user || '—');
       } else {
-        await box.stop(); user = box.text;
+        if (!await T.halt(box)) return; user = box.text;
         if (!user && !skip) { box.focus(); return; }
         if (!skip && kind === 'fix' && T.check(user, [ex[1]]).ok) { T.toast('The sentence is unchanged.'); return; }
         done = true; box.lock(true); $('#acts', stage).hidden = true;
@@ -154,6 +155,7 @@ function runEx(main, items, opts) {
         } else verdict = best.score >= 0.9 ? 'minor' : 'wrong';
         rightS = right; wrongS = kind === 'fix' ? ex[1] : user;
       }
+      if (!$('#out', stage) || !stage.isConnected) return; /* the learner has left while the AI was thinking */
       done = true;
       const acts = $('#acts', stage); if (acts) acts.hidden = true;
       res.push({ it, verdict });
@@ -222,10 +224,11 @@ async function moreEx(main, tp, back, btn) {
     'In "mc" exactly one option is correct; write "—" for "no word".';
   try {
     const arr = await T.ask(p, { tier: 'default' });
+    if (!btn.isConnected) return;
     const items = (Array.isArray(arr) ? arr : []).filter(validEx).slice(0, 10).map(ex => ({ ex: ex.map(v => typeof v === 'string' ? v.slice(0, 400) : v), topic: tp.id }));
     if (!items.length) throw { code: 'invalid_json' };
     runEx(main, items, { title: tp.title + ' · by ' + AI(), back, topic: tp.id });
-  } catch (e) { btn.disabled = false; btn.innerHTML = label; T.toast(T.aiError(e), 4500); }
+  } catch (e) { if (!btn.isConnected) return; btn.disabled = false; btn.innerHTML = label; T.toast(T.aiError(e), 4500); }
 }
 
 T.views.grammar = {

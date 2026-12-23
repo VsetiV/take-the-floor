@@ -94,7 +94,7 @@ TTF.phrases = [
 ['cl6','cl','If I understand you correctly, ...','Если я правильно понимаю, ...','If I understand you correctly, you think the reform failed.'],
 ['cl7','cl','To put it simply, ...','Проще говоря, ...','To put it simply, power shifted from parliament to the president.'],
 ['sp1','sp','If ... had ..., ... would have ...','Если бы ... (тогда), ... бы ...','If the treaty had been less harsh, the war might have been avoided.'],
-['sp2','sp','It might have been different if ...','Всё могло бы сложиться иначе, если бы ...','It might have been different if the US had joined the League of Nations.'],
+['sp2','sp','Things might have been different if ...','Всё могло бы сложиться иначе, если бы ...','Things might have been different if we had started the talks earlier.'],
 ['sp3','sp','There\'s a good chance that ...','Велика вероятность, что ...','There\'s a good chance that the coalition will collapse.'],
 ['sp4','sp','... must have ...','... должно быть, ... (о прошлом)','The leaders must have known about the risks.'],
 ['sp5','sp','... can\'t have ...','Не может быть, чтобы ... (о прошлом)','They can\'t have expected such a strong reaction.'],

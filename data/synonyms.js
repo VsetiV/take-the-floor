@@ -20,7 +20,7 @@ TTF.synonyms = [
 'v:propose|suggest|put forward',
 'v:expect|anticipate',
 'v:warn|caution|alert',
-'v:reject|refuse|turn down|decline|rebuff',
+'v:reject|turn down|decline|rebuff',
 'v:cancel|call off|scrap',
 'v:postpone|put off|delay|defer',
 'v:close|shut|shut down',

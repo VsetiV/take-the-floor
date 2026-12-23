@@ -81,10 +81,10 @@ function run(main, list, st) {
         if (!skip && built.length < w.length) { T.toast('Use all the words.'); return; }
         said = built.map(k => w[k]).join(' ');
       } else if (fmt === 'recall') {
-        await box.stop(); said = box.text || '';
+        if (!await T.halt(box)) return; said = box.text || '';
         if (!said && !skip) { box.focus(); return; }
       } else {
-        await box.stop(); const t = box.text;
+        if (!await T.halt(box)) return; const t = box.text;
         if (!t && !skip) { box.focus(); return; }
         said = t ? head + ' ' + t.replace(new RegExp('^' + head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '') : '';
       }
@@ -159,7 +159,7 @@ function mono(main, qid, st, given) {
   let fin = false;
   $('#done', main).addEventListener('click', async () => {
     if (fin) return;
-    await sb.stop();
+    if (!await T.halt(sb)) return;
     const text = sb.text, sec = Math.max(1, sb.seconds), w = T.words(text);
     if (w < 3) { T.toast('Say at least a couple of sentences.'); return; }
     fin = true; $('#done', main).disabled = true; sb.ta.readOnly = true; T.undefer(dinfo.id);

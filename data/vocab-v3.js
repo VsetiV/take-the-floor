@@ -42,11 +42,8 @@ TTF.vocab.push(
 ["v3-036","thr","clientelism","клиентелизм","Clientelism means giving jobs or favours in exchange for votes."],
 ["v3-037","sys","cronyism","кумовство","The report accused the government of cronyism."],
 ["v3-038","law","to adjudicate","разрешать спор, выносить решение","An independent court will adjudicate the dispute."],
-["v3-039","sys","to prorogue parliament","прервать сессию парламента (без роспуска)","The prime minister asked the monarch to prorogue parliament."],
-["v3-040","law","to abrogate","отменять (закон, договор)","The new government abrogated the old trade agreement."],
 ["v3-041","law","derogation","отступление от обязательств, дерогация","The state declared a derogation from the convention during the emergency."],
 ["v3-042","law","enactment","принятие (закона)","The enactment of the law was delayed by a court case."],
-["v3-043","law","to promulgate a law","обнародовать закон","The president promulgated the law the next day."],
 ["v3-044","law","to codify","кодифицировать","The rules of war were codified in the Geneva Conventions."],
 ["v3-045","law","a rapporteur","докладчик","The rapporteur presented the committee's findings to the Assembly."],
 ["v3-046","law","a plenary session","пленарное заседание","All members attended the plenary session on Friday."],
@@ -75,7 +72,6 @@ TTF.vocab.push(
 ["v3-069","his","feudalism","феодализм","Feudalism was based on land and loyalty to a lord."],
 ["v3-070","his","absolutism","абсолютизм","Absolutism ended in France with the Revolution."],
 ["v3-071","dip","an attaché","атташе","A military attaché works at the embassy."],
-["v3-072","dip","a démarche","демарш","The ministry delivered a formal démarche to the ambassador."],
 ["v3-073","res","purportedly","якобы, как утверждается","The document was purportedly written by a senior official."],
 ["v3-074","res","multifaceted","многогранный","Security is a multifaceted problem."],
 ["v3-075","res","far-reaching","далеко идущий, масштабный","The reform had far-reaching consequences for the economy."],
@@ -152,7 +148,6 @@ TTF.vocab.push(
 ["v3-146","elc","far-left","ультралевый, крайне левый","The far-left movement wants to nationalise the banks."],
 ["v3-147","elc","left-wing","левый","She holds left-wing views on taxes and health care."],
 ["v3-148","elc","right-wing","правый","The right-wing government cut taxes."],
-["v3-149","med","a sound bite","короткая яркая цитата для СМИ","Politicians often speak in sound bites to get on the news."],
 ["v3-150","med","misinformation","недостоверная информация (без умысла)","Misinformation about the vote spread through group chats."],
 ["v3-151","law","due process","надлежащая правовая процедура","Every suspect has the right to due process."],
 ["v3-152","law","martial law","военное положение","Martial law was declared in the capital."],
@@ -314,5 +309,10 @@ TTF.vocab.push(
 ["v3-308","dip","ASEAN","АСЕАН (Ассоциация государств Юго-Восточной Азии)","ASEAN works by consensus and avoids interference in members' affairs."],
 ["v3-309","dip","the African Union","Африканский союз","The African Union sent peacekeepers to the region."],
 ["v3-310","dip","the Arab League","Лига арабских государств","The Arab League held an emergency meeting in Cairo."],
-["v3-311","eco","the OECD","ОЭСР (Организация экономического сотрудничества и развития)","The OECD publishes data on education and taxes."]
+["v3-311","eco","the OECD","ОЭСР (Организация экономического сотрудничества и развития)","The OECD publishes data on education and taxes."],
+/* rare words last */
+["v3-039","sys","to prorogue parliament","прервать сессию парламента (без роспуска)","The prime minister asked the monarch to prorogue parliament."],
+["v3-040","law","to abrogate","отменять (закон, договор)","The new government abrogated the old trade agreement."],
+["v3-043","law","to promulgate a law","обнародовать закон","The president promulgated the law the next day."],
+["v3-072","dip","a démarche","демарш","The ministry delivered a formal démarche to the ambassador."]
 );

@@ -115,7 +115,7 @@ function talk(main, tp, saved) {
   const window_ = () => { if (msgs.length <= 22) return msgs; const t = msgs.slice(-20); while (t.length && t[0].role !== 'user') t.shift(); return msgs.slice(0, 2).concat(t); };
   async function send() {
     if (busy || ended) return;
-    await box.stop();
+    if (!await T.halt(box)) return;
     const text = box.text; if (!text) { box.focus(); return; }
     if (!T.aiReady()) { T.toast(T.aiBlockMsg(), 4500); return; }
     busy = true; box.text = ''; T.stopSpeak();
@@ -136,7 +136,7 @@ function talk(main, tp, saved) {
       if (mine.length === 8) T.toast('You can finish and get feedback.', 3500);
     } catch (e) {
       wait.remove(); me.remove(); msgs.pop(); mine.pop(); box.text = text;
-      if (!(e && (e.code === 'cancelled' || e.name === 'AbortError'))) T.toast(T.aiError(e).replace('Нажмите «Повторить».', 'Нажмите «Отправить» ещё раз.'), 5000);
+      if (!(e && (e.code === 'cancelled' || e.name === 'AbortError'))) T.toast(T.aiError(e).replace('Нажми «Повторить».', 'Нажми «Отправить» ещё раз.'), 5000);
     } finally { busy = false; abort = null; updLeft(); }
   }
   function end() {

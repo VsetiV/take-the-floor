@@ -10,7 +10,7 @@ const PARTS = [['grammar', 'grammar'], ['vocab', 'vocabulary'], ['reading', 'rea
 const PART_RU = {}; PARTS.forEach(p => { PART_RU[p[0]] = p[1]; });
 const AI = () => T.inClaude ? 'Claude' : 'AI';
 const D = () => TTF.levelTest || {};
-const gapHTML = q => esc(q).replace(/_{2,}/g, '<span class="blank" aria-label="gap">&nbsp;</span>');
+const gapHTML = q => esc(q).replace(/_{2,}/g, '<span class="blank" role="img" aria-label="gap">&nbsp;</span>');
 const SPK = { A1: 1, A2: 2, 'A2+': 2.5, B1: 3, 'B1+': 3.5, B2: 4, 'B2+': 4.5, C1: 5, 'C1+': 5.5, C2: 6 };
 
 function score(ans) {
@@ -138,7 +138,7 @@ function run(main, parts) {
       '<div id="sb"></div><div class="row" style="margin-top:12px"><button type="button" class="btn" id="sd">done</button></div>');
     const sb = T.speakBox($('#sb', stg), { limit: t.sec, big: true });
     $('#sd', stg).addEventListener('click', async () => {
-      await sb.stop();
+      if (!await T.halt(sb) || !stg.isConnected) return;
       st.speak.push({ prompt: t.prompt, text: sb.text, sec: Math.max(1, sb.seconds) });
       doneN++; speaking(k + 1);
     });

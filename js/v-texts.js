@@ -85,13 +85,22 @@ T.readingOfDay = function (L) {
   return { a, r, pct: sv.lv && sv.a === (a && a.id) ? sv.pct : null };
 };
 /* the best unread article by the 80% rule (closest to ~90% known, this week's topic first); `exclude` = ids to skip */
+/* world politics and society first, then the rest; sport, celebrities and one town's news last */
+const TOPIC_UP = /\b(UN|EU|NATO|BRICS|G7|G20|IMF|WTO|COP\d*|united nations|world|global|international|diploma\w+|treat(?:y|ies)|summit|sanctions?|war|peace|ceasefire|refugees?|migra\w+|democra\w+|elections?|climate|inequalit\w+|poverty|human rights|geopolitic\w*|foreign policy|trade|nuclear|protests?|society|societies|gender|education|ai|artificial intelligence|china|russia|india|africa|europe|asia|middle east|latin america)\b/gi;
+const TOPIC_DOWN = /\b(cricket|football|rugby|soccer|tennis|golf|ashes|olympi\w+|sports?|celebrit\w+|pop star|tv series|royal family|recipe|gardening|hollywood|stadium)\b/i;
+const TOPIC_LOCAL = /\b(council|councillors?|mayor|county|borough|roads?|by-?election|premier|queensland|victoria|ontario|alberta|quebec|holyrood|senedd)\b/i;
+T.worldTopic = x => {
+  const t = [x.title, x.dek, x.feed].filter(Boolean).join(' '), up = new Set((t.match(TOPIC_UP) || []).map(w => w.toLowerCase())).size;
+  return Math.min(3, up) - (TOPIC_LOCAL.test(t) ? 1 : 0) - (TOPIC_DOWN.test(t) ? 3 : 0);
+};
 async function bestArticle(L, exclude) {
   const topic = T.weekTopic ? T.weekTopic() : null;
   const cands = L.items.filter(x => x.kind !== 'abstract' && !isRead(x.id) && exclude.indexOf(x.id) < 0).sort((x, y) => String(y.date).localeCompare(String(x.date))).slice(0, 16);
   const full = (await Promise.all(cands.map(x => getArticle(x.id).catch(() => null)))).filter(Boolean);
   const sc = full.map(x => ({ it: x, p: T.knownShare(x.title + '. ' + plainText(x.html)), on: !!(topic && T.onTopic(topic, x)) }));
   const ok = sc.filter(x => x.p >= KNOWN_MIN), dist = x => Math.abs(x.p - KNOWN_BEST);
-  let pool = ok.filter(x => x.on); if (!pool.length) pool = ok;
+  const top = Math.max(...ok.map(x => T.worldTopic(x.it))), near = ok.filter(x => T.worldTopic(x.it) >= Math.min(2, top));
+  let pool = near.filter(x => x.on); if (!pool.length) pool = near;
   return pool.sort((x, y) => dist(x) - dist(y))[0] || sc.sort((x, y) => y.p - x.p)[0] || null; /* nothing reaches 80%: the easiest one */
 }
 let pickP = null;
@@ -121,16 +130,19 @@ T.anotherArticle = async function (L) {
   T.saveSettings({ artDay: { d: T.today(), a: best.it.id, r: cur.r && cur.r.id, lv: 1, pct: Math.round(best.p * 100), skip } });
   return T.readingOfDay(L);
 };
+/* split at . ! ? followed by a space and a capital, but not after abbreviations like v. Mr. U.S. or initials */
+function sentencesOf(text) {
+  const t = String(text).replace(/\s+/g, ' ').trim(), parts = []; let st = 0; const re = /[.!?]["”’)]?\s+(?=["“A-Z])/g; let m;
+  while ((m = re.exec(t))) { const head = t.slice(st, m.index); if (/(?:\b(?:v|vs|Mr|Mrs|Ms|Dr|St|Jr|Sr|No|Gen|Sen|Rep|Gov|Prof|Inc|Co|Ltd|etc|e\.g|i\.e)|\b[A-Z]|\b(?:[A-Z]\.)+[A-Z])$/.test(head)) continue; parts.push(t.slice(st, m.index + m[0].trimEnd().length)); st = m.index + m[0].length; }
+  if (st < t.length) parts.push(t.slice(st));
+  return parts.map(x => x.trim()).filter(Boolean);
+}
 /* plain sentences of an article (for echo): the first ones of a sensible length */
 T.articleSentences = function (it, max) {
   const doc = new DOMParser().parseFromString('<div>' + String(it.html || '') + '</div>', 'text/html');
   const out = [];
   doc.querySelectorAll('p').forEach(p => {
-    /* split at . ! ? followed by a space and a capital, but not after abbreviations like v. Mr. U.S. or initials */
-    const t = p.textContent.replace(/\s+/g, ' ').trim();
-    const parts = []; let st = 0; const re = /[.!?]["”’)]?\s+(?=["“A-Z])/g; let m;
-    while ((m = re.exec(t))) { const head = t.slice(st, m.index); if (/(?:\b(?:v|vs|Mr|Mrs|Ms|Dr|St|Jr|Sr|No|Gen|Sen|Rep|Gov|Prof|Inc|Co|Ltd|etc|e\.g|i\.e)|\b[A-Z]|\b(?:[A-Z]\.)+[A-Z])$/.test(head)) continue; parts.push(t.slice(st, m.index + m[0].trimEnd().length)); st = m.index + m[0].length; }
-    if (st < t.length) parts.push(t.slice(st));
+    const parts = sentencesOf(p.textContent);
     parts.filter(x => /[.!?]["”’)]?$/.test(x.trim())).forEach(x => {
       x = x.trim(); const n = T.words(x);
       if (n >= 6 && n <= 24 && !/https?:|@/.test(x) && /^[A-Z“"]/.test(x)) out.push(x);
@@ -260,10 +272,11 @@ T.views.texts = {
 function listView(main) {
   const st = { f: 'all', n: 12 };
   main.innerHTML = '<div id="hd"></div><div id="day" style="min-height:640px"></div><div id="more" style="min-height:480px"></div><div id="own"></div><div id="lic"></div>';
-  $('#hd', main).innerHTML = T.hero({ title: 'texts' });
+  $('#hd', main).innerHTML = T.hero({ title: 'read' });
   $('#day', main).innerHTML = '<p class="muted">Loading…</p>';
   own();
-  loadLib().then(L => T.pickReading(L).catch(() => null).then(() => { if (!main.isConnected) return; day(L); more(L); lic(L); }));
+  const hd = $('#hd', main);
+  loadLib().then(L => T.pickReading(L).catch(() => null).then(() => { if (!hd.isConnected) return; day(L); more(L); lic(L); }));
 
   function card(it, kind, pct) {
     if (!it) return '';
@@ -282,7 +295,7 @@ function listView(main) {
     if (ab) ab.addEventListener('click', async () => {
       ab.disabled = true; ab.textContent = 'looking…';
       const n = await T.anotherArticle(L).catch(() => null);
-      if (!main.isConnected) return;
+      if (!ab.isConnected) return;
       if (!n) { ab.disabled = false; ab.textContent = 'another article'; const m = $('#anm', D); if (m) m.textContent = 'no more unread articles'; return; }
       day(L); more(L);
     });
@@ -324,11 +337,32 @@ function byline(it, short) {
   return names.length > 2 ? names.slice(0, 2).join(', ') + ' et al.' : names.join(', ');
 }
 
+/* a long article opens with its first 500–700 words and a «read on» button; the text itself stays whole and unchanged (CC BY-ND) */
+const PART = [500, 700];
+function fold(body) {
+  const wrap = body.children.length === 1 && body.firstElementChild.children.length > 3 ? body.firstElementChild : body;
+  const kids = Array.from(wrap.children); let n = 0, cut = -1;
+  for (let i = 0; i < kids.length; i++) {
+    const w = T.words(kids[i].textContent);
+    if (n >= PART[0] || (n >= 380 && n + w > PART[1])) { cut = i; break; }
+    n += w;
+  }
+  while (cut > 1 && /^H[2-4]$/.test(kids[cut - 1].tagName)) cut--;
+  const rest = cut < 0 ? 0 : kids.slice(cut).reduce((a, k) => a + T.words(k.textContent), 0);
+  if (rest < 150) return;
+  kids.slice(cut).forEach(k => { k.hidden = true; });
+  const row = document.createElement('div'); row.className = 'row'; row.style.margin = '6px 0 0';
+  row.innerHTML = '<button type="button" class="btn ghost" id="readon">read on · ' + rest + ' words</button>';
+  row.firstChild.addEventListener('click', () => { kids.forEach(k => { k.hidden = false; }); row.remove(); });
+  body.after(row);
+}
+/* the text that is on the screen now, without the folded part */
+const shownText = body => Array.from(body.querySelectorAll('p,h2,h3,h4,li,blockquote')).filter(p => !p.querySelector('p,li') && !p.closest('[hidden]')).map(p => p.textContent.trim()).filter(Boolean);
 async function reader(main, id) {
-  main.innerHTML = '<p class="muted">Loading…</p>';
+  main.innerHTML = '<p class="muted">Loading…</p>'; const here = main.firstElementChild;
   await loadLib();
   const it = await getArticle(id);
-  if (!main.isConnected) return;
+  if (!here.isConnected) return; /* another screen is open already */
   if (!it) { main.innerHTML = '<div class="note r">The article failed to load. Check your connection.</div><a class="btn ghost" href="#texts">← all texts</a>'; return; }
   const ab = it.kind === 'abstract', tc = it.src === 'tc';
   const credit = tc ? 'Republished from <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">The Conversation</a> under a Creative Commons licence (CC BY-ND 4.0).'
@@ -345,6 +379,7 @@ async function reader(main, id) {
       : 'Source: <a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(ab ? (it.journal || 'original') : it.source) + '</a>. Licence: <a href="' + esc(it.licUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(it.lic) + '</a>.' + (ab ? '' : '')) + '</p>';
   const body = $('#body', main);
   body.appendChild(safeNode(it.html));
+  if (!ab) fold(body);
   wire(main, body, it, it.id, it.title, ab ? 'research abstract' : 'article');
 }
 
@@ -357,12 +392,18 @@ function ownReader(main, tid) {
     '<div class="row" id="ctl" style="margin:6px 0 18px"></div><div class="artbody" id="body"><p>' + (t.s || []).map(esc).join(' ') + '</p></div></article>' +
     ((t.keys || []).length ? '<p class="kicker" style="margin-top:18px">key words</p><div class="chips">' + t.keys.map(k => '<span class="tag o" lang="en">' + esc(k) + '</span>').join('') + '</div>' : '') +
     '<section id="after" style="margin-top:30px"></section>';
-  wire(main, $('#body', main), { id: 'own-' + t.id, words, title: t.title, qs: t.qs }, 'own-' + t.id, t.title, 'text');
+  wire(main, $('#body', main), { id: 'own-' + t.id, words, title: t.title, checks: (T.textChecks || {})[t.id] }, 'own-' + t.id, t.title, 'text');
 }
 
 /* after reading: a short check instead of a retelling. With a free AI key: 4 questions on the meaning;
-   without one (or if it fails): 4 gaps from the article's own sentences, the missing word chosen from three. */
-const QZ = 'take-the-floor.quiz.';
+   without one (or if it fails): how the paragraphs end; for a very short text, 4 gaps. The app's own texts have ready questions (data/text-checks.js). */
+const QZ = 'take-the-floor.quiz2.';
+/* without AI: how does this paragraph end? The right last sentence against the last sentences of other paragraphs, so the meaning decides */
+function endQuiz(body) {
+  const ps = shownText(body).map(sentencesOf).filter(s => s.length >= 2).map(s => ({ lead: s.slice(-3, -1).join(' '), end: s[s.length - 1] })).filter(x => { const n = T.words(x.end); return n >= 6 && n <= 40 && /[.!?]["”’)]?$/.test(x.end) && T.words(x.lead) >= 8; });
+  const uniq = ps.filter((x, i) => ps.findIndex(y => y.end === x.end) === i); if (uniq.length < 3) return [];
+  return T.shuffle(uniq.slice()).slice(0, 4).map(x => { const others = uniq.filter(y => y !== x).sort((a, b) => Math.abs(a.end.length - x.end.length) - Math.abs(b.end.length - x.end.length)).slice(0, 4), o = T.shuffle([x.end].concat(T.shuffle(others).slice(0, 2).map(y => y.end))); return { q: 'How does this part end? “' + x.lead + ' …”', o, a: o.indexOf(x.end) }; });
+}
 function gapQuiz(body, words) {
   const sents = [];
   body.querySelectorAll('p').forEach(p => (p.textContent.replace(/\s+/g, ' ').match(/[^.!?]+[.!?]/g) || []).forEach(x => { x = x.trim(); const n = T.words(x); if (n >= 8 && n <= 30) sents.push(x); }));
@@ -379,16 +420,18 @@ function gapQuiz(body, words) {
   return out;
 }
 async function aiQuiz(it, body) {
-  const text = body.textContent.replace(/\s+/g, ' ').trim().slice(0, 6000);
+  const text = shownText(body).join(' ').slice(0, 6000);
   const v = await T.ask('You write a short reading-comprehension check for a B1-B2 learner of English. Article:\n"""' + text + '"""\nWrite 4 multiple-choice questions in simple English about the main idea and key facts of THIS article (not vocabulary trivia). Each has 3 options, exactly one correct, the wrong ones plausible. Reply as JSON: {"qs":[{"q":"...","o":["...","...","..."],"a":0}]} where a is the index of the correct option.');
   const qs = v && Array.isArray(v.qs) ? v.qs.filter(x => x && x.q && Array.isArray(x.o) && x.o.length >= 2 && x.o[x.a] !== undefined).slice(0, 4) : [];
   return qs.length >= 3 ? qs.map(x => { const ok = x.o[x.a], o = T.shuffle(x.o.slice()); return { q: x.q, o, a: o.indexOf(ok) }; }) : null;
 }
 async function quiz(box, body, it, id, words) {
-  let qs = null; try { qs = JSON.parse(localStorage.getItem(QZ + id) || 'null'); } catch (e) { qs = null; }
+  let qs = (it.checks || []).map(c => { const o = T.shuffle(c.slice(1)); return { q: c[0], o, a: o.indexOf(c[1]) }; });
+  if (!qs.length) try { qs = JSON.parse(localStorage.getItem(QZ + id) || 'null'); } catch (e) { qs = null; }
   if (!qs) {
     if (T.aiReady && T.aiReady()) { box.innerHTML = '<p class="small muted">preparing questions…</p>'; try { qs = await aiQuiz(it, body); } catch (e) { qs = null; } }
-    if (!qs) qs = gapQuiz(body, words);
+    if (!qs) qs = endQuiz(body);
+    if (!qs.length) qs = gapQuiz(body, words);
     if (qs && qs.length) try { localStorage.setItem(QZ + id, JSON.stringify(qs)); } catch (e) { /* full */ }
   }
   if (!box.isConnected) return;
@@ -421,9 +464,9 @@ function wire(main, body, it, id, title, what) {
     btn.addEventListener('click', async () => {
       if (playing) { playing = false; T.stopSpeak(); return; }
       playing = true; btn.innerHTML = T.icon.stop + ' stop';
-      const paras = Array.from(body.querySelectorAll('p,h2,h3,h4,li,blockquote')).filter(p => !p.querySelector('p,li') && p.textContent.trim());
+      const paras = Array.from(body.querySelectorAll('p,h2,h3,h4,li,blockquote')).filter(p => !p.querySelector('p,li') && !p.closest('[hidden]') && p.textContent.trim());
       for (const p of paras) {
-        if (!playing || !main.isConnected) break;
+        if (!playing || !btn.isConnected) break;
         p.classList.add('reading'); p.scrollIntoView({ block: 'center', behavior: 'smooth' });
         const ok = await T.speak(p.textContent.trim());
         p.classList.remove('reading');
@@ -441,7 +484,7 @@ function wire(main, body, it, id, title, what) {
   });
   const opened = Date.now();
   const after = $('#after', main);
-  const words = newWords(body.textContent, 12);
+  const words = newWords(shownText(body).join(' '), 12);
   const qs = it.qs && it.qs.length ? it.qs : null;
   after.innerHTML = '<div class="row" style="align-items:center;gap:12px;margin-bottom:22px"><button type="button" class="btn" id="done">' + (isRead(id) ? 'read' : 'mark as read') + '</button><span class="small muted" id="dn"></span></div>' +
     (words.length ? '<div class="card y"><p class="kicker" style="margin:0 0 6px">new words</p><div class="list">' +

@@ -101,16 +101,16 @@ TTF.drills.push(
 ["gap","Ministers ___ (discuss) the budget for three hours now.","have been discussing","for three hours now: Present Perfect Continuous."],
 ["mc","“Talks fail as ministers ___ out” (newspaper headline)","walk|walked|are walking",0,"В заголовках недавние события передают Present Simple."],
 ["mc","I ___ this book three times, and I still love it.","have read|read|am reading",0,"Опыт к настоящему моменту, без даты: Present Perfect."],
-["mc","When we got to the station, the train ___.","had already left|already left|has already left",0,"Поезд ушёл раньше, чем мы пришли: Past Perfect."]
+["mc","By the time the police arrived, the protesters ___.","had gone home|went home|have gone home",0,"Ушли раньше, чем приехала полиция: Past Perfect."]
 ]},
 
 {id:"artd", title:"Articles", ru:"Артикли a, an, the или ничего", color:"yellow", topics:["art","artp"], ins:"Вставьте a, an, the или — (если артикль не нужен)", items:[
-["gap","___ United Nations was founded in 1945.","the","Названия организаций: the United Nations, the EU."],
+["gap","___ European Union has its own parliament.","The|the","Названия союзов и организаций: the European Union, the UN."],
 ["gap","She is ___ economist at the World Bank.","an","Профессия в единственном числе — a/an; economist начинается с гласного звука."],
 ["gap","___ Russia is the largest country in the world.","—","Большинство названий стран — без артикля."],
 ["gap","We visited ___ Netherlands last summer.","the","Названия во множественном числе: the Netherlands, the Philippines."],
 ["gap","Mount Elbrus is ___ highest mountain in Europe.","the","Превосходная степень — the."],
-["gap","He was elected ___ president in 2008.","—","После elect, appoint, become с единственной должностью — без артикля."],
+["gap","She was appointed ___ ambassador to Japan.","—|-","После elect, appoint, become с единственной должностью — без артикля."],
 ["gap","The Volga flows into ___ Caspian Sea.","the","Моря, реки, океаны — с the."],
 ["gap","I usually go to work by ___ bus.","—","by bus, by train, by car — без артикля."],
 ["gap","There's ___ university in our town.","a","university начинается со звука [j], поэтому a, а не an."],
@@ -129,7 +129,7 @@ TTF.drills.push(
 ["gap","She studies ___ history at university.","—","Предмет в общем смысле — без артикля."],
 ["gap","___ British drink a lot of tea.","the","the + национальность на -sh, -ch, -ese = весь народ."],
 ["gap","Is there ___ chemist's near here?","a","Первое упоминание, «какая-нибудь» — a."],
-["gap","Can you pass me ___ salt, please?","the","Обоим понятно, о какой соли речь (на столе) — the."],
+["gap","Shall I open ___ window? It is hot in here.","the","Обоим понятно, о каком окне речь — the."],
 ["gap","He plays ___ piano beautifully.","the","Музыкальные инструменты — с the."],
 ["gap","They play ___ football every Sunday.","—","Виды спорта — без артикля."],
 ["gap","___ Sahara is the largest hot desert.","the","Пустыни — с the."],

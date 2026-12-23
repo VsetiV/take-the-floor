@@ -48,7 +48,7 @@ function editor(main, task, back, prevText, version, fixList) {
     '<div class="stage y rise"><p class="prompt">' + esc(task.prompt) + '</p>' + (min ? '<p class="muted" style="margin:0">' + min + '–' + max + ' words</p>' : '') + '</div>' +
     (fixList.length ? '<section class="card r" id="fixes"><p class="kicker">fix</p><div>' +
       fixList.map((e, i) => '<div class="edit" data-fi="' + i + '"><div class="w"><span class="fxst" aria-hidden="true">○</span> <mark>' + esc(e.wrong) + '</mark><span class="fix" hidden> → <ins>' + esc(e.right) + '</ins></span></div><div class="why">' + esc(e.why || '') + ' <button class="btn ghost sm" type="button" data-show="' + i + '">show fix</button></div></div>').join('') + '</div></section>' : '') +
-    '<div class="split" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div><textarea class="big" id="tx" style="min-height:300px" placeholder="write here in english…" aria-label="Your text" spellcheck="false"></textarea>' +
+    '<div class="split wsplit"><div><textarea class="big" id="tx" style="min-height:300px" placeholder="write here in english…" aria-label="Your text" spellcheck="false"></textarea>' +
     '<div class="row" style="justify-content:space-between;margin-top:10px"><span id="wc" class="num" style="font-size:var(--fs-5)">0</span><span class="small muted" id="wch"></span></div>' +
     '<div class="row" style="margin-top:14px"><button class="btn" id="chk" type="button">check</button></div></div>' +
     '<aside><p class="kicker">linkers</p><div class="chips">' + helpers.map((p, i) => '<button type="button" class="chip" data-h="' + i + '" title="' + esc(p[3]) + '">' + esc(p[2]) + '</button>').join('') + '</div>' +
@@ -80,7 +80,7 @@ function editor(main, task, back, prevText, version, fixList) {
     if (words < 15) { T.toast('Write 2–3 sentences.'); return; }
     done = true; ta.readOnly = true; $('#chk', main).disabled = true;
     const a = T.addAttempt({ kind: 'write', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: text.slice(0, 8000), words, v: version });
-    T.log('write'); T.log('wwords', words); setDraft(task.id, '');
+    T.log('write'); T.log('wwords', words); clearTimeout(st); setDraft(task.id, ta.value);
     const res = $('#res', main);
     const fbHost = document.createElement('div'); res.appendChild(fbHost);
     const nx = document.createElement('div'); nx.className = 'row'; nx.style.marginTop = '22px';
@@ -92,15 +92,18 @@ function editor(main, task, back, prevText, version, fixList) {
     });
     T.feedbackFlow(fbHost, { mode: 'write', task: task.prompt + (min ? ' (target length ' + min + '-' + max + ' words)' : ''), text, words }, {
       label: 'Checking…', hintFirst: true,
-      onResult: fb => { lastFb = fb; a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); },
-      after: () => res.appendChild(nx)
+      onResult: fb => { setDraft(task.id, ''); lastFb = fb; a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); },
+      /* also when the check has failed: the text stays and can be rewritten */
+      after: () => res.appendChild(nx), failed: () => res.appendChild(nx)
     });
-    if (!T.aiReady()) res.appendChild(nx);
+    if (task.model) { const mb = document.createElement('section'); mb.innerHTML = '<h2 class="disp">sample</h2><div class="better" style="margin-top:14px;white-space:pre-line">' + esc(task.model) + '</div>'; res.appendChild(mb); }
+    if (!T.aiReady()) { setDraft(task.id, ''); res.appendChild(nx); }
   });
 }
 T.views.write = {
   render(main) {
     const it = T.takeIntent();
+    if (it.task && it.task.words) return editor(main, it.task, { label: 'another topic', go: () => writeHome(main, 'para') });
     if (it.kind) {
       const items = T.writing.filter(w => w.kind === it.kind), done = {};
       T.attemptsList('write').forEach(a => { done[a.task] = 1; });
@@ -177,7 +180,7 @@ function chat(main, sc) {
 
   async function send() {
     if (busy || ended) return;
-    await box.stop();
+    if (!await T.halt(box)) return;
     const text = box.text; if (!text) { box.focus(); return; }
     if (!T.aiReady()) { T.toast(T.aiBlockMsg(), 4500); return; }
     busy = true; box.text = '';

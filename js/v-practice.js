@@ -51,7 +51,7 @@ function interpretHome(main, st0) {
 function interpretRun(main, queue) {
   if (!queue.length) { main.innerHTML = '<div class="empty">no phrases for this topic yet</div>'; return; }
   let i = 0; const res = [], again = new Set();
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:10px"><p class="kicker" style="margin:0"><span id="cnt"></span></p><button class="btn ghost sm" id="quit" type="button">finish</button></div><div class="prog"><i id="pg"></i></div><div id="stage"></div>';
+  main.innerHTML = '<h1 class="sr">review</h1><div class="row" style="justify-content:space-between;margin-bottom:10px"><p class="kicker" style="margin:0"><span id="cnt"></span></p><button class="btn ghost sm" id="quit" type="button">finish</button></div><div class="prog"><i id="pg"></i></div><div id="stage"></div>';
   $('#quit', main).addEventListener('click', finish);
   const stage = $('#stage', main);
   show();
@@ -86,7 +86,7 @@ function interpretRun(main, queue) {
     };
     async function check(giveUp) {
       if (busy || done) return;
-      await box.stop();
+      if (!await T.halt(box)) return;
       const text = box.text;
       if (!text && !giveUp) { box.focus(); T.toast('Type your translation.'); return; }
       busy = true; box.lock(true); $('#acts', stage).hidden = true;
@@ -98,6 +98,7 @@ function interpretRun(main, queue) {
       else if (T.aiReady() && T.set().autoCheck && !(r1 && r1.by === 'ai' && T.same(text, t1))) {
         out.innerHTML = T.thinking('Checking…');
         try { r = await aiCheck(text); } catch (e) { r.verdict = best.score >= 0.8 ? 'minor' : 'wrong'; r.err = T.aiError(e); }
+        if (!out.isConnected) return; /* the learner has left while the AI was thinking */
       } else if (r1 && T.same(text, t1)) r = Object.assign({}, r1);
       else r.verdict = best.score >= 0.8 ? 'minor' : 'wrong';
       busy = false;
@@ -117,7 +118,7 @@ function interpretRun(main, queue) {
       const target = r.by === 'ai' && r.corrected ? r.corrected : best.ans;
       let sug = { correct: 3, minor: 2, wrong: 1, skip: 1 }[r.verdict]; if ((hints || r.hinted) && sug > 2) sug = 2;
       let h = '<div class="verdict ' + V[0] + '">' + V[1] + (r.hinted ? ' on second try' : '') + '</div>' + T.typoHTML(r.fixes) + T.synHTML(r.syn);
-      if (text && r.verdict !== 'correct') h += '<p class="small muted" style="margin:0 0 4px">' + 'Ваш ответ:' + '</p><p class="answer">' + T.diffHTML(text, target) + '</p>';
+      if (text && r.verdict !== 'correct') h += '<p class="small muted" style="margin:0 0 4px">' + 'Твой ответ:' + '</p><p class="answer">' + T.diffHTML(text, target) + '</p>';
       if (r.note) h += '<div class="note" style="margin-top:10px">' + esc(r.note) + '</div>';
       if (r.err) h += '<p class="small muted">' + esc(r.err) + '</p>';
       h += '<p class="kicker" style="margin-top:16px">model answer</p><div class="list">' + models.map(m => '<div class="li"><div class="tx en">' + esc(m) + '</div>' + T.sayBtn(m, '') + '</div>').join('') + '</div>' +
@@ -164,8 +165,8 @@ function describe(c) {
   if (c.deck === 'phrase') { const p = T.phraseById[k]; if (!p) return null; const cat = (T.phraseCats || {})[p[1]] || []; return { kick: 'phrase · ' + (cat[1] || ''), prompt: p[3], ans: [p[2]], show: p[2], ex: p[4], say: core(p[2]) + '. ' + p[4], mode: 'cov' }; }
   if (c.deck === 'vocab') { const v = T.vocabById[k]; if (!v) return null; const tp = (T.vocabTopics || {})[v[1]] || []; return { kick: 'term · ' + (tp[1] || ''), prompt: v[3], ans: [v[2]], show: v[2], ex: v[4], say: v[2] + '. ' + v[4], mode: 'cov' }; }
   if (c.deck === 'sent') { const s = T.sentenceById[k]; if (!s) return null; const m = s[3].split('|'); return { kick: 'translation · ' + ((T.topicById[s[1]] || {}).title || ''), prompt: s[2], ans: m, show: m.join('\n'), say: m[0], mode: 'sim' }; }
-  if (c.deck === 'mistake') return { kick: 'your mistake' + (d.type ? ' · ' + ((T.TYPE_RU || {})[String(d.type).toLowerCase()] || d.type) : '') + (d.n > 1 ? ' · ×' + d.n : ''), pre: 'Исправьте:', prompt: d.wrong, ans: [d.right], show: d.right, ex: d.why, ctx: d.ctx, say: d.right, mode: 'sim' };
-  if (c.deck === 'mine') return d.ru ? { kick: 'my phrase', prompt: d.ru, ans: [d.en], show: d.en, say: d.en, mode: 'cov' } : { kick: 'my phrase', pre: 'Составьте предложение с этой фразой:', prompt: d.en, ans: [d.en], show: d.en, say: d.en, mode: 'free' };
+  if (c.deck === 'mistake') return { kick: 'your mistake' + (d.type ? ' · ' + ((T.TYPE_RU || {})[String(d.type).toLowerCase()] || d.type) : '') + (d.n > 1 ? ' · ×' + d.n : ''), pre: 'Исправь:', prompt: d.wrong, ans: [d.right], show: d.right, ex: d.why, ctx: d.ctx, say: d.right, mode: 'sim' };
+  if (c.deck === 'mine') return d.ru ? { kick: 'my phrase', prompt: d.ru, ans: [d.en], show: d.en, say: d.en, mode: 'cov' } : { kick: 'my phrase', pre: 'Составь предложение с этой фразой:', prompt: d.en, ans: [d.en], show: d.en, say: d.en, mode: 'free' };
   if (c.deck === 'word') { const w = T.wordById && T.wordById[k]; if (!w) return null; return { kick: 'word · ' + T.wordListName(w), prompt: w[1], ans: [w[0]], show: w[0] + (w[2] && T.posLabel ? ' (' + T.posLabel(w[2]) + ')' : ''), say: w[0], mode: 'cov' }; }
   return null;
 }
@@ -197,7 +198,7 @@ function reviewRun(main, introduced, decks, opt) {
   const queue = interleave(dueNow.filter(c => describe(c))), times = {}, studied = new Set();
   let n = 0;
   if (!queue.length) return reviewDone(main, 0, opt.back);
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:10px"><p class="kicker" style="margin:0"><span id="cnt"></span> left</p><button class="btn ghost sm" id="quit" type="button">finish</button></div><div class="prog"><i id="pg"></i></div>' +
+  main.innerHTML = '<h1 class="sr">review</h1><div class="row" style="justify-content:space-between;margin-bottom:10px"><p class="kicker" style="margin:0"><span id="cnt"></span> left</p><button class="btn ghost sm" id="quit" type="button">finish</button></div><div class="prog"><i id="pg"></i></div>' +
     '<div id="stage"></div>';
   $('#quit', main).addEventListener('click', () => reviewDone(main, n, opt.back));
   const stage = $('#stage', main);

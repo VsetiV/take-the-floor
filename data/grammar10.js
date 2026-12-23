@@ -27,7 +27,7 @@ TTF.grammar.push(
   ["gap","Every company must comply ___ the law.",["with"],"comply with."],
   ["mc","Parliament ___ the new law yesterday.",["discussed","discussed about","discussed on"],0,"discuss — без предлога."],
   ["fix","We are waiting the results of the vote.",["We are waiting for the results of the vote."],"wait FOR."],
-  ["fix","He insisted to see the minister.",["He insisted on seeing the minister.","He insisted on seeing the Minister."],"insist ON + -ing."],
+  ["fix","She insisted to pay for the tickets.",["She insisted on paying for the tickets."],"insist ON + -ing."],
   ["tr","Мы не можем полагаться на их обещания.",["We can't rely on their promises.","We cannot rely on their promises."],"rely on."],
   ["tr","Это решение привело к протестам.",["The decision led to protests.","This decision led to protests.","The decision resulted in protests.","This decision resulted in protests."],"lead to / result in."]
  ]},
@@ -137,7 +137,7 @@ TTF.grammar.push(
   ["mc","The ___ speech lasted an hour. (президент)",["president's","president","of president"],0,"Человек — 's."],
   ["mc","The ___ decision surprised everyone. (несколько министров)",["ministers'","minister's","ministers"],0,"Множественное на -s: ministers'."],
   ["mc","He is a colleague ___ .",["of mine","of me","mine's"],0,"A colleague of mine."],
-  ["gap","I'm going to the dentist___ . (к стоматологу)",["'s","’s"],"at the dentist's."],
+  ["gap","This is my ___ (sister) room.",["sister's","sister’s"],"Одна сестра: my sister's room."],
   ["gap","the roof ___ the building",["of"],"Для вещей: of."],
   ["gap","The ___ rights must be protected. (дети)",["children's"],"children's — неправильное множественное."],
   ["gap","She has two ___ experience. (года)",["years'","years’"],"two years' experience."],

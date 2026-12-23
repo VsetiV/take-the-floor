@@ -4,7 +4,7 @@ TTF.drills = TTF.drills || [];
 TTF.drills.push(
 {id:"prepd", title:"Prepositions", ru:"Предлоги: глаголы, прилагательные, время и место", color:"red", topics:["prep"], ins:"Вставьте предлог (или —, если он не нужен)", items:[
 ["gap","It all depends ___ the weather.","on","depend on."],
-["gap","She is interested ___ international law.","in","interested in."],
+["gap","Are you interested ___ joining the debate club?","in","interested in + -ing."],
 ["gap","The minister was accused ___ corruption.","of","accuse somebody of something."],
 ["gap","Thousands protested ___ the new law.","against|—","protest against (брит.); в американском английском — protest the law."],
 ["gap","We arrived ___ Moscow late at night.","in","arrive in + город или страна."],
@@ -30,7 +30,7 @@ TTF.drills.push(
 ["gap","The report consists ___ three parts.","of","consist of."],
 ["gap","We need to deal ___ this problem now.","with","deal with."],
 ["gap","Who is ___ charge of the investigation?","in","in charge of."],
-["gap","He is good ___ languages.","at","good at."],
+["gap","He is good ___ languages.","at|with","good at; good with languages тоже говорят."],
 ["gap","I'm afraid ___ flying.","of","afraid of."],
 ["gap","The bill was approved ___ a large majority.","by","by a majority, by a margin."],
 ["gap","She travelled to Berlin ___ train.","by","by train, by plane."],
@@ -163,7 +163,7 @@ TTF.drills.push(
 ["gap","I'd have called you if I ___ (have) your number.","had had","Третий тип: had had — нормально."],
 ["gap","If I ___ (have) more time, I would read more.","had","Второй тип: if + Past Simple."],
 ["gap","If you mix red and white, you ___ (get) pink.","get","Нулевой тип: факт."],
-["gap","It's time we ___ (go) home.","went","It's time + Past Simple: «пора бы»."],
+["gap","It's time you ___ (tell) them the truth.","told","It's time + Past Simple: «пора бы»."],
 ["gap","I'd rather you ___ (not/tell) anyone about it.","didn't tell","would rather + somebody + Past Simple."],
 ["gap","If he were more careful, he ___ (not/make) so many mistakes.","wouldn't make","Второй тип: wouldn't + глагол."],
 ["gap","If they had invested in education then, the country ___ (be) richer now.","would be","Смешанный тип: прошлое условие, результат в настоящем."],

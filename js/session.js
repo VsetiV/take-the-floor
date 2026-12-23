@@ -149,21 +149,24 @@ function countUp(el, to, ms, done) {
   })(t0);
 }
 function summary(main) {
+  /* what was really done: the steps of this session, or of the whole plan when it was opened from elsewhere */
+  const ls = T.S.lastSession, plan = T.agenda ? T.agenda() : [], mine = ls && ls.date === T.today() ? plan.filter(x => ls.keys.indexOf(x.t) >= 0) : [], steps = mine.length ? mine : plan;
+  const nOk = steps.filter(x => x.ok).length, full = !steps.length || nOk === steps.length;
   const tips = S.gaps(), acc = S.accuracy(), st = T.streak();
-  main.innerHTML = '<section class="sum fin"><div class="hico" data-fin style="--sun:0">' + T.ico('today', 112, 'ha') + '</div>' +
-    '<h1 class="disp">done</h1>' +
+  main.innerHTML = '<section class="sum fin">' + T.cover(full ? 'done' : nOk ? nOk + ' of ' + steps.length + ' done' : 'not yet', 'summary') +
+    (full ? '' : '<p class="fin-left">' + esc('left: ' + steps.filter(x => !x.ok).map(x => x.t).join(', ')) + '</p>') +
     (acc ? '<b class="fin-pct num tnum" aria-hidden="true">0%</b><p class="fin-cap" id="fin-cap">right answers' + (st ? ' · ' + st + ' ' + (st === 1 ? 'day' : 'days') : '') + '</p><span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">' + acc.pct + ' percent right answers today</span>'
       : (st ? '<p class="fin-cap" style="margin-top:22px">' + st + ' ' + (st === 1 ? 'day' : 'days') + ' in a row</p>' : '')) +
     '<div class="fin-gaps"><h2 class="fin-h">for tomorrow</h2>' +
     (tips.length ? '<ol class="gaps">' + tips.map((g, i) => '<li class="' + (i ? '' : 'top') + '"><span class="ga">' + esc(g.area) + '</span><span class="gw">' + esc(g.what) + '</span><button type="button" class="btn sm' + (i ? '' : ' red') + '" data-g="' + i + '">' + esc(g.btn) + '</button></li>').join('') + '</ol>'
       : '<p class="gaps-none">No gaps today. Keep it up.</p>') +
     '<div class="row" style="margin-top:28px"><a class="btn ghost" href="#today">home</a><a class="btn ghost" href="#progress">progress</a></div></div></section>';
-  const root = $('.sum', main), ico = $('.hico', root), pct = $('.fin-pct', root);
+  const root = $('.sum', main), pct = $('.fin-pct', root);
   root.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) tips[+b.dataset.g].go(); });
-  /* sun rises, then 'done', then the number counts up and settles with one haptic */
+  /* the number counts up and settles with one haptic */
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (!root.isConnected) return;
-    ico.classList.add('up'); ico.style.setProperty('--sun', 1); root.classList.add('on');
+    root.classList.add('on');
     if (pct) setTimeout(() => countUp(pct, acc.pct, 600, () => { if (T.haptic) T.haptic('ok'); }), 650);
   }));
 }

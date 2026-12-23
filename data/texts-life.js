@@ -11,7 +11,7 @@ TTF.texts.push(
  "It sounds simple, but in a world of deadlines and notifications, it is one of the hardest habits to keep."],
  keys:["seven to nine hours","stores what we learnt","lack of sleep","at the same time","habits"],
  qs:["Do you get enough sleep? What stops you?","Should universities start classes later in the morning?"]},
-{id:"lt2", g:1, title:"The first coffee houses", ru:"Первые кофейни", era:"1650s", tag:"life",
+{id:"lt2", hist:1, g:1, title:"The first coffee houses", ru:"Первые кофейни", era:"1650s", tag:"life",
  s:["Coffee arrived in England in the middle of the seventeenth century, and the first coffee houses opened in Oxford and London in the 1650s.",
  "For the price of a cup, anyone could sit at a long table, read the newspapers and join the conversation.",
  "That is why people called them \"penny universities\".",

@@ -155,7 +155,7 @@ TTF.grammar.push(
  ex:[
   ["mc","I ___ tell you about the meeting — you forgot!",["did","do","was"],0,"Подчёркиваем прошлое: did + V."],
   ["mc","So ___ the damage that the bridge was closed.",["was serious","serious was","it was serious"],1,"So + прилагательное + be."],
-  ["gap","She ___ (want) to help, but she had no time.",["did want"],"Подчёркнутое прошлое: did want."],
+  ["gap","She ___ (want, подчеркнуть) to help, but she had no time.",["did want"],"Подчёркнутое прошлое: did want."],
   ["gap","Such ___ (be) the demand that tickets sold out in an hour.",["was"],"Such was the demand that…"],
   ["fix","He did went to the conference after all.",["He did go to the conference after all."],"After did — go."],
   ["fix","Such the fear was that nobody spoke.",["Such was the fear that nobody spoke."],"Such + be + сущ."],
@@ -229,7 +229,7 @@ TTF.grammar.push(
  ],
  traps:[["I want that you help me.","I'd like you to help me. / Could you help me?","want that — неверная конструкция"],["I ask you open the window.","Could you open the window, please?","I ask you — не вежливая просьба"],["I was wondering if you can help me.","I was wondering if you could help me.","после was wondering — could"]],
  ex:[
-  ["mc","___ you mind opening the window?",["Would","Will","Do"],0,"Would you mind + -ing."],
+  ["mc","___ you mind opening the window?",["Would","Will","Are"],0,"Would you mind + -ing."],
   ["mc","I was wondering ___ you could lend me your notes.",["that","if","what"],1,"I was wondering if …"],
   ["gap","I'd be ___ (grateful) if you could reply by Friday.",["grateful"],"I'd be grateful if …"],
   ["gap","Would it be ___ (possible) to reschedule the interview?",["possible"],"Would it be possible to…?"],
@@ -288,7 +288,7 @@ TTF.grammar.push(
   ["mc","It's high time the committee ___ a decision.",["makes","made","to make"],1,"It's time + Past."],
   ["mc","I'd rather you ___ the window.",["close","closed","to close"],1,"would rather + Past."],
   ["gap","He speaks as if he ___ (be) an expert.",["were","was"],"Нереально: were (в разговоре и was)."],
-  ["gap","It's time we ___ (go) home.",["went"],"It's time we went."],
+  ["gap","It's high time the government ___ (do) something about it.",["did"],"It's high time + Past Simple."],
   ["fix","It's time to we start the meeting.",["It's time we started the meeting.","It's time for us to start the meeting.","It's time to start the meeting."],"time + подлежащее + Past."],
   ["fix","I would rather you to tell me earlier.",["I would rather you told me earlier.","I'd rather you told me earlier.","I would rather you had told me earlier.","I'd rather you'd told me earlier."],"would rather + подлежащее + Past."],
   ["tr","Нам давно пора принять решение.",["It's high time we made a decision.","It's high time we took a decision.","It's high time we decided.","It is high time we made a decision."],"high time + Past."],

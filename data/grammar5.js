@@ -19,7 +19,7 @@ TTF.grammar.push(
   ["gap","You ___ (not / need) to bring anything — we have everything.",["don't need","do not need"],"Нет необходимости — don't need to."],
   ["gap","Candidates ___ (have to) collect 100,000 signatures to register.",["have to"],"Требование закона — have to."],
   ["gap","You should ___ (tell) me earlier — now it's too late.",["have told"],"Упрёк о прошлом — should have + V3."],
-  ["fix","You mustn't pay — the museum is free.",["You don't have to pay — the museum is free.","You don't need to pay — the museum is free."],"Не обязательно — don't have to."],
+  ["fix","You mustn't pay — the museum is free.",["You don't have to pay — the museum is free.","You don't need to pay — the museum is free.","You needn't pay — the museum is free.","You do not have to pay — the museum is free.","You do not need to pay — the museum is free."],"Не обязательно — don't have to."],
   ["fix","We must to respect the rules.",["We must respect the rules."],"После must — без to."],
   ["tr","Тебе не нужно мне платить.",["You don't need to pay me.","You don't have to pay me.","You needn't pay me."],"Нет необходимости."],
   ["tr","Вчера мне пришлось ждать врача два часа.",["Yesterday I had to wait for the doctor for two hours.","I had to wait two hours for the doctor yesterday."],"В прошлом — had to."],

@@ -115,16 +115,18 @@ function unitView(main) {
   const r = (T.S.units || {})[u.id] || {}, pct = T.unitPct(u.id), gs = T.unitGrammar(u).map(g => T.topicById[g]).filter(Boolean), cur = T.unit();
   /* no data yet: no stats row at all (no dashes); once there is some, show only the numbers that exist */
   const part = (k, n) => typeof r[k] === 'number' ? '<span class="tnum">' + n + ' ' + r[k] + '%</span>' : '';
-  const stats = (pct == null ? '' : '<b class="tnum">' + pct + '%</b>') + part('g', 'grammar') + part('w', 'words') + part('s', 'speaking');
+  const stats = (pct == null ? '' : '<b class="tnum">' + pct + '%</b>') + part('g', 'grammar') + part('w', 'words') + part('s', 'speaking') + part('t', 'task');
+  const uq = T.unitQuestion(u), tried = u.qs.filter((q, i) => T.unitTries(u.id, 'q' + (i + 1))).length, tk = u.task;
   main.innerHTML = '<div class="row headrow"><a class="lnk back" href="#progress">← progress</a><p class="kicker">unit ' + Number(T.unitNum(u)) + ' · ' + u.level.toLowerCase() + (cur && cur.id === u.id ? ' · current' : '') + '</p></div>' +
     '<h1 class="disp unit-h">' + esc(u.title) + '</h1><p class="lead2 unit-ru">' + esc(u.ru) + '</p>' +
     (stats ? '<div class="row small muted unit-stats">' + stats + '</div>' : '') +
     '<section class="usec"><p class="kicker">grammar</p><div class="row chipsrow">' + (gs.length ? gs.map(g => '<button type="button" class="btn ghost sm" data-g="' + g.id + '">' + esc(g.title) + '</button>').join('') : '<span class="muted">—</span>') + '</div></section>' +
     '<section class="usec"><p class="kicker">words · ' + u.words.length + '</p><div class="list">' + u.words.map(w => '<div class="li"><div class="tx"><div class="en"><b>' + esc(w[0]) + '</b></div><div class="ru">' + esc(w[1]) + '</div></div>' + T.sayIcon(w[0]) + '</div>').join('') + '</div></section>' +
-    '<section class="usec"><p class="kicker">speaking' + (u.speak.ielts ? ' ' + IELTS : '') + '</p><p class="prompt">' + esc(u.speak.q) + '</p><button type="button" class="btn" id="usp">speak</button></section>' +
-    '<section class="usec"><p class="kicker">task · ' + esc(u.task.type) + '</p><p class="tprompt">' + esc(u.task.prompt) + '</p></section>';
+    '<section class="usec"><p class="kicker">speaking · ' + tried + ' of ' + u.qs.length + (uq.ielts ? ' ' + IELTS : '') + '</p><p class="prompt">' + esc(uq.prompt) + '</p><button type="button" class="btn" id="usp">speak</button></section>' +
+    '<section class="usec"><p class="kicker">task · ' + (tk.type === 'write' ? 'writing' : tk.type === 'interpret' ? 'interpreting' : 'speaking') + ' · ' + (tk.words ? tk.words[0] + '–' + tk.words[1] + ' words' : T.fmtTime(tk.limit)) + '</p><p class="tprompt">' + esc(tk.prompt) + '</p><button type="button" class="btn" id="utk">' + (typeof r.t === 'number' ? 'try again' : 'do the task') + '</button></section>';
   T.$$('[data-g]', main).forEach(b => b.addEventListener('click', () => T.start('grammar', { topic: b.dataset.g })));
-  $('#usp', main).addEventListener('click', () => T.start('speak', { task: { kind: 'q', id: 'unit-' + u.id, label: 'unit ' + Number(T.unitNum(u)) + ' · speaking', prompt: u.speak.q, limit: 60, ielts: !!u.speak.ielts } }));
+  $('#usp', main).addEventListener('click', () => T.start('speak', { task: uq }));
+  $('#utk', main).addEventListener('click', () => T.startUnitTask(u));
 }
 
 function render(main) {
@@ -142,7 +144,7 @@ function render(main) {
   for (let i = 0; i < 84; i++) {
     const d = T.addDays(start, i), future = T.dayNum(d) > T.todayNum(), m = dayMin(d), act = dayActive(d);
     const lv = future ? 'f' : !act ? 0 : m < 10 ? 1 : m < 25 ? 2 : 3;
-    cells += '<i class="l' + lv + '"' + (future ? '' : ' data-tip="' + esc(fmtD(d) + ': ' + (act ? m + ' min' : 'no practice')) + '" aria-label="' + esc(fmtD(d) + ', ' + m + ' min') + '"') + '></i>';
+    cells += '<i class="l' + lv + '"' + (future ? '' : ' data-tip="' + esc(fmtD(d) + ': ' + (act ? m + ' min' : 'no practice')) + '"') + '></i>';
     if (act && !future) { const c = (T.S.days[d] || {}).c || {}; activeRows.push([fmtD(d), m + ' min', String(c.review || 0), String(c.interpret || 0), String(c.speak || 0), String(c.write || 0)]); }
   }
   const cal = document.createElement('div');

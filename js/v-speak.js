@@ -1,8 +1,8 @@
-/* Speaking: timed tasks with feedback, 4/3/2 fluency sprint, shadowing and retelling. */
+/* Speaking: timed tasks with feedback, 4/3/2 fluency sprint and echo. */
 (function () {
 'use strict';
 const T = window.TTF, esc = T.esc, $ = T.$;
-const KIND = { uni: 'University · 60 sec', q: 'Question · 45 sec', long: 'Long turn · 2 min', debate: 'Debate · 90 sec', retell: 'Retell · 2 min', sprint: '4/3/2 Sprint' };
+const KIND = { uni: 'University · 60 sec', q: 'Question · 45 sec', long: 'Long turn · 2 min', debate: 'Debate · 90 sec', sprint: '4/3/2 Sprint' };
 const PH_CATS = { uni: ['st', 'ev', 'hd', 'cn'], q: ['op', 'ev', 'bt', 'cn'], long: ['st', 'ce', 'ev', 'cn'], debate: ['ag', 'cc', 'ev', 'cn'] };
 /* everyday topics get conversational phrases: stories, reactions, conversation glue */
 const PH_G = { q: ['op', 'fi', 'ex', 'fe'], long: ['ex', 'fi', 'fe', 'cn'], debate: ['ag', 'cc', 'fi', 'cn'] };
@@ -28,9 +28,10 @@ T.speakTask = function (main, task, back) {
     '<div id="flow"></div><div class="stage r rise"><p class="prompt">' + esc(task.prompt) + '</p>' +
     (task.points ? '<p class="kicker">plan</p><ul class="points">' + task.points.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
     (task.pro ? '<div class="seg" id="side" style="margin:4px 0 14px"><button type="button" data-s="for" aria-pressed="false">for</button><button type="button" data-s="against" aria-pressed="false">against</button></div><div id="args"></div>' : '') +
-    '<div class="row" style="margin-top:14px">' + T.sayBtn(task.prompt, 'listen') + '</div></div>' +
+    (task.interpret ? '' : '<div class="row" style="margin-top:14px">' + T.sayBtn(task.prompt, 'listen') + '</div>') + '</div>' +
     '<div id="prep"></div><div id="sp"></div><div id="res"></div><div id="rep"></div>';
   $('#back', main).addEventListener('click', () => back.go());
+  const nxt = back.next || back;
   const flow = $('#flow', main), step = i => { flow.innerHTML = T.flowSteps(STEPS, i); };
   step(0);
   if (task.pro) {
@@ -71,12 +72,12 @@ T.speakTask = function (main, task, back) {
   let fin1 = false;
   async function done1() {
     if (fin1) return;
-    await sb.stop();
+    if (!await T.halt(sb)) return;
     const x = measure(sb);
     if (x.words < 3) { T.toast('Say at least a couple of sentences.'); return; }
     fin1 = true; x1 = x; T.undefer(dinfo.id); T.$$('#sp button', main).forEach(b => { b.disabled = true; }); sb.ta.readOnly = true;
     a1 = T.addAttempt({ kind: 'speak', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: x.text.slice(0, 4000), sec: x.sec, words: x.words, wpm: x.wpm, pz: x.pauses ? x.pauses.n : null, pzs: x.pauses ? Math.round(x.pauses.sec * 10) / 10 : null, side });
-    T.log('speak'); T.log('words', x.words);
+    T.log('speak'); T.log('words', x.words); if (/^unit-\w+-t$/.test(task.id)) T.log('utask'); if (task.kind === 'debate') T.log('debate');
     sample();
   }
 
@@ -85,8 +86,9 @@ T.speakTask = function (main, task, back) {
     step(2);
     const last = prev[prev.length - 1];
     res.innerHTML = '<p class="kicker" style="margin-top:22px">step 3 · sample</p>' + T.fluStats(x1, last && last.wpm ? { words: last.words, wpm: last.wpm } : null) +
-      '<section><h2 class="disp">chunks</h2><div id="chl">' + chunkList(x1.text, true) + '</div></section>' +
-      '<div id="fb"></div><div class="row" id="next" style="margin-top:22px"><button class="btn" id="again2" type="button">repeat</button><button class="btn ghost" id="other" type="button">' + esc(back.label) + '</button></div>';
+      (task.model ? '<section><h2 class="disp">sample</h2><div class="better" style="margin-top:14px">' + esc(task.model) + '</div><div class="row" style="margin-top:10px">' + T.sayBtn(task.model, 'listen') + '</div></section>' : '') +
+      (task.interpret ? '<div id="chl" hidden></div>' : '<section><h2 class="disp">chunks</h2><div id="chl">' + chunkList(x1.text, true) + '</div></section>') +
+      '<div id="fb"></div><div class="row" id="next" style="margin-top:22px"><button class="btn" id="again2" type="button">repeat</button><button class="btn ghost" id="other" type="button">' + esc(nxt.label) + '</button></div>';
     const fbHost = $('#fb', res);
     const o = { mode: 'speak', task: task.prompt + (side ? ' (the learner argues ' + side + ' the motion)' : '') + (task.ctx ? '\n' + task.ctx : ''), text: x1.text, sec: x1.sec, words: x1.words, wpm: x1.wpm };
     const opts = { label: 'Reading your answer…', hintFirst: true, holdBetter: true, onShadow: shadowModal, onResult: fb => {
@@ -98,7 +100,7 @@ T.speakTask = function (main, task, back) {
     else if (T.aiReady()) { fbHost.innerHTML = '<button class="btn" type="button">get feedback</button>'; T.$('button', fbHost).addEventListener('click', () => T.feedbackFlow(fbHost, o, opts)); }
     else fbHost.innerHTML = '<p class="small muted">' + (T.inClaude ? '' : '<a href="#ai">connect ai</a>') + '</p>';
     $('#again2', res).addEventListener('click', retry);
-    $('#other', res).addEventListener('click', () => back.go());
+    $('#other', res).addEventListener('click', () => nxt.go());
   }
 
   /* 4. the same task again, with a goal */
@@ -112,7 +114,7 @@ T.speakTask = function (main, task, back) {
     rep.scrollIntoView({ block: 'start', behavior: 'smooth' });
     $('#done2', rep).addEventListener('click', async () => {
       if (fin2) return;
-      await sb2.stop();
+      if (!await T.halt(sb2)) return;
       const x2 = measure(sb2);
       if (x2.words < 3) { T.toast('Say at least a couple of sentences.'); return; }
       fin2 = true; $('#done2', rep).disabled = true; sb2.ta.readOnly = true; T.undefer(dinfo.id);
@@ -122,12 +124,12 @@ T.speakTask = function (main, task, back) {
       const cmp = $('#cmp', rep);
       cmp.innerHTML = '<div class="rise"><p class="kicker" style="margin-top:22px">second try vs first</p><h2 class="disp">' + (goal ? 'Goal reached' : gain > 0 ? 'Pace up ' + gain + '%' : 'Done') + '</h2>' + T.fluStats(x2, x1) +
         '<div id="chl2">' + chunkList(x2.text, false) + '</div>' +
-        '<div id="fb2"></div><div class="row" style="margin-top:18px">' + (T.aiReady() ? '<button class="btn" id="fbb2" type="button">feedback on try 2</button>' : '') + '<button class="btn" id="again" type="button">same topic again</button><button class="btn ghost" id="other2" type="button">' + esc(back.label) + '</button></div></div>';
+        '<div id="fb2"></div><div class="row" style="margin-top:18px">' + (T.aiReady() ? '<button class="btn" id="fbb2" type="button">feedback on try 2</button>' : '') + '<button class="btn" id="again" type="button">same topic again</button><button class="btn ghost" id="other2" type="button">' + esc(nxt.label) + '</button></div></div>';
       if (better1) { const bh = document.createElement('section'); bh.innerHTML = '<h2 class="disp">sample</h2><div class="better" style="margin-top:14px">' + esc(better1) + '</div><div class="row" style="margin-top:10px">' + T.sayBtn(better1, 'listen') + '<button class="btn ghost sm" type="button" data-copy-better>copy</button><button class="btn ghost sm" type="button" data-shadow>read aloud</button></div>'; cmp.firstChild.insertBefore(bh, $('#fb2', cmp)); bh.addEventListener('click', e => { if (e.target.closest('[data-copy-better]')) T.copyText(better1); if (e.target.closest('[data-shadow]')) shadowModal(better1); }); }
       const fb2 = $('#fbb2', cmp);
       if (fb2) fb2.addEventListener('click', () => { fb2.remove(); T.feedbackFlow($('#fb2', cmp), { mode: 'speak', task: task.prompt, text: x2.text, sec: x2.sec, words: x2.words, wpm: x2.wpm }, { onShadow: shadowModal, onResult: fb => { a2.level = fb.level; a2.scores = fb.scores; a2.fb = fb; T.touch('attempts', a2.id); } }); });
       $('#again', cmp).addEventListener('click', () => { T.speakTask(main, task, back); window.scrollTo(0, 0); });
-      $('#other2', cmp).addEventListener('click', () => back.go());
+      $('#other2', cmp).addEventListener('click', () => nxt.go());
     });
   }
 };
@@ -177,7 +179,7 @@ function sprintRun(main, topic, short, back) {
     $('#bk', rd).addEventListener('click', () => back.go());
     $('#fbb', rd).addEventListener('click', e => {
       e.target.remove();
-      T.feedbackFlow($('#fb', rd), { mode: 'speak', task: topic.prompt, text: last.text, sec: last.sec, words: last.words, wpm: last.wpm }, { onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); const sv = Object.keys(fb.scores || {}).map(k => fb.scores[k]).filter(v => typeof v === 'number'); if (sv.length) { const v = sv.reduce((x, y) => x + y, 0) / sv.length * 10; T.setResult(t.id, v); $('#res', body).insertAdjacentHTML('beforebegin', '<div class="row" style="margin:14px 0 0"><span class="muted">retell</span>' + T.pctHTML(v) + '</div>'); } }, onShadow: shadowModal });
+      T.feedbackFlow($('#fb', rd), { mode: 'speak', task: topic.prompt, text: last.text, sec: last.sec, words: last.words, wpm: last.wpm }, { onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); }, onShadow: shadowModal });
     });
   }
 }
@@ -192,7 +194,7 @@ const UNI = [
   ['u4', 'explain', 'Explain to a first-year student in one minute what the "security dilemma" is.', ['a simple definition', 'one historical example', 'why it still matters']],
   ['u5', 'explain', 'Explain in one minute the difference between a state and a nation.', ['what a state is', 'what a nation is', 'an example where they do not match']],
   ['u6', 'explain', 'Explain in one minute what "soft power" means and give an example.', ['a definition in your own words', 'where the idea comes from', 'one country and how it uses it']],
-  ['u7', 'sum', 'Summarise the main argument of the last article or text you read, in 60 seconds.', ['the author and the topic', 'the main claim', 'two pieces of evidence', 'your own view']],
+  ['u7', 'sum', 'Sum up in one minute the arguments for and against giving the vote to 16-year-olds.', ['where 16-year-olds already vote', 'two arguments for', 'two arguments against', 'your conclusion']],
   ['u8', 'sum', 'Summarise in one minute the arguments for and against compulsory voting.', ['what compulsory voting is', 'two arguments for', 'two arguments against', 'your conclusion']],
   ['u9', 'qa', 'After your talk on EU enlargement someone asks: "Isn\'t enlargement making the EU less effective?" Answer the question.', ['thank them and restate the question', 'your answer with one reason', 'admit one limit', 'finish with your main point']],
   ['u10', 'qa', 'After your presentation someone asks: "Why should we trust opinion polls at all?" Answer as the speaker.', ['restate the question', 'when polls are reliable', 'when they fail', 'your conclusion']]
@@ -276,6 +278,11 @@ function speakHome(main, tab, st) {
 T.views.speak = {
   render(main) {
     const it = T.takeIntent();
+    /* a question of the unit: the next one follows without the list */
+    if (it.task && it.task.unit && T.unitById(it.task.unit)) {
+      const back = { label: 'another topic', go: () => speakHome(main, 'q'), next: { label: 'next question', go: () => { T.speakTask(main, T.unitQuestion(T.unitById(it.task.unit)), back); window.scrollTo(0, 0); } } };
+      return T.speakTask(main, it.task, back);
+    }
     if (it.task && it.task.prompt) return T.speakTask(main, it.task, { label: 'another topic', go: () => speakHome(main, ['q', 'long', 'debate', 'uni'].indexOf(it.task.kind) >= 0 ? it.task.kind : 'q') });
     if (it.uni) { const x = UNI.find(u => u[0] === it.uni) || UNI[T.todayNum() % UNI.length]; return T.speakTask(main, uniTask(x), { label: 'another topic', go: () => speakHome(main, 'uni') }); }
     if (it.sprint && it.sprint.prompt) return sprintRun(main, it.sprint, it.short !== false, { label: 'another topic', go: () => speakHome(main, 'sprint') });
@@ -290,96 +297,8 @@ T.views.speak = {
   }
 };
 
-/* ================= Shadowing ================= */
-function shadowHome(main, o) {
-  main = T.root(main); o = o || {};
-  const done = {}; Object.values(T.S.days).forEach(d => { (d.texts || []).forEach(id => { done[id] = 1; }); });
-  const dom = T.set().domain || '', list = T.byDomain(T.modernTexts(), dom);
-  const first = o.pick ? null : (T.textById[T.pickText()] || list[0] || null);
-  const sh = T.setupShell(main, { title: 'shadowing', line: T.domName(dom) + (first ? ' · ' + first.title.toLowerCase() : ' · pick a text'), open: !!o.pick || !!o.open, onToggle: v => { o.open = v; },
-    body: '<p class="kicker">topics</p><div id="domh">' + T.domainSeg() + '</div><p class="kicker">texts</p><div class="list" id="texts">' + list.map((t, i) => '<button type="button" class="li tile" data-i="' + i + '"><span class="tx"><b>' + esc(t.title) + '</b> <span class="small muted">' + esc(t.era) + '</span><br><span class="small muted">' + esc(t.ru) + '</span></span>' +
-      (T.getResult(t.id) != null ? T.pctHTML(T.getResult(t.id)) : done[t.id] ? '<span class="tag o">done</span>' : '') + '</button>').join('') + '</div>' });
-  T.onDomain($('#domh', main), () => shadowHome(main, { open: true }));
-  $('#texts', main).addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; sh.setOpen(false); sh.setLine(T.domName(dom) + ' · ' + list[+b.dataset.i].title.toLowerCase()); shadowText(sh.host, list[+b.dataset.i]); window.scrollTo(0, 0); });
-  if (first) shadowText(sh.host, first);
-}
 function markText(id) { const d = T.day(); d.texts = d.texts || []; if (d.texts.indexOf(id) < 0) { d.texts.push(id); T.log('shadow'); } }
-
-function shadowText(main, t, mode) {
-  mode = mode || 'sh';
-  const back = { label: t.title, go: () => shadowText(main, t, 'qs') };
-  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← all texts</button><p class="kicker">shadowing · ' + esc(t.era) + '</p></div>' +
-    T.hero({ title: esc(t.title) }) + '<p class="muted small">' + esc(t.ru) + '</p>' +
-    '<div class="tabs" role="tablist">' + [['sh', 'Shadowing'], ['rt', 'Retell'], ['qs', 'Discuss']].map(x => '<button role="tab" data-m="' + x[0] + '" aria-selected="' + (x[0] === mode) + '">' + x[1] + '</button>').join('') + '</div><div id="body"></div>';
-  $('#back', main).addEventListener('click', () => { T.stopSpeak(); T.dictStop(); shadowHome(T.root(main), { pick: true }); window.scrollTo(0, 0); });
-  main.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) shadowText(main, t, b.dataset.m); });
-  const body = $('#body', main);
-  if (mode === 'sh') {
-    let rate = 1; const tried = new Set(), scs = {}; let hide = true, saved = false;
-    body.innerHTML = '<div class="row" style="margin-bottom:12px"><button class="btn" id="all" type="button">' + T.icon.play + ' play all</button><div class="seg" id="rate">' + [0.8, 0.9, 1].map(r => '<button type="button" data-r="' + r + '" aria-pressed="' + (r === rate) + '">' + r + '×</button>').join('') + '</div><button class="btn ghost sm" id="stop" type="button">' + T.icon.stop.replace('viewBox', 'width="16" height="16" viewBox') + ' stop</button></div>' +
-      '<div class="row" style="margin-bottom:6px"><div class="seg" id="vis"><button type="button" data-v="hide" aria-pressed="true">text hidden</button><button type="button" data-v="show" aria-pressed="false">show text</button></div>' + T.deferBtn('listen') + T.deferBtn('speak') + '</div>' +
-      '<p class="small muted" id="stg" style="margin:0 0 10px"></p>' +
-      '<div id="sents">' + t.s.map((s, i) => '<div class="sent" data-i="' + i + '"><p class="en" data-en style="margin:0 0 8px" hidden>' + esc(s) + '</p><div class="row"><button class="btn ghost sm" type="button" data-play="' + i + '" aria-label="listen">' + T.icon.play + '</button><button class="btn sm" type="button" data-try="' + i + '">repeat</button><span class="small muted" data-sc="' + i + '"></span></div><div data-host="' + i + '"></div></div>').join('') + '</div>';
-    $('#rate', body).addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; rate = +b.dataset.r; T.$$('#rate button', body).forEach(x => x.setAttribute('aria-pressed', x === b)); });
-    const stg = $('#stg', body);
-    const stage = () => { stg.textContent = hide ? '1 listen with the text hidden, 2 mumble along quietly, then 3 show the text and shadow, 4 hide it and shadow again.' : 'Now shadow with the text. Then hide it and shadow once more.'; };
-    stage();
-    $('#vis', body).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; hide = b.dataset.v === 'hide'; T.$$('#vis button', body).forEach(x => x.setAttribute('aria-pressed', x === b)); T.$$('[data-en]', body).forEach(x => { x.hidden = hide; }); stage(); });
-    $('#all', body).addEventListener('click', () => T.speak(t.s.join(' '), { rate }));
-    $('#stop', body).addEventListener('click', () => T.stopSpeak());
-    const dsh = { id: 'shadow:' + t.id, view: 'shadow', ref: { text: t.id, mode: 'sh' }, title: 'Shadowing: ' + t.title, then: () => { shadowHome(T.root(main)); window.scrollTo(0, 0); } };
-    T.deferBind(body, 'listen', dsh); T.deferBind(body, 'speak', dsh);
-    let open = -1, box = null;
-    body.addEventListener('click', async e => {
-      const p = e.target.closest('[data-play]'); if (p) { T.speak(t.s[+p.dataset.play], { rate }); return; }
-      const tr = e.target.closest('[data-try]'); if (tr) { openTry(+tr.dataset.try); return; }
-      const ck = e.target.closest('[data-check]'); if (ck) check();
-    });
-    function openTry(i) {
-      if (box) box.stop();
-      T.$$('.sent', body).forEach(s => s.classList.toggle('cur', +s.dataset.i === i));
-      T.$$('[data-host]', body).forEach(h => { h.innerHTML = ''; });
-      open = i; const host = $('[data-host="' + i + '"]', body);
-      box = T.answerBox(host, { placeholder: 'say it aloud', onEnter: check, autofocus: false });
-      const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '8px'; r.innerHTML = '<button class="btn sm" type="button" data-check>compare</button><div data-out style="flex-basis:100%"></div>'; host.appendChild(r);
-      T.speak(t.s[i], { rate });
-    }
-    async function check() {
-      if (open < 0 || !box) return; await box.stop();
-      const text = box.text; if (!text) { box.focus(); return; }
-      const sc = Math.round(T.similarity(text, t.s[open]) * 100), out = $('[data-host="' + open + '"] [data-out]', body);
-      out.innerHTML = '<div class="verdict ' + (sc >= 90 ? 'good">✓ ' : sc >= 70 ? 'mid">≈ ' : 'bad">') + sc + '% match</div><p class="answer">' + T.diffHTML(text, t.s[open]) + '</p>';
-      $('[data-sc="' + open + '"]', body).textContent = sc + '%';
-      tried.add(open); scs[open] = sc;
-      if (tried.size >= Math.min(4, t.s.length)) { markText(t.id); T.undefer('shadow:' + t.id); if (!saved) { saved = true; const v = Object.keys(scs).map(k => scs[k]); T.setResult(t.id, v.reduce((a, c) => a + c, 0) / v.length); } }
-      const next = open + 1;
-      if (next < t.s.length) { const b = document.createElement('button'); b.className = 'btn sm'; b.type = 'button'; b.textContent = 'next'; b.addEventListener('click', () => openTry(next)); out.appendChild(b); }
-      else { const b = document.createElement('button'); b.className = 'btn sm'; b.type = 'button'; b.textContent = 'go to retell'; b.addEventListener('click', () => shadowText(main, t, 'rt')); out.appendChild(b); }
-    }
-  } else if (mode === 'rt') {
-    body.innerHTML = '<p class="kicker">key words</p><div class="chips" style="margin-bottom:14px">' + t.keys.map(k => '<span class="tag o" style="font-size:var(--fs-1)">' + esc(k) + '</span>').join('') + '</div>' +
-      '<div class="stage"><div id="sb"></div><div class="row" style="margin-top:14px"><button class="btn" id="done" type="button">done, feedback</button><button class="btn ghost" id="peek" type="button">peek at text</button></div><p class="answer" id="orig" hidden style="margin-top:12px"></p></div><div id="res"></div>';
-    const sb = T.speakBox($('#sb', body), { limit: 120, big: true, defer: { id: 'retell:' + t.id, view: 'shadow', ref: { text: t.id, mode: 'rt' }, title: 'Retell: ' + t.title, then: () => { shadowHome(T.root(main)); window.scrollTo(0, 0); } } });
-    $('#peek', body).addEventListener('click', () => { const o = $('#orig', body); o.hidden = !o.hidden; o.textContent = t.s.join(' '); });
-    let fin = false;
-    $('#done', body).addEventListener('click', async () => {
-      if (fin) return; await sb.stop();
-      const text = sb.text, sec = Math.max(1, sb.seconds), words = T.words(text), wpm = sec >= 10 ? Math.round(words / (sec / 60)) : null;
-      if (words < 3) { T.toast('Say at least a couple of sentences.'); return; }
-      fin = true;
-      const a = T.addAttempt({ kind: 'speak', sub: 'retell', task: t.id, title: 'Retell: ' + t.title, text: text.slice(0, 4000), sec, words, wpm });
-      T.log('speak'); T.log('words', words); markText(t.id); T.undefer('retell:' + t.id);
-      T.feedbackFlow($('#res', body), { mode: 'speak', task: 'Retell the text "' + t.title + '" in your own words, using the key words: ' + t.keys.join(', ') + '. Check the content too. The original text: ' + t.s.join(' '), text, sec, words, wpm }, { onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); const sv = Object.keys(fb.scores || {}).map(k => fb.scores[k]).filter(v => typeof v === 'number'); if (sv.length) { const v = sv.reduce((x, y) => x + y, 0) / sv.length * 10; T.setResult(t.id, v); $('#res', body).insertAdjacentHTML('beforebegin', '<div class="row" style="margin:14px 0 0"><span class="muted">retell</span>' + T.pctHTML(v) + '</div>'); } }, onShadow: shadowModal });
-    });
-  } else {
-    body.innerHTML = '<div class="list">' + t.qs.map((q, i) => '<button type="button" class="li tile" data-q="' + i + '" style="background:none;border-bottom:1px solid var(--line)"><span class="tx en">' + esc(q) + '</span><span class="tag r">60 sec</span></button>').join('') + '</div>';
-    body.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) T.speakTask(main, { kind: 'q', id: t.id + '-q' + b.dataset.q, label: 'Discuss · ' + t.title, prompt: t.qs[+b.dataset.q], limit: 60, ctx: 'Context: the learner has just studied a short text about ' + t.title + '.' }, back); });
-  }
-}
 /* ================= Echo: listen and repeat, one sentence at a time ================= */
-const ECHO_FUNC = /^(the|a|an|and|or|but|of|in|on|at|to|for|from|by|with|is|are|was|were|be|been|it|its|that|this|these|those|as|not|have|has|had|will|would|can|could|they|their|there|which|who|than|then|also)$/i;
-/* the hint for the recogniser: the harder words of the sentence, not the whole sentence (a full sentence would make Whisper "hear" it even when it was said wrong) */
-const echoHint = s => { const w = (String(s).match(/[A-Za-z][A-Za-z'’-]{3,}/g) || []).filter(x => !ECHO_FUNC.test(x)); return w.length ? 'Vocabulary: ' + w.join(', ') + '.' : ''; };
 async function echoSource(intent) {
   /* today's article first; if there is none (offline), the modern short texts */
   try {
@@ -396,16 +315,16 @@ function echoView(main, intent) {
   $('#hd', main).innerHTML = T.hero({ title: 'echo' });
   const box = $('#echo', main);
   echoSource(intent).then(src => {
-    if (!main.isConnected) return;
+    if (!box.isConnected) return;
     if (!src) { box.innerHTML = '<div class="note r">No text to repeat yet.</div>'; return; }
     let i = 0; const scs = []; let logged = false;
     const can = T.canDictate && T.canDictate();
     function show() {
       const s = src.s[i];
-      if (T.speech && T.speech.setHint) T.speech.setHint(echoHint(s));
+      if (T.speech && T.speech.setHint) T.speech.setHint(false); /* no hint: it could make the recogniser hear a word that was said wrong */
       box.innerHTML = '<p class="small muted echo-help">Послушай фразу и повтори её вслух. Потом смотри на процент.</p>' +
         '<p class="kicker echo-n">' + (i + 1) + ' / ' + src.s.length + ' · ' + esc(src.title.toLowerCase()) + '</p>' +
-        '<p class="disp echo-s" lang="en">' + esc(s) + '</p>' +
+        '<p class="prompt echo-s" lang="en">' + esc(s) + '</p>' +
         '<div class="row echo-act"><button type="button" class="btn red big" id="ls">' + T.icon.play + ' listen</button>' +
         (can ? '<button type="button" class="btn big" id="rp">' + T.icon.mic + ' repeat</button>' : '') + '</div>' +
         '<p class="hint st" id="st" role="status"></p><div id="res"></div>';
@@ -419,11 +338,11 @@ function echoView(main, intent) {
           const on = sv === 'listening' || sv === 'starting';
           rp.innerHTML = (on ? T.icon.stop + ' stop' : T.icon.mic + ' repeat'); rp.classList.toggle('on', on);
           st.textContent = sv === 'starting' ? 'Starting the microphone…' : sv === 'listening' ? 'Speak. Tap stop when done.' : sv === 'finishing' ? 'Processing…' : '';
-          if (sv === 'idle') { if (reason && T.sttError && !/switched/.test(reason)) st.textContent = T.sttError(reason); if (text.trim()) done(text.trim()); }
+          if (sv === 'idle') { if (reason && T.sttError && !/switched/.test(reason)) st.textContent = T.sttError(reason); if (text.trim()) done(text.trim()); else if (asked && !finished) { if (!st.textContent) st.textContent = 'Nothing was heard. Try again or go on.'; const kept = T.dictKept(target); res.innerHTML = '<div class="row">' + (kept ? '<button type="button" class="btn" data-rerun>try again</button>' : '') + nextBtn() + '</div>'; if (kept) $('[data-rerun]', res).addEventListener('click', () => T.dictRetry(target)); bindNext(); } }
         },
         error(c) { st.textContent = T.sttError ? T.sttError(c) : 'Could not start the microphone.'; }
       };
-      let text = '', finished = false;
+      let text = '', finished = false, asked = false; /* asked = the learner has tapped repeat at least once */
       function done(t) {
         if (finished) return; finished = true;
         const sc = Math.round(T.similarity(t, s) * 100); scs[i] = sc;
@@ -434,7 +353,7 @@ function echoView(main, intent) {
         if (n >= 3 && !logged) { logged = true; T.log('shadow'); markText(src.id); }
         if (n >= 3) T.setResult(src.id, scs.filter(x => x != null).reduce((a, c) => a + c, 0) / n);
       }
-      rp.addEventListener('click', () => { text = ''; finished = false; T.dictToggle(target); });
+      rp.addEventListener('click', () => { if (!T.dictActiveFor(target)) { text = ''; finished = false; asked = true; } T.dictToggle(target); });
     }
     const nextBtn = () => '<button type="button" class="btn" id="nx">' + (i + 1 < src.s.length ? 'next' : 'finish') + '</button>';
     function bindNext() {
@@ -453,8 +372,6 @@ function echoView(main, intent) {
 T.views.shadow = {
   render(main) {
     const it = T.takeIntent();
-    /* old deferred items open the retell / discuss tabs of a text */
-    if (it.text && (it.mode === 'rt' || it.mode === 'qs')) { const t = T.textById[it.text]; if (t) return shadowText(main, t, it.mode); }
     echoView(main, it);
   },
   leave() { T.stopSpeak(); T.dictStop(); if (T.speech && T.speech.setHint) T.speech.setHint(''); }

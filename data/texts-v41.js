@@ -4,7 +4,7 @@
 window.TTF = window.TTF || {};
 TTF.texts = TTF.texts || [];
 TTF.texts.push(
-{id:"v41t1", title:"The Commonwealth and the spread of English", ru:"Содружество наций и распространение английского", era:"Commonwealth", tag:"dip",
+{id:"v41t1", hist:1, title:"The Commonwealth and the spread of English", ru:"Содружество наций и распространение английского", era:"Commonwealth", tag:"dip",
  s:["The Commonwealth of Nations is a voluntary association of 56 countries, and most of them were once part of the British Empire.",
  "Its modern form dates from the London Declaration of 1949, when India chose to remain a member even though it became a republic.",
  "Today the members range from huge states such as India to tiny island nations in the Pacific and the Caribbean.",

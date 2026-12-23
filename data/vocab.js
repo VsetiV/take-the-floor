@@ -62,7 +62,7 @@ TTF.vocab = [
 ['sec2','sec','nuclear deterrence','ядерное сдерживание','Nuclear deterrence prevented a direct war between the superpowers.'],
 ['sec3','sec','an arms race','гонка вооружений','The arms race drained the Soviet economy.'],
 ['sec4','sec','to wage war','вести войну','Few states can wage war on two fronts.'],
-['sec5','sec','a proxy war','опосредованная война («чужими руками»)','Angola became a proxy war during the Cold War.'],
+['sec5','sec','a proxy war','опосредованная война («чужими руками»)','Angola became the scene of a proxy war during the Cold War.'],
 ['sec6','sec','a military alliance','военный союз','NATO is a military alliance founded in 1949.'],
 ['sec7','sec','the security dilemma','дилемма безопасности','The security dilemma explains why arms races begin.'],
 ['sec8','sec','to annex territory','аннексировать территорию','The empire annexed part of its neighbour\'s territory.'],

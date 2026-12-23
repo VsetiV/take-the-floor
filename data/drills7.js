@@ -12,8 +12,8 @@ TTF.drills.push(
 ["gap","Spain → Spanish → a ___ (человек)","Spaniard","a Spaniard."],
 ["gap","Turkey → Turkish → a ___ (человек)","Turk","a Turk."],
 ["gap","Britain → British → a ___ (человек)","Briton|Brit","a Briton; Brit — разговорное."],
-["gap","The ___ drive on the left. (весь народ)","British","the British."],
-["gap","The ___ have four national languages. (Switzerland)","Swiss","the Swiss."],
+["gap","The ___ are famous for their cheese and wine. (France)","French","the French: весь народ."],
+["gap","The ___ cycle everywhere. (the Netherlands)","Dutch","the Dutch."],
 ["gap","The ___ love cycling. (the Netherlands)","Dutch","the Dutch."],
 ["gap","Two ___ students asked questions. (China)","Chinese","Chinese — без -s."],
 ["gap","Three ___ joined the group. (Iraq)","Iraqis","an Iraqi, two Iraqis."],
@@ -44,7 +44,7 @@ TTF.drills.push(
 ["mc","The ___ was slow. (democratise)","democratisation|democratic|democrat",0,"существительное на -isation."],
 ["mc","He is a respected ___.","politician|politics|politic",0,"человек: politician."],
 ["mc","We need ___ growth. (экономический)","economic|economical|economy",0,"economic — экономический."],
-["mc","Where is the stress in 'politician'?","politiCIAN|POLitician|poLITician",0,"перед -ian: politiCIAN."],
+["mc","Where is the stress in 'politician'?","poliTIcian|POlitician|poLItician",0,"Слог перед -cian: poliTIcian."],
 ["mc","Where is the stress in 'democratic'?","democRATic|DEmocratic|deMOcratic",0,"перед -ic: democRATic."]
 ]},
 
@@ -72,8 +72,8 @@ TTF.drills.push(
 
 {id:"g11d4", title:"Headlinese", ru:"как читать газетные заголовки", color:"red", topics:["g11head"], ins:"Прочитайте заголовок и выберите смысл", items:[
 ["mc","'PM to visit Beijing' means the PM ___.","will visit Beijing|visited Beijing|has visited Beijing",0,"to + глагол — будущее."],
-["mc","'Talks fail' means the talks ___.","have failed|will fail|are failing",0,"Present Simple — недавнее событие."],
-["mc","'Ten held after protest' means ten people ___.","have been detained|held a protest|will be held",0,"held — задержаны, без be."],
+["mc","'Prices rise again' means prices ___.","have risen|will rise|used to rise",0,"Present Simple в заголовке — недавнее событие."],
+["mc","'Five rescued from boat' means five people ___.","have been rescued|have rescued a boat|will be rescued",0,"rescued — спасены, без be."],
 ["mc","'Prices rising' means prices ___.","are rising|rose|will rise",0,"-ing — продолжающееся действие."],
 ["mc","'Minister quits' means the minister has ___.","resigned|stopped talking|lost",0,"quit — уйти в отставку."],
 ["mc","'Budget row' means ___ about the budget.","an argument|a row of seats|a vote",0,"row — спор."],
@@ -85,15 +85,15 @@ TTF.drills.push(
 ["gap","'Government to ___ tax' (отменить; короткое слово из заголовков)","axe|scrap","axe, scrap."],
 ["gap","'Minister to ___' (уйти в отставку; короткое слово)","quit|resign","quit, resign."],
 ["gap","'MPs back ___ into lobbying' (расследование; короткое слово)","probe|inquiry","probe, inquiry."],
-["tx","Headline: Minister quits over scandal","The minister has quit over a scandal.|The minister has resigned over a scandal.|The minister quit over a scandal.|The minister resigned over a scandal.|The minister has quit over the scandal.|The minister has resigned over the scandal.|The minister quit over the scandal.|The minister resigned over the scandal.","Артикли и время возвращаем.","Напишите заголовок полным предложением"],
-["tx","Headline: Parliament to vote on budget","Parliament will vote on the budget.|The parliament will vote on the budget.|Parliament is to vote on the budget.|Parliament is going to vote on the budget.","to + глагол — will.","Напишите заголовок полным предложением"],
-["tx","Headline: Two arrested after clashes","Two people have been arrested after clashes.|Two people were arrested after clashes.|Two men have been arrested after clashes.|Two people have been arrested after the clashes.|Two people were arrested after the clashes.","Страдательный залог без be.","Напишите заголовок полным предложением"],
+["tx","Headline: Mayor apologises for delays","The mayor has apologised for the delays.|The mayor has apologized for the delays.|The mayor has apologised for delays.|The mayor has apologized for delays.|The mayor apologised for the delays.|The mayor apologized for the delays.|A mayor has apologised for the delays.|A mayor has apologized for the delays.","Артикли и время возвращаем.","Напишите заголовок полным предложением"],
+["tx","Headline: President to visit India","The president will visit India.|The president is to visit India.|The president is going to visit India.|The president is visiting India.","to + глагол — will.","Напишите заголовок полным предложением"],
+["tx","Headline: Three injured in train crash","Three people have been injured in a train crash.|Three people were injured in a train crash.|Three people have been injured in the train crash.|Three people were injured in the train crash.","Страдательный залог без be.","Напишите заголовок полным предложением"],
 ["tx","Headline: Prices rising, wages flat","Prices are rising, and wages are flat.|Prices are rising and wages are flat.|Prices are rising but wages are flat.|Prices are rising, but wages are flat.|Prices are rising while wages are flat.|Prices are rising, while wages are flat.","-ing → are + -ing.","Напишите заголовок полным предложением"],
 ["tx","Headline: Law passed despite protests","The law has been passed despite protests.|The law was passed despite protests.|The law has been passed despite the protests.|The law was passed despite the protests.","Причастие без be.","Напишите заголовок полным предложением"]
 ]},
 
 {id:"g11d5", title:"Collocations of political verbs", ru:"impose sanctions, adopt a resolution, hold an election, ratify a treaty, break off talks", color:"blue", topics:["g11col"], ins:"Вставьте нужный глагол", items:[
-["gap","The EU decided to ___ sanctions on the regime.","impose","impose sanctions on."],
+["gap","Both countries agreed to ___ the sanctions. (снять)","lift|remove","lift sanctions; наложить — impose sanctions."],
 ["gap","The US agreed to ___ sanctions on oil. (снять)","lift","lift sanctions."],
 ["gap","Sanctions were ___ after the deal. (смягчены)","eased","ease sanctions."],
 ["gap","Britain ___ a resolution on the ceasefire. (внесла на обсуждение)","tabled|submitted|introduced|proposed","table a resolution."],
@@ -103,10 +103,10 @@ TTF.drills.push(
 ["gap","The prime minister ___ a snap election. (назначил)","called|announced","call an election."],
 ["gap","Observers said the election was ___.","rigged","rigged."],
 ["gap","She ___ the election with 54 per cent. (выиграла)","won","win an election."],
-["gap","Both leaders ___ the treaty in Geneva. (подписали)","signed","sign."],
+["gap","The document was ___ by all five states. (подписан)","signed","sign a document: в пассиве was signed."],
 ["gap","The Senate ___ the treaty. (ратифицировал)","ratified","ratify."],
 ["gap","The country ___ the treaty by testing a new missile. (нарушила)","violated|breached|broke","violate / breach / break."],
-["gap","The treaty came ___ force in 2024.","into","come into force."],
+["gap","The new rules will come ___ effect in May.","into","come into effect."],
 ["gap","The two leaders ___ talks for three hours. (вели)","held","hold talks."],
 ["gap","The delegation ___ off talks after the incident. (прервала)","broke","break off talks."],
 ["gap","The negotiators ___ an agreement on Friday. (достигли)","reached","reach an agreement."],
@@ -117,10 +117,10 @@ TTF.drills.push(
 
 {id:"g11d6", title:"Phrasal verbs with look", ru:"look into, look up to, look forward to, look back on", color:"yellow", topics:["g11look"], ins:"Вставьте частицу или выберите глагол", items:[
 ["gap","The committee will look ___ the allegations. (изучит)","into","look into."],
-["gap","The police are looking ___ the case. (расследуют)","into","look into."],
+["gap","A commission will look ___ the causes of the crash. (изучит)","into","look into."],
 ["gap","Students look ___ to their professor. (уважают)","up","look up to."],
 ["gap","He never looked ___ on his colleagues. (свысока)","down","look down on."],
-["gap","I'm looking forward ___ your reply.","to","look forward to."],
+["gap","We are all looking forward ___ the holidays.","to","look forward to."],
 ["gap","We look forward to ___ with you. (work)","working","look forward to + -ing."],
 ["gap","She is looking forward to ___ her family. (see)","seeing","look forward to + -ing."],
 ["gap","He looked back ___ his career with pride.","on|at","look back on / at."],

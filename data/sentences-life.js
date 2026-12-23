@@ -85,5 +85,20 @@ TTF.sentences.push(
 ["sl81","it","Трудно учить язык без практики.","It's hard to learn a language without practice.|It is difficult to learn a language without practice.","g"],
 ["sl82","it","До центра далеко?","Is it far to the centre?|Is it a long way to the city centre?","g"],
 ["sl83","it","Было приятно с тобой поговорить.","It was nice talking to you.|It was nice to talk to you.","g"],
-["sl84","it","Нет смысла ждать.","There's no point waiting.|There is no point in waiting.|It's no use waiting.","g"]
+["sl84","it","Нет смысла ждать.","There's no point waiting.|There is no point in waiting.|It's no use waiting.","g"],
+["xg12psc1","g12psc","Я читал, когда он позвонил.","I was reading when he called.|I was reading when he phoned.|I was reading when he rang.","g"],
+["xg12psc2","g12psc","Пока мы ждали автобус, пошёл дождь.","While we were waiting for the bus, it started to rain.|While we were waiting for the bus, it began to rain.|While we were waiting for the bus, it started raining.|It started to rain while we were waiting for the bus.","g"],
+["xg12psc3","g12psc","Что ты делал вчера в восемь вечера?","What were you doing at eight yesterday evening?|What were you doing yesterday at eight in the evening?|What were you doing at 8 p.m. yesterday?|What were you doing at eight last night?","g"],
+["xg12psc4","g12psc","Она открыла дверь и увидела соседа.","She opened the door and saw her neighbour.|She opened the door and saw a neighbour.|She opened the door and saw the neighbour.|She opened the door and saw her neighbor.","g"],
+["xg12psc5","g12psc","Я не слушал, поэтому ничего не понял.","I wasn't listening, so I didn't understand anything.|I wasn't listening, so I understood nothing.|I was not listening, so I did not understand anything.","g"],
+["xg12cond11","g12cond1","Если пойдёт дождь, мы останемся дома.","If it rains, we'll stay at home.|If it rains, we will stay at home.|If it rains, we'll stay home.|We'll stay at home if it rains.","g"],
+["xg12cond12","g12cond1","Я позвоню тебе, когда приеду.","I'll call you when I arrive.|I'll call you when I get there.|I will call you when I arrive.|When I arrive, I'll call you.|I'll phone you when I arrive.","g"],
+["xg12cond13","g12cond1","Если воду нагреть до ста градусов, она кипит.","If you heat water to a hundred degrees, it boils.|If you heat water to 100 degrees, it boils.|Water boils if you heat it to a hundred degrees.|When you heat water to a hundred degrees, it boils.","g"],
+["xg12cond14","g12cond1","Если не поторопишься, опоздаешь на поезд.","If you don't hurry, you'll miss the train.|Unless you hurry, you'll miss the train.|You'll miss the train if you don't hurry.|You'll miss the train unless you hurry.|If you don't hurry up, you'll miss the train.","g"],
+["xg12cond15","g12cond1","Возьми зонт на случай, если пойдёт дождь.","Take an umbrella in case it rains.|Take your umbrella in case it rains.","g"],
+["xg12dir1","g12dir","Идите прямо и поверните направо у банка.","Go straight ahead and turn right at the bank.|Go straight on and turn right at the bank.|Go straight and turn right at the bank.|Walk straight ahead and turn right at the bank.","g"],
+["xg12dir2","g12dir","Он вышел из метро и перешёл улицу.","He came out of the metro and crossed the street.|He got out of the metro and crossed the street.|He came out of the metro and crossed the road.|He left the metro and crossed the street.|He walked out of the metro and crossed the street.","g"],
+["xg12dir3","g12dir","Мы прошли мимо школы и вошли в парк.","We walked past the school and went into the park.|We went past the school and into the park.|We walked past the school and entered the park.|We passed the school and went into the park.|We walked past the school into the park.","g"],
+["xg12dir4","g12dir","Как мне добраться до вокзала?","How do I get to the station?|How can I get to the station?|How do I get to the railway station?|How can I get to the train station?|How do I get to the train station?","g"],
+["xg12dir5","g12dir","Сойдите с автобуса на третьей остановке.","Get off the bus at the third stop.|Get off at the third stop.","g"]
 );

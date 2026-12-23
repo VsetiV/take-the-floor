@@ -33,6 +33,12 @@ $RX = [Text.RegularExpressions.RegexOptions]'IgnoreCase, Singleline'
 $Utf8 = New-Object Text.UTF8Encoding $false
 
 $Feeds = @(
+  @{ src = 'tc'; tag = 'World affairs';       url = 'https://theconversation.com/topics/international-relations-1577/articles.atom' },
+  @{ src = 'tc'; tag = 'Global politics';     url = 'https://theconversation.com/topics/global-politics-519/articles.atom' },
+  @{ src = 'tc'; tag = 'Foreign policy';      url = 'https://theconversation.com/topics/foreign-policy-266/articles.atom' },
+  @{ src = 'tc'; tag = 'United Nations';      url = 'https://theconversation.com/topics/united-nations-169016/articles.atom' },
+  @{ src = 'tc'; tag = 'Inequality';          url = 'https://theconversation.com/topics/inequality-829/articles.atom' },
+  @{ src = 'tc'; tag = 'Climate summits';     url = 'https://theconversation.com/topics/un-climate-change-conference-43768/articles.atom' },
   @{ src = 'tc'; tag = 'UK politics';        url = 'https://theconversation.com/uk/politics/articles.atom' },
   @{ src = 'tc'; tag = 'US politics';        url = 'https://theconversation.com/us/politics/articles.atom' },
   @{ src = 'tc'; tag = 'Diplomacy';          url = 'https://theconversation.com/topics/diplomacy-79/articles.atom' },
@@ -236,11 +242,20 @@ foreach ($f in $Feeds) {
   } catch { Write-Warning ("{0}: {1}" -f $f.tag, $_.Exception.Message) }
 }
 $seen = @{}
-$fresh = @($cands | Where-Object { $_ -and -not $known.Contains($_.id) -and $_.words -ge 450 -and $_.words -le 1700 -and -not $seen.ContainsKey($_.id) -and ($seen[$_.id] = 1) })
+$fresh = @($cands | Where-Object { $_ -and -not $known.Contains($_.id) -and $_.words -ge 450 -and $_.words -le 1400 -and -not $seen.ContainsKey($_.id) -and ($seen[$_.id] = 1) })
 $todayNum = [DateTime]::ParseExact($Today, 'yyyy-MM-dd', $null)
+# World politics and society first; sport, celebrities and one town's or province's news last. The same idea as T.worldTopic in js/v-texts.js.
+$TopicUp = '\b(UN|EU|NATO|BRICS|G7|G20|IMF|WTO|COP\d*|united nations|world|global|international|diploma\w+|treat(?:y|ies)|summit|sanctions?|war|peace|ceasefire|refugees?|migra\w+|democra\w+|elections?|climate|inequalit\w+|poverty|human rights|geopolitic\w*|foreign policy|trade|nuclear|protests?|society|societies|gender|education|ai|artificial intelligence|china|russia|india|africa|europe|asia|middle east|latin america)\b'
+$TopicDown = '\b(cricket|football|rugby|soccer|tennis|golf|ashes|olympi\w+|sports?|celebrit\w+|pop star|tv series|royal family|recipe|gardening|hollywood|stadium)\b'
+$TopicLocal = '\b(council|councillors?|mayor|county|borough|roads?|by-?election|premier|queensland|victoria|ontario|alberta|quebec|holyrood|senedd)\b'
+function Topic($it) {
+  $t = $it.title + ' ' + $it.dek + ' ' + $it.feed
+  $up = @([regex]::Matches($t, $TopicUp, 'IgnoreCase') | ForEach-Object { $_.Value.ToLower() } | Select-Object -Unique).Count
+  return [Math]::Min(3, $up) - $(if ($t -match $TopicLocal) { 1 } else { 0 }) - $(if ($t -match $TopicDown) { 3 } else { 0 })
+}
 function Score($it) {
   $age = [Math]::Max(0, ($todayNum - [DateTime]::ParseExact($it.date, 'yyyy-MM-dd', $null)).TotalDays)
-  return [Math]::Abs($it.words - 950) / 950 + $age * 0.12 + $(if ($it.src -eq 'tc') { 0 } else { 0.25 })
+  return [Math]::Abs($it.words - 650) / 650 + $age * 0.12 - (Topic $it) * 0.3 + $(if ($it.src -eq 'tc') { 0 } else { 0.25 })
 }
 $picked = @()
 $left = @($fresh | Sort-Object { Score $_ })

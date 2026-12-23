@@ -4,17 +4,17 @@ window.TTF = window.TTF || {};
 /* Short answers, 30-60 seconds. [id, question] */
 TTF.questions = [
 ['q1','Why did you choose to study political science?'],
-['q2','Which historical period would you most like to have lived in, and why?'],
+['q2','Which country would you like to live in for a year, and why?'],
 ['q3','Do you think democracy is the best form of government? Why or why not?'],
 ['q4','What is the most important international organisation today?'],
 ['q5','Should voting be compulsory?'],
 ['q6','How do you usually follow international news?'],
 ['q7','Can economic sanctions change a country\'s policy?'],
-['q8','Which political leader of the 20th century do you find the most interesting?'],
+['q8','Which politician of today do you find the most interesting to listen to? Why?'],
 ['q9','Is the world today more dangerous than during the Cold War?'],
 ['q10','Should young people be more involved in politics?'],
 ['q11','What makes a political leader successful?'],
-['q12','Is it possible to be completely objective when writing history?'],
+['q12','Is it possible to be completely objective when reporting the news?'],
 ['q13','Do social media make democracy stronger or weaker?'],
 ['q14','Should the UN Security Council be reformed?'],
 ['q15','What is the main cause of political polarisation?'],
@@ -30,7 +30,7 @@ TTF.questions = [
 ['q25','What is the biggest challenge facing your country?'],
 ['q26','Would you like to work in diplomacy? Why or why not?'],
 ['q27','Is censorship ever justified?'],
-['q28','What can we learn from the collapse of empires?'],
+['q28','Why do some countries become rich quickly while others stay poor?'],
 ['q29','Should rich countries accept more refugees?'],
 ['q30','Does economic growth always lead to democracy?'],
 ['q31','Which political book or article has influenced you the most?'],
@@ -43,7 +43,7 @@ TTF.questions = [
 
 /* Long turn, 1-2 minutes. */
 TTF.longTurns = [
-{id:'l1', title:'A historical turning point', prompt:'Talk about a historical event that changed the world.', points:['what happened and when','why it happened','what its consequences were','why you think it was a turning point'], ph:['st1','ce1','ce5','cn1']},
+{id:'l1', title:'A historical turning point', prompt:'Talk about an event of the last ten years that changed the world.', points:['what happened and when','why it happened','what its consequences were','why you think it was a turning point'], ph:['st1','ce1','ce5','cn1']},
 {id:'l2', title:'An international organisation', prompt:'Describe an international organisation and evaluate how effective it is.', points:['what it is and when it was created','what it does','one success and one failure','whether it should be reformed'], ph:['ev1','cc1','hd1','cn3']},
 {id:'l3', title:'A political leader', prompt:'Talk about a political leader you find interesting (positively or negatively).', points:['who they are and when they were in power','what they did','how people see them today','what you think of them'], ph:['st2','ev3','op2','cn2']},
 {id:'l4', title:'Your research interest', prompt:'Describe a topic you would like to research in political science.', points:['what the topic is','why it matters','what question you would ask','what sources or data you would use'], ph:['st1','op6','st4','cn7']},
@@ -81,12 +81,12 @@ TTF.debates = [
 
 /* Writing tasks. kind: para (80-130 words) | essay (200-300 words) */
 TTF.writing = [
-{id:'w1', kind:'para', prompt:'Explain in one paragraph why the League of Nations failed.', words:[80,130]},
+{id:'w1', kind:'para', prompt:'Explain in one paragraph why it is hard to reform the United Nations.', words:[80,130]},
 {id:'w2', kind:'para', prompt:'Define "soft power" and give one example from any country.', words:[80,130]},
-{id:'w3', kind:'para', prompt:'Describe the main causes of the First World War.', words:[80,130]},
+{id:'w3', kind:'para', prompt:'Describe the main reasons why young people move to big cities.', words:[80,130]},
 {id:'w4', kind:'para', prompt:'Compare a presidential and a parliamentary system.', words:[80,130]},
 {id:'w5', kind:'para', prompt:'Explain the security dilemma using a historical example.', words:[80,130]},
-{id:'w6', kind:'para', prompt:'Summarise the main argument of a book or article you read recently.', words:[80,130]},
+{id:'w6', kind:'para', prompt:'Give two reasons for and one reason against learning a second foreign language.', words:[80,130]},
 {id:'w7', kind:'para', prompt:'Explain why authoritarian leaders hold elections.', words:[80,130]},
 {id:'w8', kind:'para', prompt:'Describe the consequences of the collapse of the Soviet Union for one region.', words:[80,130]},
 {id:'w9', kind:'para', prompt:'Write the introduction to an essay about the effectiveness of sanctions.', words:[80,130]},
@@ -96,7 +96,7 @@ TTF.writing = [
 {id:'w13', kind:'essay', prompt:'Some people believe that economic sanctions are an effective tool of foreign policy, while others think they mainly hurt ordinary people. Discuss both views and give your own opinion.', words:[200,300]},
 {id:'w14', kind:'essay', prompt:'To what extent is the United Nations still relevant in the 21st century?', words:[200,300]},
 {id:'w15', kind:'essay', prompt:'Social media have made politics more democratic. Do you agree or disagree?', words:[200,300]},
-{id:'w16', kind:'essay', prompt:'Was the collapse of the Soviet Union inevitable? Give reasons for your answer.', words:[200,300]},
+{id:'w16', kind:'essay', prompt:'Will most people work from home in twenty years? Give reasons for your answer.', words:[200,300]},
 {id:'w17', kind:'essay', prompt:'Should governments prioritise national security over civil liberties? Discuss.', words:[200,300]},
 {id:'w18', kind:'essay', prompt:'What are the main causes of the rise of populism in Europe, and what can be done about it?', words:[200,300]},
 {id:'w19', kind:'essay', prompt:'"History is written by the victors." To what extent do you agree?', words:[200,300]},
@@ -104,7 +104,7 @@ TTF.writing = [
 {id:'w21', kind:'essay', prompt:'Should voting be compulsory in democratic countries? Discuss the advantages and disadvantages.', words:[200,300]},
 {id:'w22', kind:'essay', prompt:'Can international law constrain great powers? Use historical examples.', words:[200,300]},
 {id:'w23', kind:'essay', prompt:'Does economic development lead to democracy? Discuss with reference to at least one country.', words:[200,300]},
-{id:'w24', kind:'essay', prompt:'What lessons can today\'s leaders learn from the Cuban Missile Crisis?', words:[200,300]}
+{id:'w24', kind:'essay', prompt:'How should world leaders behave in a crisis? Give reasons and examples.', words:[200,300]}
 ];
 
 /* Conversation partner scenarios (in-app chat and Claude voice mode). */

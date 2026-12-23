@@ -1,14 +1,15 @@
 /* Free AI for the installed app (iPhone home screen, Windows, any browser). Outside Claude the page has no
    platform capabilities, so T.cap.sample is supplied here through the person's own FREE key:
    - Groq (default): OpenAI-compatible chat API, open models openai/gpt-oss-120b (fallback gpt-oss-20b).
-     The same key also powers cloud speech recognition (js/speech.js, Whisper large-v3-turbo).
+     The same key also powers cloud speech recognition (js/speech.js, Whisper large-v3).
+   - Google (optional): only speech recognition, Gemini 3.5 Transcribe (js/speech.js).
    - OpenRouter (optional): free Kimi (moonshotai/kimi-k2.6:free), about 50 requests a day.
    Plain fetch, no SDK. Keys live only in localStorage on this device and go only to that provider.
    Inside Claude this file only adds helpers: the platform's `sample` capability is used untouched. */
 (function () {
 'use strict';
 const T = window.TTF;
-const GKEY = 'take-the-floor.groqkey', OKEY = 'take-the-floor.orkey', PREFS = 'take-the-floor.ai';
+const GKEY = 'take-the-floor.groqkey', OKEY = 'take-the-floor.orkey', MKEY = 'take-the-floor.gemkey', PREFS = 'take-the-floor.ai';
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const OR_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
@@ -32,6 +33,7 @@ T.keyBad = provider => { const k = provider === 'openrouter' ? ls.get('take-the-
 T.markKey = (provider, bad) => { const m = badMap(), k = provider === 'openrouter' ? ls.get('take-the-floor.orkey') : ls.get('take-the-floor.groqkey'); if (bad && k) m[provider] = k; else delete m[provider]; ls.set(BADK, Object.keys(m).length ? JSON.stringify(m) : ''); };
 T.groqKey = () => ls.get(GKEY);
 T.orKey = () => ls.get(OKEY);
+T.gemKey = () => ls.get(MKEY);
 T.keyHint = k => k ? k.slice(0, 4) + '…' + k.slice(-4) : '';
 T.aiPrefs = function () {
   let p = {}; try { p = JSON.parse(ls.get(PREFS) || '{}') || {}; } catch (e) { p = {}; }
@@ -53,6 +55,7 @@ T.apiKey = () => { const p = T.aiProvider(); return p === 'openrouter' ? T.orKey
 T.apiKeyHint = () => T.keyHint(T.apiKey());
 T.setGroqKey = k => { ls.set(GKEY, String(k || '').replace(/\s+/g, '')); refresh(); };
 T.setOrKey = k => { ls.set(OKEY, String(k || '').replace(/\s+/g, '')); refresh(); };
+T.setGemKey = k => { ls.set(MKEY, String(k || '').replace(/\s+/g, '')); refresh(); };
 T.setApiKey = T.setGroqKey;
 
 function refresh() {
@@ -142,7 +145,7 @@ async function run(input, o, json) {
   if (first === 'openrouter') { plan.push(['openrouter', T.FREE_MODELS.kimi[0]]); if (T.groqKey()) groqPlan(); }
   else { groqPlan(); if (T.orKey()) plan.push(['openrouter', T.FREE_MODELS.kimi[0]]); }
   let last = null;
-  for (let i = 0; i < plan.length; i++) {
+  for (let i = 0; i < plan.length;) {
     const [prov, model] = plan[i];
     try {
       let r;
@@ -157,9 +160,12 @@ async function run(input, o, json) {
     } catch (e) {
       last = e;
       /* worth another model or provider: limits, overload, missing model; not a cancel or a bad request */
-      const retry = e && ['api_rate_limited', 'overloaded', 'model_unavailable', 'upstream_error', 'empty_completion'].indexOf(e.code) >= 0
-        || (e && (e.code === 'network' || e.code === 'bad_key' || e.code === 'forbidden' || e.code === 'billing') && plan[i + 1] && plan[i + 1][0] !== prov);
-      if (!retry || !plan[i + 1]) throw e;
+      const other = e && ['api_rate_limited', 'overloaded', 'model_unavailable', 'upstream_error', 'empty_completion'].indexOf(e.code) >= 0;
+      /* no way to this provider at all: its second model will not answer either, go to the next provider */
+      const away = e && ['network', 'bad_key', 'forbidden', 'billing'].indexOf(e.code) >= 0;
+      if (!other && !away) throw e;
+      do i++; while (away && plan[i] && plan[i][0] === prov);
+      if (!plan[i]) throw e;
     }
   }
   throw last || { code: 'upstream_error' };
@@ -188,7 +194,7 @@ T.testApiKey = async function (provider) {
 
 /* Russian error texts outside Claude: the same codes, words about the free providers */
 const claudeError = T.aiError;
-const LIM = 'Бесплатные лимиты Groq: около 30 запросов в минуту и 1000 в день на модель; распознавание речи — 20 в минуту и 2000 в день.';
+const LIM = 'Бесплатные лимиты Groq: около 30 запросов в минуту и 1000 в день на модель; распознавание речи — 10 записей в минуту и 100 в день.';
 T.aiError = function (e) {
   if (T.inClaude) return claudeError(e);
   const code = (e && e.code) || 'upstream_error', or = e && e.provider === 'openrouter';
@@ -196,17 +202,17 @@ T.aiError = function (e) {
   const t = ({
     daily_limit: 'Дневной лимит запросов к ИИ исчерпан: ' + T.aiLimit() + ' в день. Он обновится завтра, а изменить его можно на странице AI (меню ☰ → AI).',
     unavailable: 'ИИ здесь недоступен.',
-    no_key: 'Разбор, проверка и разговор с ИИ работают по бесплатному ключу Groq. Подключите его на странице AI (меню ☰ → AI): это займёт пару минут и ничего не стоит.',
-    bad_key: or ? 'Ключ OpenRouter не подошёл. Скопируйте его на openrouter.ai → Keys заново и целиком: он начинается с sk-or-.' : 'Ключ Groq не подошёл. Скопируйте его на console.groq.com → API Keys заново и целиком: он начинается с gsk_.',
-    forbidden: who + ' не пускает запрос из этой сети. Включите VPN и повторите: из России ' + who + ' обычно открывается только через VPN.',
-    model_unavailable: 'Модель сейчас недоступна у ' + who + '. Выберите другую модель на странице AI.',
-    billing: or ? 'OpenRouter просит пополнить счёт. Бесплатная модель Kimi так не должна делать: выберите Groq на странице AI.' : 'Groq отклонил запрос из-за оплаты. Проверьте, что используете бесплатный ключ.',
-    api_rate_limited: (or ? 'Бесплатный лимит OpenRouter исчерпан: у Kimi около 50 запросов в день и 20 в минуту.' : 'Бесплатный лимит Groq на сейчас исчерпан. ' + LIM) + ' Подождите минуту или попробуйте завтра.',
-    overloaded: who + ' сейчас перегружен. Повторите через минуту.',
-    network: 'Нет связи с ' + who + '. Проверьте интернет и включите VPN: из России ' + who + ' часто открывается только через VPN.',
-    refused: 'ИИ не стал отвечать на этот текст. Измените формулировку.',
+    no_key: 'Разбор, проверка и разговор с ИИ работают по бесплатному ключу Groq. Подключи его на странице AI (меню ☰ → AI): это займёт пару минут и ничего не стоит.',
+    bad_key: or ? 'Ключ OpenRouter не подошёл. Скопируй его на openrouter.ai → Keys заново и целиком: он начинается с sk-or-.' : 'Ключ Groq не подошёл. Скопируй его на console.groq.com → API Keys заново и целиком: он начинается с gsk_.',
+    forbidden: who + ' не пускает запрос из этой сети. Включи VPN и повтори: из России ' + who + ' обычно открывается только через VPN.',
+    model_unavailable: 'Модель сейчас недоступна у ' + who + '. Выбери другую модель на странице AI.',
+    billing: or ? 'OpenRouter просит пополнить счёт. Бесплатная модель Kimi так не должна делать: выбери Groq на странице AI.' : 'Groq отклонил запрос из-за оплаты. Проверь, что используешь бесплатный ключ.',
+    api_rate_limited: (or ? 'Бесплатный лимит OpenRouter исчерпан: у Kimi около 50 запросов в день и 20 в минуту.' : 'Бесплатный лимит Groq на сейчас исчерпан. ' + LIM) + ' Подожди минуту или попробуй завтра.',
+    overloaded: who + ' сейчас перегружен. Повтори через минуту.',
+    network: 'Нет связи с ' + who + '. Проверь интернет и включи VPN: из России ' + who + ' часто открывается только через VPN.',
+    refused: 'ИИ не стал отвечать на этот текст. Измени формулировку.',
     bad_request: who + ' не принял запрос' + (e && e.message ? ': ' + String(e.message).slice(0, 160) : '.'),
-    upstream_error: 'Сбой связи с ' + who + '. Нажмите «Повторить».'
+    upstream_error: 'Сбой связи с ' + who + '. Нажми «Повторить».'
   })[code];
   return t || claudeError(e).replace(/Claude/g, 'ИИ');
 };

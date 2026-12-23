@@ -6,7 +6,8 @@ const T = window.TTF, esc = T.esc;
 const $ = (s, r) => (r || document).querySelector(s);
 
 /* ---------- the word base: data/words.js and data/words-extra.js ---------- */
-const POS = { n: 'noun', v: 'verb', adj: 'adj.', adv: 'adv.', prep: 'prep.', conj: 'conj.', pron: 'pron.', num: 'num.', det: 'det.', article: 'article', particle: 'particle' };
+const POS = { n: 'noun', v: 'verb', adj: 'adj.', adv: 'adv.', prep: 'prep.', conj: 'conj.', pron: 'pron.', num: 'num.', det: 'det.', article: 'article', particle: 'particle',
+  preposition: 'prep.', conjunction: 'conj.', pronoun: 'pron.', determiner: 'det.', numeral: 'num.', postposition: 'prep.' };
 const ivl = d => d === 0 ? 'now' : d === 1 ? '1 day' : d < 30 ? d + ' days' : d < 365 ? Math.round(d / 30) + ' mo' : Math.round(d / 365) + ' y';
 const LISTS = (T.wordLists || []).slice();
 const byList = {};
@@ -94,7 +95,6 @@ T.views.cards = {
       const L = LISTS.find(l => l.id === st.list), f = fromOf(st.list);
       $('#setline', main).textContent = [st.list === 'all' ? 'all lists' : (L ? L.name : st.list), st.dir === 'recall' ? 'recall' : st.dir === 'en' ? 'en→ru' : 'ru→en'].concat(st.list !== 'all' && f > 1 ? ['from ' + f] : [], [(st.done.length % SESSION + 1) + '/' + SESSION]).join(' · ');
     }
-    const hico = $('.hico', main);
     function showSetup() { setupEl.hidden = !setupOpen; $('#setchg', main).setAttribute('aria-expanded', String(setupOpen)); $('#setchg u', main).textContent = setupOpen ? 'done' : 'change'; setupLine(); }
     $('#setchg', main).addEventListener('click', () => { setupOpen = !setupOpen; showSetup(); });
     showSetup();
@@ -198,7 +198,7 @@ T.views.cards = {
       T.keyFn = e => { if (e.key === 'ArrowDown') { e.preventDefault(); act('skip'); } };
       async function check(giveUp) {
         if (over) return;
-        await box.stop();
+        if (!await T.halt(box)) return;
         const text = box.text;
         if (!text && !giveUp) { box.focus(); T.toast('Type a word.'); return; }
         if (giveUp) return finish(false);
@@ -271,7 +271,7 @@ T.views.words = {
     const st = { f: 'all', sort: 'new', q: '', n: 60 };
     let items = [];
     main.innerHTML = '<div id="hd"></div>' +
-      '<div class="row" style="gap:10px;margin:0 0 14px"><input id="q" type="search" placeholder="search in english or russian" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1 1 240px;min-width:0" aria-label="Search dictionary">' +
+      '<div class="row" style="gap:10px;margin:0 0 14px"><input id="q" type="search" placeholder="search" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1 1 150px;min-width:0" aria-label="Search dictionary">' +
       '<button type="button" class="btn ghost" id="add">+ add word</button></div>' +
       '<div class="chips" id="flt" role="group" aria-label="Filter"></div>' +
       '<div class="row" id="srow" style="justify-content:space-between;align-items:center;margin:12px 0"><p class="small muted" id="cnt" style="margin:0"></p><div class="seg" id="srt" role="group" aria-label="Sort">' +

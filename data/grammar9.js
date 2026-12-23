@@ -337,7 +337,7 @@ TTF.grammar.push(
   ["gap","She put it ___ until next week.",["off"],"put it off — местоимение внутри."],
   ["gap","We came up ___ a new plan.",["with"],"come up with — три части."],
   ["gap","They ran ___ of money before the election.",["out"],"run out of — закончиться."],
-  ["gap","The talks broke ___ after two days.",["down"],"break down — сорваться."],
+  ["gap","The deal fell ___ at the last moment.",["through"],"fall through — сорваться; дополнения нет."],
   ["fix","They called off it.",["They called it off."],"Местоимение — внутри."],
   ["fix","Nobody can put up it.",["Nobody can put up with it."],"put up with it."],
   ["fix","We are looking it into.",["We are looking into it."],"look into — неразделяем."],

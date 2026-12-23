@@ -42,7 +42,7 @@ add("mod", [
 ]);
 add("rep", [
   ["mc","She said she ___ tired.",["is","was","has been"],1,"Согласование времён: is → was."],
-  ["mc","He asked me where I ___.",["live","lived","did I live"],1,"Косвенный вопрос — прямой порядок слов и сдвиг времени."],
+  ["mc","He asked me where ___ the year before.",["did I live","I had lived","had I lived"],1,"Косвенный вопрос — прямой порядок слов и сдвиг времени."],
   ["gap","My friend told me she ___ (call) me later.",["would call"],"will → would."],
   ["fix","She asked me where do I work.",["She asked me where I worked.","She asked me where I work."],"Косвенный вопрос — без do, прямой порядок."],
   ["tr","Мама попросила меня не опаздывать.",["My mum asked me not to be late.","My mother asked me not to be late."],"Просьба — ask someone (not) to do."]

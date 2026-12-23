@@ -11,7 +11,7 @@ const list = v => (Array.isArray(v) ? v : String(v == null ? '' : v).split('|'))
 function optional(a) { const m = a.match(/\(([^()]+)\)/); return m ? optional(a.replace(m[0], m[1])).concat(optional(a.replace(m[0], ''))) : [a.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').trim()]; }
 const alts = v => [].concat.apply([], list(v).map(optional));
 const userNone = u => !u || /^(—|–|-|0|x|zero|no|none|нет|ничего|ø)$/i.test(String(u).trim());
-const gapHTML = q => esc(q).replace(/_{2,}/g, '<span class="blank" aria-label="gap">&nbsp;</span>');
+const gapHTML = q => esc(q).replace(/_{2,}/g, '<span class="blank" role="img" aria-label="gap">&nbsp;</span>');
 function fill(q, a) {
   a = isNone(a) ? '' : String(a || '').trim();
   let s = String(q).replace(/_{2,}(\s*\([^)]*\))?/, a).replace(/\s*\([^)]*\)\s*([.?!]?)\s*$/, '$1');
@@ -185,7 +185,7 @@ function run(main, queue, opts) {
         r.user = built.map(k => toks[k]).join(' ') + end;
         r.ok = !skip && T.check(r.user, [ex[1]].concat(alts(ex[3]))).ok; r.right = r.rightS = ex[1]; r.wrongS = r.user;
       } else {
-        await box.stop(); r.user = box.text;
+        if (!await T.halt(box)) return; r.user = box.text;
         if (!r.user && !skip) { box.focus(); return; }
         if (!skip && kind === 'fix' && T.check(r.user, [ex[1]]).ok) { T.toast('The sentence is unchanged.'); return; }
         box.lock(true);
@@ -286,7 +286,7 @@ function run(main, queue, opts) {
     window.scrollTo(0, 0);
     main.innerHTML = T.hero({ title: opts.blitz ? good + ' ' + (good === 1 ? 'answer' : 'answers') + ' in a minute' : T.pctHTML(pct, 'big'),
       extra: '<p class="muted" style="margin:10px 0 0">' + esc(opts.title) + (pct >= 85 ? ' · great' : pct >= 60 ? ' · good' : ' · keep practicing') + (opts.blitz && (good > rec || rec) ? ' · ' + (good > rec ? 'new best' : 'best: ' + rec) : '') + '</p>' }) +
-      (wrong.length ? '<p class="kicker">mistakes</p><div class="list">' + wrong.map(r => '<div class="li"><div class="tx"><div class="en"><b>' + esc(r.rightS || r.right) + '</b></div>' + (r.user && !r.skip ? '<div class="ru">Ваш ответ: ' + esc(r.kind === 'mc' ? r.wrongS : r.user) + '</div>' : '') + '</div>' + T.sayBtn(r.rightS || r.right, '') + '</div>').join('') + '</div>' : '') +
+      (wrong.length ? '<p class="kicker">mistakes</p><div class="list">' + wrong.map(r => '<div class="li"><div class="tx"><div class="en"><b>' + esc(r.rightS || r.right) + '</b></div>' + (r.user && !r.skip ? '<div class="ru">Твой ответ: ' + esc(r.kind === 'mc' ? r.wrongS : r.user) + '</div>' : '') + '</div>' + T.sayBtn(r.rightS || r.right, '') + '</div>').join('') + '</div>' : '') +
       '<div class="row" style="margin-top:22px">' + (opts.again ? '<button class="btn" id="again" type="button">another series</button>' : '') + (wrong.length ? '<button class="btn" id="redo" type="button">redo mistakes · ' + wrong.length + '</button>' : '') + '<button class="btn ghost" id="home" type="button">other drills</button></div>';
     const a = $('#again', main); if (a) a.addEventListener('click', () => run(main, opts.again(), opts));
     const rd = $('#redo', main); if (rd) rd.addEventListener('click', () => run(main, T.shuffle(wrong.map(r => r.it)), { title: 'mistakes review', mixed: true }));

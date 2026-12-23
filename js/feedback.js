@@ -157,6 +157,7 @@ T.feedbackFlow = function (host, o, opts) {
     const r = T.$('[data-retry]', box); if (r) r.addEventListener('click', () => T.feedbackFlow(host, o, opts));
     T.$('[data-copy]', box).addEventListener('click', () => T.copyText(T.chatPrompt(o)));
     host.appendChild(box);
+    if (opts.failed) opts.failed(e);
   });
 };
 })();

@@ -9,9 +9,7 @@
 @keyframes fx-green{40%{opacity:0}to{opacity:1}}
 
 /* finale */
-.fin{max-width:620px}
-.fin .hico{width:112px;height:112px;margin:8px 0 18px;--sun:0}
-.fin .hico.up{--sun:1}
+.fin>:not(.cover){max-width:620px}
 .fin h1.disp{opacity:0;transform:translateY(10px);transition:opacity var(--t2) var(--ease),transform var(--t3) var(--spring);transition-delay:.35s}
 .fin.on h1.disp{opacity:1;transform:none}
 .fin-pct{display:block;margin:22px 0 0;font:700 clamp(88px,30vw,168px)/.9 var(--ui);font-variant-numeric:tabular-nums;letter-spacing:0;color:var(--ink);opacity:0;transform:translateY(14px);transition:opacity var(--t2) var(--ease),transform var(--t3) var(--spring);transition-delay:.55s;min-width:3.4ch}
@@ -24,5 +22,4 @@
 @media (prefers-reduced-motion:reduce){
   .fx-tick{clip-path:none;animation:none}.fx-tick .k1{opacity:1;animation:none}
   .fin h1.disp,.fin-pct,.fin-cap,.fin-gaps{opacity:1;transform:none;transition:none}
-  .fin .hico{--sun:1}
 }

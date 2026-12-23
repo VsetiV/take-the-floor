@@ -1,9 +1,10 @@
 /* Speech input for the installed app (iPhone home screen, Windows, any browser).
    Three engines behind the same interface as Claude's dictation capability
    (onPartial / onFinal / onState / active / start / stop):
-   - "groq": free cloud recognition (Whisper large-v3 on Groq) with the person's free Groq key.
-     Recorded with MediaRecorder, sent when the person stops. The default when a key is saved;
-     without a key, offline or after an error it falls back to the engines below.
+   - "cloud": free recognition with the person's own free keys, recorded with MediaRecorder and sent when
+     the person stops. Two services stand in for each other: Groq (Whisper large-v3) and Google
+     (Gemini 3.5 Transcribe, word for word). A recording that nobody could recognise is kept and can be tried again.
+     The default when a key is saved; without a key it falls back to the engines below.
    - "local": an open speech model (Whisper or Moonshine) that runs on this device in js/stt-worker.js.
      Recorded with the Web Audio API, cut at pauses, recognised phrase by phrase while you speak.
      It is the only option in an iPhone home-screen app: Safari gives no speech service there.
@@ -30,30 +31,38 @@ const canLocal = !!(window.Worker && window.WebAssembly && AC && navigator.media
 /* Safari on iPhone has the speech API, but in a home-screen app it always fails */
 const canWeb = !!SR && !(isIOS && standalone);
 const MR = window.MediaRecorder;
-const canGroq = !!(MR && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.fetch && window.FormData);
+const canCloud = !!(MR && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.fetch && window.FormData);
 const GROQ_STT = 'https://api.groq.com/openai/v1/audio/transcriptions';
+const GEM_STT = 'https://generativelanguage.googleapis.com/v1beta/models/';
 /* Groq free plan, checked in the docs (rate-limits, Dec 2026): whisper-large-v3 and whisper-large-v3-turbo have the SAME free quota
    (10 req/min, 100 req/day, 1800 audio sec/hour, 7200 sec/day). large-v3 is the more accurate one (WER 10.3% vs 12%), so it is the default;
    turbo stays as a fallback if the first model is refused. */
-const GROQ_MODEL = 'whisper-large-v3', GROQ_MODEL_FB = 'whisper-large-v3-turbo';
+const GROQ_MODEL = 'whisper-large-v3', GROQ_MODEL_FB = 'whisper-large-v3-turbo', GROQ_DAY = 100;
+/* Google does not publish the free daily quota. If this key has no free quota for the transcription model, plain Flash (free) writes the words down. */
+const GEM_MODEL = 'gemini-3.5-transcribe', GEM_MODEL_FB = 'gemini-3.5-flash';
 
 function prefs() { try { return Object.assign({ engine: 'auto', model: 'whisper-base', webBroken: false, gpuOff: false }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { engine: 'auto', model: 'whisper-base', webBroken: false, gpuOff: false }; } }
 function savePrefs(p) { try { localStorage.setItem(LS, JSON.stringify(Object.assign(prefs(), p))); } catch (e) { /* private mode */ } T.emit('stt', { kind: 'prefs' }); }
 const curModel = () => T.STT_MODELS[prefs().model] || T.STT_MODELS['whisper-base'];
-/* Groq can be used now: a key, a network, and no recent failure with this key */
-function groqOk() {
-  const k = T.groqKey ? T.groqKey() : '';
-  return canGroq && !!k && navigator.onLine !== false && Date.now() > G.downUntil && G.badKey !== k;
-}
+/* the two cloud services: which can be used now (a key, a network, no recent refusal), the chosen one first */
+const keyOf = id => (id === 'groq' ? T.groqKey && T.groqKey() : T.gemKey && T.gemKey()) || '';
+const downUntil = { groq: 0, gemini: 0 }, downWhy = {}, badKey = { groq: '', gemini: '' };
+const cloudAll = () => canCloud ? (prefs().engine === 'gemini' ? ['gemini', 'groq'] : ['groq', 'gemini']).filter(id => keyOf(id) && badKey[id] !== keyOf(id)) : [];
+const cloudNow = () => navigator.onLine === false ? [] : cloudAll().filter(id => Date.now() > downUntil[id]);
 function mode() {
-  const p = prefs();
-  if ((p.engine === 'groq' || p.engine === 'auto') && groqOk()) return 'groq';
+  const p = prefs(), wants = p.engine === 'groq' || p.engine === 'gemini' || p.engine === 'auto';
+  if (wants && cloudNow().length) return 'cloud';
   if (p.engine === 'web' && canWeb) return 'web';
   if (p.engine === 'local' && canLocal) return 'local';
-  if (isIOS) return canLocal ? 'local' : canWeb ? 'web' : 'none';
-  if (canWeb && !p.webBroken) return 'web';
+  if (!isIOS && canWeb && !p.webBroken) return 'web';
+  /* both services are resting and there is no model here: record anyway, the recording waits for them */
+  if (wants && cloudAll().length && !known[curModel().key]) return 'cloud';
   return canLocal ? 'local' : canWeb ? 'web' : 'none';
 }
+/* recordings sent today from this device */
+const USED = 'take-the-floor.sttused';
+function used() { let u = {}; try { u = JSON.parse(localStorage.getItem(USED) || '{}') || {}; } catch (e) { u = {}; } const d = new Date().toDateString(); return u.d === d ? u : { d, groq: 0, gemini: 0 }; }
+function count(id) { const u = used(); u[id] = (u[id] || 0) + 1; try { localStorage.setItem(USED, JSON.stringify(u)); } catch (e) { /* private mode */ } }
 
 /* ---------- shared listeners ---------- */
 const cbs = { p: [], f: [], s: [] };
@@ -298,12 +307,12 @@ const local = {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && state === 'listening' && cur === local) local.stop(); });
 
 /* ---------- web engine: the browser's speech service ---------- */
-let rec = null, wOn = false;
+let rec = null, wOn = false, want = false; /* want = carry on listening after a pause, until stop */
 const web = {
   active: () => wOn,
   start() {
     return new Promise((resolve, reject) => {
-      let settled = false, want = true, gotStart = false, startedAt = 0, quick = 0;
+      want = true; let settled = false, gotStart = false, startedAt = 0, quick = 0;
       const ok = () => { if (!settled) { settled = true; resolve(); } };
       const fail = c => { if (!settled) { settled = true; reject({ code: c }); } };
       try {
@@ -346,7 +355,7 @@ const web = {
   },
   stop() {
     return new Promise(res => {
-      const r = rec;
+      const r = rec; want = false;
       if (!r || !wOn) { wOn = false; res(); return; }
       setState('finishing');
       const t = setTimeout(() => { wOn = false; setState('idle'); res(); }, 1500);
@@ -356,8 +365,11 @@ const web = {
   }
 };
 
-/* ---------- groq engine: free cloud recognition with the person's Groq key ---------- */
-const G = { rec: null, stream: null, chunks: [], mime: '', ctx: null, an: null, lvlT: 0, capT: 0, t0: 0, url: '', sec: 0, token: 0, finishing: null, downUntil: 0, badKey: '', hint: '', ms: 0, on: false };
+/* ---------- cloud engine: Groq and Google with the person's free keys ---------- */
+const NAME = { groq: 'Groq', gemini: 'Google' };
+const G = { rec: null, stream: null, chunks: [], mime: '', ctx: null, an: null, lvlT: 0, capT: 0, t0: 0, url: '', sec: 0, token: 0, finishing: null, hint: '', by: 'groq', ms: 0, on: false,
+  pending: [] /* recordings not recognised yet: [{blob, send, sec, hint}] */ };
+function dropPending() { G.pending = []; }
 /* iPhone Safari records AAC in MP4; Chrome, Edge and Firefox record Opus in WebM */
 function pickMime() {
   if (!MR) return '';
@@ -366,105 +378,178 @@ function pickMime() {
   return '';
 }
 const extOf = mime => /mp4|aac|m4a/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : /wav/.test(mime) ? 'wav' : 'webm';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* "try again in 1h7m12.5s" -> milliseconds */
+function waitOf(msg) {
+  const m = /(?:try again|retry) in ((?:[\d.]+(?:ms|h|m|s)\s*)+)/i.exec(msg || ''); if (!m) return 0;
+  let ms = 0; m[1].replace(/([\d.]+)(ms|h|m|s)/gi, (x, n, u) => { ms += n * { ms: 1, s: 1000, m: 60000, h: 3600000 }[u.toLowerCase()]; }); return ms;
+}
+const limitError = msg => { const day = /per ?day|\bRPD\b|\bASPD\b/i.test(msg); return { code: day ? 'cloud_day' : 'cloud_limit', wait: waitOf(msg) || (day ? 1800000 : 60000), message: msg }; };
+const NOKEY = { code: 'cloud_key' }, NET = { code: 'cloud_net', wait: 60000 };
+async function post(url, init, sec) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), Math.min(60000, 20000 + sec * 500));
+  try { const res = await fetch(url, Object.assign({ method: 'POST', signal: ac.signal }, init)); return { ok: res.ok, status: res.status, data: await res.json().catch(() => null) }; }
+  catch (e) { throw NET; }
+  finally { clearTimeout(t); }
+}
+
 /* the request Groq expects (OpenAI-compatible): multipart form with the audio file */
-function groqForm(blob, prompt, model) {
+function groqForm(job, model) {
   const fd = new FormData();
-  fd.append('file', blob, 'speech.' + extOf(blob.type || G.mime));
-  fd.append('model', model || GROQ_MODEL);
+  fd.append('file', job.send, 'speech.' + extOf(job.send.type));
+  fd.append('model', model);
   fd.append('language', 'en');
-  fd.append('response_format', 'json');
+  fd.append('response_format', 'verbose_json');
   fd.append('temperature', '0');
-  /* words the exercise expects help Whisper spell them right; Whisper reads at most 224 tokens of it */
-  prompt = String(prompt || '').replace(/\s+/g, ' ').trim();
-  if (prompt) fd.append('prompt', prompt.slice(0, 800));
+  /* words of the topic help Whisper spell them right; it reads at most 224 tokens of it */
+  if (job.hint) fd.append('prompt', job.hint.slice(0, 800));
   return fd;
 }
-async function groqTranscribe(blob, prompt) {
-  const key = T.groqKey ? T.groqKey() : '';
-  if (!key) throw { code: 'groq_key' };
-  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 45000), t0 = Date.now();
-  let res;
-  const send = model => fetch(GROQ_STT, { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: groqForm(blob, prompt, model), signal: ac.signal });
-  try {
-    res = await send(GROQ_MODEL);
-    /* the model is unknown or not allowed for this key: try the turbo one (same quota) */
-    if (res.status === 400 || res.status === 404) res = await send(GROQ_MODEL_FB);
-  }
-  catch (e) { throw { code: 'groq_net' }; }
-  finally { clearTimeout(t); }
-  let data = null; try { data = await res.json(); } catch (e) { data = null; }
-  if (res.status === 401) { G.badKey = key; throw { code: 'groq_key' }; }
-  if (res.status === 403) throw { code: 'groq_net' };
-  if (res.status === 429) throw { code: 'groq_limit' };
-  if (!res.ok) throw { code: 'groq_error', message: data && data.error && data.error.message };
-  G.ms = Date.now() - t0; W.lastMs = G.ms;
-  return String((data && data.text) || '');
+/* over noise Whisper invents phrases: it marks them itself as "no speech" */
+function groqText(d) {
+  const seg = d && Array.isArray(d.segments) ? d.segments : null; if (!seg) return clean(d && d.text, 9);
+  return clean(seg.filter(x => !(x.no_speech_prob > 0.6 && (x.avg_logprob < -1 || JUNK.test(String(x.text || '').trim())))).map(x => String(x.text || '').trim()).join(' '), 9);
 }
-/* if Groq fails, the same recording is recognised by the model on this device, when it is downloaded */
+async function askGroq(job) {
+  const key = keyOf('groq'), send = model => post(GROQ_STT, { headers: { Authorization: 'Bearer ' + key }, body: groqForm(job, model) }, job.sec);
+  let r = await send(GROQ_MODEL);
+  /* the model is unknown or not allowed for this key: try the turbo one (same quota) */
+  if (r.status === 400 || r.status === 404) r = await send(GROQ_MODEL_FB);
+  if (r.ok) return groqText(r.data);
+  const msg = String((r.data && r.data.error && r.data.error.message) || '');
+  if (r.status === 401) { badKey.groq = key; throw NOKEY; }
+  if (r.status === 403) throw NET; /* Groq refuses this network: VPN is off */
+  if (r.status === 429) throw limitError(msg);
+  throw { code: 'cloud_error', message: msg };
+}
+
+const toBase64 = blob => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(',')[1] || ''); f.onerror = rej; f.readAsDataURL(blob); });
+function gemError(status, data) {
+  const e = (data && data.error) || {}, msg = String(e.message || ''), all = msg + ' ' + JSON.stringify(e.details || '');
+  if (status === 401 || /API_KEY_INVALID|API key not valid/i.test(all)) return { code: 'cloud_key', message: msg };
+  if (/location is not supported/i.test(msg)) return { code: 'cloud_place', message: msg };
+  if (status === 429) return Object.assign(limitError(all), { none: /limit: 0\b/.test(all) });
+  return { code: 'cloud_error', message: msg, status };
+}
+async function askGemini(job) {
+  const key = keyOf('gemini');
+  /* one request may weigh 20 MB: a very long answer goes as it was recorded, compressed */
+  const f = job.send.size > 13e6 ? job.blob : job.send, type = extOf(f.type) === 'm4a' ? 'audio/m4a' : f.type || 'audio/webm';
+  const audio = { inlineData: { mimeType: type, data: await toBase64(f) } };
+  const words = Array.from(new Set((job.hint || '').match(/[A-Za-z][A-Za-z'’-]{3,}/g) || [])).slice(0, 50);
+  const ask = (model, parts, config) => post(GEM_STT + model + ':generateContent', { headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: config }) }, job.sec);
+  let r = await ask(GEM_MODEL, [audio], { audioTranscriptionConfig: Object.assign({ mode: 'VERBATIM', languageCodes: ['en-US'] }, words.length ? { customVocabulary: words } : {}) });
+  let err = r.ok ? null : gemError(r.status, r.data);
+  if (err && (r.status === 404 || err.none)) {
+    r = await ask(GEM_MODEL_FB, [audio, { text: 'Write down this English speech word for word. The speaker is a learner: keep every grammar mistake, wrong word, repetition and filler exactly as said. Output only the words. If nobody speaks, output [silence].' }], { temperature: 0 });
+    err = r.ok ? null : gemError(r.status, r.data);
+  }
+  if (err) { if (err.code === 'cloud_key') badKey.gemini = key; throw err.code === 'cloud_place' ? NET : err; }
+  const c = r.data && r.data.candidates && r.data.candidates[0];
+  return clean(((c && c.content && c.content.parts) || []).filter(p => !p.thought).map(p => p.text || (p.audioTranscription && p.audioTranscription.text) || '').join(' '), 9);
+}
+const ASK = { groq: askGroq, gemini: askGemini };
+
+/* One recording: the services in turn, then the model on this device. Returns the text ('' = no speech in it). */
+async function recognise(job) {
+  let err = null; const tried = {}, lost = {};
+  for (let round = 0; round < 2; round++) {
+    for (const id of cloudNow()) {
+      if (tried[id]) continue;
+      const t0 = Date.now();
+      try { const text = await ASK[id](job); count(id); G.by = id; Object.keys(lost).forEach(x => { downUntil[x] = Date.now() + NET.wait; }); downUntil[id] = 0; G.ms = W.lastMs = Date.now() - t0; return text; }
+      catch (e) {
+        const x = e && e.code ? e : { code: 'cloud_error', message: String((e && e.message) || e) };
+        console.warn(NAME[id] + ' speech', x.code, x.message || '');
+        if (!err || err.code === 'cloud_key') err = x;
+        if (x.code === 'cloud_limit' || x.code === 'cloud_day' || x.code === 'cloud_key') tried[id] = 1;
+        if (x === NET) lost[id] = 1; /* if the other service answers, this one rests for a minute: no long waiting every time */
+        else if (x.wait) { downUntil[id] = Date.now() + x.wait; downWhy[id] = x.code; }
+      }
+    }
+    if (round) break;
+    if (err && (err.code === 'cloud_net' || err.code === 'cloud_error')) await sleep(900); /* a short break in the network: once more by itself */
+    else break;
+  }
+  const why = err || { code: navigator.onLine === false ? 'cloud_net' : cloudAll().length ? downWhy[cloudAll()[0]] || 'cloud_net' : 'cloud_key' };
+  /* out of reach: the next recordings go straight to another engine for a minute */
+  if (why === NET) cloudNow().forEach(id => { downUntil[id] = Date.now() + NET.wait; downWhy[id] = 'cloud_net'; });
+  let text;
+  try { text = await localFromBlob(job.blob); } catch (e) { throw why; }
+  T.toast && T.toast('The speech service did not answer: the model on this device was used.', 4500);
+  return text;
+}
 async function localFromBlob(blob) {
   const m = curModel();
   if (!canLocal || !(await isCached(m))) throw { code: 'no_local' };
-  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  const tmp = new AC();
-  const ab = await blob.arrayBuffer();
-  let buf;
-  try { buf = await new Promise((res, rej) => { const p = tmp.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }); }
-  finally { try { tmp.close(); } catch (e) { /* gone */ } }
-  const off = new OAC(1, Math.max(1, Math.ceil(buf.duration * 16000)), 16000);
-  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
-  const out = await off.startRendering(), a = out.getChannelData(0).slice();
+  const a = await decode16(blob);
   await load(m);
-  const r = await call({ type: 'run', audio: a }, [a.buffer]);
-  return clean(r.text, buf.duration);
+  const sec = a.length / 16000, r = await call({ type: 'run', audio: a }, [a.buffer]);
+  return clean(r.text, sec);
 }
 
-/* Before sending: decode, mix to mono, resample to 16 kHz (what Whisper uses inside anyway), cut the silence at both ends
-   (keeping 250 ms of room so the first and last sounds are never clipped) and pack as 16-bit WAV. Any failure: send the original. */
-const PAD_SEC = 0.45; /* short phrases lose most when a soft first or last sound is cut, so keep more room */
-async function prepareAudio(blob) {
-  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  if (!OAC || !AC) return blob;
-  const tmp = new AC(); let buf;
+/* decode, mix to mono, resample to 16 kHz (what the models use inside anyway) */
+async function decode16(blob) {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, tmp = new AC(); let buf;
   try { const ab = await blob.arrayBuffer(); buf = await new Promise((res, rej) => { const p = tmp.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }); }
   finally { try { tmp.close(); } catch (e) { /* gone */ } }
   const off = new OAC(1, Math.max(1, Math.ceil(buf.duration * 16000)), 16000);
   const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
-  const a = (await off.startRendering()).getChannelData(0);
+  return (await off.startRendering()).getChannelData(0).slice();
+}
+/* Before sending: cut the silence at both ends and pack as 16-bit WAV. Returns null when there is no voice in the recording. */
+const PAD_SEC = 0.45; /* short phrases lose most when a soft first or last sound is cut, so keep more room */
+async function prepareAudio(blob) {
+  const a = await decode16(blob);
   /* energy per 20 ms frame; "voice" = clearly above the noise floor of this recording */
   const F = 320, nf = Math.floor(a.length / F), en = new Float32Array(nf);
   for (let f = 0; f < nf; f++) { let e = 0; for (let i = f * F; i < (f + 1) * F; i++) e += a[i] * a[i]; en[f] = Math.sqrt(e / F); }
-  if (nf < 10) return blob;
+  if (nf < 10) return null;
   const sorted = Array.from(en).sort((x, y) => x - y), floor = sorted[Math.floor(nf * 0.1)], peak = sorted[nf - 1];
+  /* nothing at all, or an even quiet hiss. A loud even sound may be speech without pauses: let the service decide */
+  if (peak < 0.004 || (peak < 0.02 && peak < floor * 2.5)) return null;
   const thr = Math.max(floor * 2.5, peak * 0.04, 0.003);
   let first = -1, last = -1;
   for (let f = 0; f < nf; f++) if (en[f] > thr) { if (first < 0) first = f; last = f; }
-  if (first < 0) return blob; /* nothing above the threshold: let Whisper decide */
+  if (first < 0) return blob;
   const pad = Math.round(PAD_SEC * 16000);
-  const from = Math.max(0, first * F - pad), to = Math.min(a.length, (last + 1) * F + pad);
-  return wavBlob([a.slice(from, to)]);
+  return wavBlob([a.slice(Math.max(0, first * F - pad), Math.min(a.length, (last + 1) * F + pad))]);
 }
 /* the mic stays open 45 s after a recording: the next start is instant, so the first word of a short phrase is not lost
-   while the microphone wakes up. Leaving the app or 45 s of quiet closes it. */
+   while the microphone wakes up. Leaving the app, 45 s of quiet or the app's own voice (T.speak) closes it. */
 function coolMic() { clearTimeout(G.warmT); G.warmT = 0; try { if (G.warm) G.warm.getTracks().forEach(t => t.stop()); } catch (e) { /* gone */ } G.warm = null; }
-function groqRelease(keep) {
+function cloudRelease(keep) {
   clearInterval(G.lvlT); clearTimeout(G.capT); G.lvlT = 0; G.capT = 0;
   if (keep && G.stream && G.stream.getTracks().some(t => t.readyState === 'live')) { coolMic(); G.warm = G.stream; G.warmT = setTimeout(coolMic, 45000); }
   else try { if (G.stream) G.stream.getTracks().forEach(t => t.stop()); } catch (e) { /* gone */ }
   try { if (G.ctx && G.ctx.state !== 'closed') G.ctx.close(); } catch (e) { /* gone */ }
   G.stream = G.ctx = G.an = null;
 }
-/* when the exercise gave no hint: the heading of the current screen (the topic words help spelling) */
+/* when the exercise gave no hint: the English heading of the current screen (the topic words help spelling) */
 function autoHint() {
-  try { const el = document.querySelector('[data-stt-hint]'); if (el) return el.getAttribute('data-stt-hint'); const h = document.querySelector('main h1, main h2'); return h ? h.textContent.trim().slice(0, 200) : ''; } catch (e) { return ''; }
+  try { const el = document.querySelector('[data-stt-hint]'), h = document.querySelector('main h2'), t = el ? el.getAttribute('data-stt-hint') : h ? h.textContent : ''; return /[а-яё]/i.test(t) ? '' : t.replace(/\s+/g, ' ').trim().slice(0, 200); } catch (e) { return ''; }
 }
-window.addEventListener('hashchange', () => { G.hint = ''; }); /* a hint belongs to one screen */
-const groq = {
+/* everything not recognised yet, in the order it was said; stops at the first failure and keeps the rest */
+async function drain() {
+  let some = false;
+  while (G.pending.length) {
+    const job = G.pending[0]; let text;
+    try { text = await recognise(job); } catch (e) { return (e && e.code) || 'cloud_error'; }
+    if (G.pending[0] !== job) return ''; /* dropped meanwhile: the person has moved on */
+    G.pending.shift();
+    if (text) { some = true; emit('f', { text: ' ' + text }); }
+  }
+  return some ? '' : 'no_voice';
+}
+const finish = reason => { emit('p', { text: '' }); G.on = false; G.finishing = null; setState('idle', reason || undefined); };
+window.addEventListener('hashchange', () => { G.hint = ''; dropPending(); }); /* a hint and a kept recording belong to one screen */
+const cloud = {
   active: () => G.on,
   start(opts) {
     if (G.on) return Promise.resolve();
     G.on = true; setState('starting');
+    if (!(opts && opts.keep)) dropPending();
     const token = ++G.token;
-    if (opts && opts.prompt != null) G.hint = String(opts.prompt);
     /* the level meter's audio context must be created right inside the tap on iPhone */
     let ctx = null; try { ctx = AC ? new AC() : null; if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch (e) { ctx = null; }
     return (async () => {
@@ -481,7 +566,7 @@ const groq = {
       if (G.url) { try { URL.revokeObjectURL(G.url); } catch (e) { /* gone */ } G.url = ''; }
       let rec;
       try { rec = G.mime ? new MR(stream, { mimeType: G.mime }) : new MR(stream); }
-      catch (e) { try { rec = new MR(stream); } catch (err) { groqRelease(); G.on = false; setState('idle', 'mic_missing'); throw { code: 'mic_missing' }; } }
+      catch (e) { try { rec = new MR(stream); } catch (err) { cloudRelease(); G.on = false; setState('idle', 'mic_missing'); throw { code: 'mic_missing' }; } }
       if (!G.mime) G.mime = rec.mimeType || '';
       G.rec = rec;
       rec.ondataavailable = ev => { if (ev.data && ev.data.size) G.chunks.push(ev.data); };
@@ -494,7 +579,7 @@ const groq = {
       } catch (e) { /* no level meter: recording still works */ }
       rec.start(1000);
       G.t0 = Date.now();
-      G.capT = setTimeout(() => groq.stop(), 600000); /* ten minutes is enough for one answer */
+      G.capT = setTimeout(() => cloud.stop(), 600000); /* ten minutes is enough for one answer */
       setState('listening');
     })();
   },
@@ -502,63 +587,69 @@ const groq = {
     if (!G.on) return Promise.resolve();
     if (G.finishing) return G.finishing;
     const rec = G.rec;
-    if (!rec || state === 'starting') { G.token++; groqRelease(); G.on = false; setState('idle'); return Promise.resolve(); }
+    if (!rec || state === 'starting') { G.token++; cloudRelease(); G.on = false; setState('idle'); return Promise.resolve(); }
     setState('finishing'); emit('p', { text: '… transcribing' });
+    const hint = G.hint || '', auto = G.hint === '';
     G.finishing = (async () => {
       /* post-roll: people tap "stop" a moment before the last word is finished; keep recording for 350 ms more */
-      await new Promise(r => setTimeout(r, 350));
+      await sleep(350);
       await new Promise(res => { rec.addEventListener('stop', () => res(), { once: true }); try { rec.stop(); } catch (e) { res(); } setTimeout(res, 3000); });
       G.sec = (Date.now() - G.t0) / 1000; L.lastSec = G.sec;
-      groqRelease(true); G.rec = null;
+      cloudRelease(true); G.rec = null;
       const blob = new Blob(G.chunks, { type: (G.mime || 'audio/webm').split(';')[0] }); G.chunks = [];
-      let reason = '';
-      if (blob.size > 800 && G.sec > 0.4) {
+      let send = null;
+      if (blob.size) {
         try { G.url = URL.createObjectURL(blob); } catch (e) { G.url = ''; }
-        let text = '', send = blob;
-        try { send = await prepareAudio(blob); } catch (e) { send = blob; }
-        try { text = clean(await groqTranscribe(send, G.hint || (G.sec >= 4 ? autoHint() : '')), G.sec); }
-        catch (e) {
-          const c = (e && e.code) || 'groq_error';
-          if (c === 'groq_net') G.downUntil = Date.now() + 60000;
-          console.warn('groq stt', e);
-          try {
-            text = await localFromBlob(blob);
-            T.toast && T.toast((c === 'groq_key' ? 'Groq key was rejected' : c === 'groq_limit' ? 'Groq limit reached for now' : 'Groq did not respond') + ': the recording was transcribed by the on-device model.', 4500);
-          } catch (e2) { reason = c; }
-        }
-        if (text) emit('f', { text: ' ' + text });
+        try { send = await prepareAudio(blob); } catch (e) { send = blob; /* this browser cannot open its own recording: the service can */ }
       }
-      emit('p', { text: '' });
-      G.on = false; G.finishing = null; setState('idle', reason || undefined);
+      if (send) G.pending.push({ blob, send, sec: G.sec, hint: (auto && G.sec >= 4 ? autoHint() : hint).replace(/\s+/g, ' ').trim() });
+      finish(await drain());
     })();
+    return G.finishing;
+  },
+  retry() {
+    if (G.on || !G.pending.length) return Promise.resolve();
+    G.on = true; setState('finishing'); emit('p', { text: '… transcribing' });
+    /* the person asks for it: do not wait for the end of a pause */
+    downUntil.groq = downUntil.gemini = 0;
+    G.finishing = drain().then(finish);
     return G.finishing;
   }
 };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') return; if (state === 'listening' && cur === groq) groq.stop(); coolMic(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') return; if (state === 'listening' && cur === cloud) cloud.stop(); coolMic(); });
 window.addEventListener('hashchange', () => { if (!G.on) coolMic(); });
+if (canLocal) isCached().catch(() => {}); /* mode() must know whether the model is here */
 
 /* ---------- the engine the app uses (same shape as the platform's dictation) ---------- */
 let cur = null;
 const engine = {
   onPartial(f) { cbs.p.push(f); }, onFinal(f) { cbs.f.push(f); }, onState(f) { cbs.s.push(f); },
   active() { return !!cur && cur.active(); },
-  start(opts) { const m = mode(); if (m === 'none') return Promise.reject({ code: 'unavailable' }); cur = m === 'groq' ? groq : m === 'web' ? web : local; return cur.start(opts); },
-  stop() { return cur ? cur.stop() : Promise.resolve(); }
+  start(opts) { const m = mode(); if (m === 'none') return Promise.reject({ code: 'unavailable' }); cur = m === 'cloud' ? cloud : m === 'web' ? web : local; if (cur !== cloud && !(opts && opts.keep)) dropPending(); return cur.start(opts); },
+  stop() { return cur ? cur.stop() : Promise.resolve(); },
+  /* recognise the kept recordings once more */
+  retry() { if (engine.active() || !G.pending.length) return Promise.resolve(); cur = cloud; return cloud.retry(); }
 };
 
 T.speech = {
-  isIOS, standalone, canLocal, canWeb, canGroq, prefs, savePrefs, mode, curModel, isCached, load, removeModel, cachedInfo,
-  /* words the current exercise expects: sent to Groq as a hint (prompt); '' to clear */
-  setHint(t) { G.hint = String(t || ''); },
-  groqForm, pickMime, groqOk,
+  isIOS, standalone, canLocal, canWeb, canCloud, prefs, savePrefs, mode, curModel, isCached, load, removeModel, cachedInfo,
+  /* words of the topic: a hint for spelling. '' = take the heading of the screen, false = no hint at all */
+  setHint(t) { G.hint = t === false ? false : String(t || ''); },
+  pickMime, coolMic, dropPending,
+  pending: () => G.pending.length > 0,
+  /* recordings left today on the free Groq plan (null without a Groq key: Google does not say) */
+  left: () => (keyOf('groq') ? Math.max(0, GROQ_DAY - (used().groq || 0)) : null),
+  usageText() { const l = T.speech.left(), g = keyOf('gemini') ? 'Google: ' + (used().gemini || 0) + ' sent' : ''; return [l == null ? '' : 'Groq: ' + l + ' of ' + GROQ_DAY + ' left', g].filter(Boolean).join(' · '); },
+  /* a tiny request to check the Google key */
+  async testGemini() { const res = await fetch(GEM_STT + GEM_MODEL, { headers: { 'x-goog-api-key': keyOf('gemini') } }).catch(() => { throw { code: 'network' }; }); if (res.ok) { badKey.gemini = ''; return; } throw gemError(res.status, await res.json().catch(() => null)); },
   /* the engine in use, for people */
-  label() { const m = mode(); return m === 'groq' ? 'Groq · Whisper large-v3' : m === 'web' ? 'browser service' : m === 'local' ? 'on-device model ' + curModel().name : 'none'; },
+  label() { const m = mode(); return m === 'cloud' ? ((cloudNow()[0] || cloudAll()[0]) === 'gemini' ? 'Google · Gemini Transcribe' : 'Groq · Whisper large-v3') : m === 'web' ? 'browser service' : m === 'local' ? 'on-device model ' + curModel().name : 'none'; },
   engine: () => (mode() === 'none' ? null : engine),
   state: () => state,
   loaded: () => W.loaded && W.key === curModel().key,
   gpu: () => W.gpu,
   lastMs: () => W.lastMs,
-  lastAudio: () => (cur === local ? L.url : cur === groq ? G.url : ''),
+  lastAudio: () => (cur === local ? L.url : cur === cloud ? G.url : ''),
   lastSeconds: () => L.lastSec,
   /* load a model that is already on the device, so the first phrase is quick */
   warm() { if (T.inClaude || mode() !== 'local') return; const m = curModel(); isCached(m).then(ok => { if (ok) load(m).catch(() => {}); }); }
@@ -599,12 +690,12 @@ T.sttPrefs = function (host) {
   const draw = async () => {
     if (!host.isConnected) return;
     const p = prefs(), m = curModel(), md = mode(), have = canLocal ? await isCached(m) : false;
-    const engSeg = '<div class="seg" data-stt="engine" style="flex-wrap:wrap">' + [['auto', 'auto'], ['groq', 'Groq'], ['local', 'in app'], ['web', 'browser']].filter(o => o[0] !== 'web' || canWeb).filter(o => o[0] !== 'local' || canLocal).filter(o => o[0] !== 'groq' || canGroq)
+    const engSeg = '<div class="seg" data-stt="engine" style="flex-wrap:wrap">' + [['auto', 'auto'], ['groq', 'Groq'], ['gemini', 'Google'], ['local', 'in app'], ['web', 'browser']].filter(o => o[0] !== 'web' || canWeb).filter(o => o[0] !== 'local' || canLocal).filter(o => (o[0] !== 'groq' && o[0] !== 'gemini') || canCloud)
       .map(o => '<button type="button" data-v="' + o[0] + '" aria-pressed="' + (p.engine === o[0]) + '">' + o[1] + '</button>').join('') + '</div>';
     const modelList = Object.keys(T.STT_MODELS).map(k => { const x = T.STT_MODELS[k]; return '<button type="button" class="opt" data-sttm="' + k + '" aria-pressed="' + (m.key === k) + '"><span style="flex:1"><b>' + esc(x.name) + '</b> · ' + esc(x.size) + '<br><span class="small muted">' + esc(x.note) + '</span></span>' + (m.key === k ? '<span class="tag o">selected</span>' : '') + '</button>'; }).join('');
-    const gk = T.groqKey ? T.groqKey() : '';
-    const gnote = p.engine === 'groq' && md !== 'groq' ? (!gk ? ' A key is needed: <a href="#ai">AI</a>.' : ' Groq is unavailable.') : '';
-    const now = md === 'groq' ? 'Now: <b>Groq</b>'
+    const chosen = p.engine === 'groq' || p.engine === 'gemini' ? p.engine : '', ready = cloudNow();
+    const gnote = !chosen || ready[0] === chosen ? '' : !keyOf(chosen) ? ' A key is needed: <a href="#ai">AI</a>.' : ' ' + NAME[chosen] + ' is unavailable.';
+    const now = md === 'cloud' ? 'Now: <b>' + NAME[ready[0] || cloudAll()[0]] + '</b>' + (T.speech.usageText() ? '<br>Today: ' + esc(T.speech.usageText()) : '')
       : md === 'local' ? 'Now: <b>' + esc(m.name) + '</b>' + (have ? (W.loaded && W.key === m.key ? ' · loaded' : ' · downloaded') : ' · <b>not downloaded</b>')
       : md === 'web' ? 'Now: <b>browser</b>' : 'Speech recognition is unavailable.';
     const nowAll = now + gnote;
@@ -655,7 +746,7 @@ T.sttTest = function () {
           if (text) {
             const ck = T.check(text, [phrase]), sim = Math.round(T.similarity(text, phrase) * 100);
             out.innerHTML = T.diffHTML(text, phrase);
-            info.textContent = (ck.ok ? 'Matches the phrase. ' : 'Word match: ' + sim + '%. ') + (mode() === 'local' ? 'Model ' + curModel().name + (W.gpu ? ' (GPU)' : ' (CPU)') + '; last phrase transcribed in ' + (Math.max(W.lastMs, t0 ? Date.now() - t0 : 0) / 1000).toFixed(1).replace('.', ',') + ' s.' : mode() === 'groq' ? 'Groq transcribed the recording in ' + (Math.max(G.ms, 0) / 1000).toFixed(1).replace('.', ',') + ' s.' : '');
+            info.textContent = (ck.ok ? 'Matches the phrase. ' : 'Word match: ' + sim + '%. ') + (mode() === 'local' ? 'Model ' + curModel().name + (W.gpu ? ' (GPU)' : ' (CPU)') + '; last phrase transcribed in ' + (Math.max(W.lastMs, t0 ? Date.now() - t0 : 0) / 1000).toFixed(1).replace('.', ',') + ' s.' : mode() === 'cloud' ? NAME[G.by] + ' transcribed the recording in ' + (Math.max(G.ms, 0) / 1000).toFixed(1).replace('.', ',') + ' s.' : '');
           }
         }
       },
@@ -678,9 +769,11 @@ T.sttError = code => ({
   not_granted: 'Microphone not allowed.',
   unavailable: 'Speech recognition is unavailable here: you can type.',
   dismissed: 'Tap again to allow the microphone.',
-  groq_key: 'Groq key was rejected: check it on the AI page.',
-  groq_limit: 'Groq limit reached. Wait a minute.',
-  groq_net: 'Cannot reach Groq. Check your internet and turn on VPN.',
-  groq_error: 'Groq could not transcribe the recording. Tap again.'
+  cloud_key: 'The speech key was rejected: check it on the AI page.',
+  cloud_limit: 'Too many recordings in a row. The recording is kept: try again in a minute.',
+  cloud_day: 'No free recordings left for now. The recording is kept: try again later or add the second key on the AI page.',
+  cloud_net: 'No connection. The recording is kept: check your internet and VPN, then try again.',
+  cloud_error: 'The speech service did not answer. The recording is kept: try again.',
+  no_voice: 'I did not hear anything. Tap and speak again.'
 })[code] || 'Could not start the microphone. Tap again.';
 })();

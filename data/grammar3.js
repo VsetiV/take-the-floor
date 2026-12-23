@@ -60,7 +60,7 @@ TTF.grammar.push(
   ['mc','Today\'s conflicts are ___ more complex than those of the past.',['very','much','more'],1,'Усилитель сравнительной степени — much / far.'],
   ['mc','___ the inequality, the stronger the populism.',['More high','The higher','Higher'],1,'The + -er ..., the + -er ...'],
   ['mc','This was ___ treaty of the century.',['the most important','the more important','most important'],0,'Превосходная степень: the most + прилагательное.'],
-  ['mc','The war was not ___ long as expected.',['so','as','than'],1,'not as ... as.'],
+  ["mc","The war was not ___ long as expected.",["more","as","than"],1,"not as ... as."],
   ['gap','Germany is ___ (large) economy in Europe.',['the largest'],'Превосходная степень: the largest.'],
   ['gap','The situation is getting ___ (bad) and worse.',['worse'],'bad — worse.'],
   ['fix','This party is more stronger than before.',['This party is stronger than before.','This party is much stronger than before.'],'stronger или much stronger, без more.'],
