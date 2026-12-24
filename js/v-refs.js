@@ -14,15 +14,10 @@ const item = (title, by, url, note) => '<li class="ref">' +
   (note ? '<p class="ref-n">' + esc(note) + '</p>' : '') + '</li>';
 
 function render(main) {
-  const R = T.references || [];
-  main.innerHTML = T.hero({ title: 'references' }) +
-    GROUPS.map(g => {
-      const L = R.filter(r => r[0] === g[0]);
-      return L.length ? '<section class="refs"><h2 class="disp">' + esc(g[1]) + '</h2><p class="small muted">' + esc(g[2]) + '</p><ol>' +
-        L.map(r => item(r[1], r[2], r[3], r[4])).join('') + '</ol></section>' : '';
-    }).join('') +
-    '<section class="refs"><h2 class="disp">material</h2><p class="small muted">Фразы, примеры и задания написаны для приложения. Слова карточек — из открытых списков и Викисловаря (CC BY-SA 4.0). Статьи — из изданий с открытой лицензией, автор и лицензия указаны.</p><ol>' +
-    (T.sources || []).map(s => item(s[0], '', s[1], s[2])).join('') + '</ol></section>';
+  const part = (title, about, L) => L.length ? T.fold(title, String(L.length), '<p class="small muted">' + esc(about) + '</p><ol class="refs">' + L.join('') + '</ol>') : '';
+  main.innerHTML = T.hero({ title: 'references' }) + '<div class="uparts">' +
+    GROUPS.map(g => part(g[1], g[2], (T.references || []).filter(r => r[0] === g[0]).map(r => item(r[1], r[2], r[3], r[4])))).join('') +
+    part('material', 'Фразы, примеры и задания написаны для приложения. Слова карточек взяты из открытых списков и Викисловаря (CC BY-SA 4.0). Статьи взяты из изданий с открытой лицензией, автор и лицензия указаны.', (T.sources || []).map(s => item(s[0], '', s[1], s[2]))) + '</div>';
 }
 T.views.refs = { render };
 })();

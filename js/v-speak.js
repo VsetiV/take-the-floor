@@ -12,174 +12,157 @@ function phrasesFor(task) {
   if (ids.length < 4) ((task.g ? PH_G : PH_CATS)[task.kind] || PH_CATS.q).forEach(cat => { const opts = (T.phrases || []).filter(p => p[1] === cat && ids.indexOf(p[0]) < 0); if (opts.length && ids.length < 4) ids.push(T.pick(opts)[0]); });
   return ids.map(id => T.phraseById[id]);
 }
+const SHORT = 'Say at least a couple of sentences.', TIME = 'Time is up.';
+const keepFb = (a, fb) => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); };
+const points = list => list ? '<ul class="points">' + list.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '';
+const sampleHTML = (text, more) => '<section><h2 class="disp">sample</h2><div class="better" lang="en">' + esc(text) + '</div><div class="row links">' + T.sayBtn(text, 'listen') + (more ? '<button class="lnk" type="button" data-copy>copy</button><button class="lnk" type="button" data-aloud>read aloud</button>' : '') + '</div></section>';
 
 /* ================= one speaking task ================= */
-/* v3 task cycle (Ellis 2009, Bygate 2001, noticing the gap): подготовка → говорю → образец → повтор.
+/* v3 task cycle (Ellis 2009, Bygate 2001, noticing the gap): prepare, speak, sample, repeat.
+   The question with the phrases to use and the microphone share one sheet; the sample, the second try and the comparison are the next sheets.
    The sample offline is a set of ready-made blocks (chunks) with examples; with the AI it is also a stronger version of the answer.
    The second attempt has a goal (use two blocks, fewer pauses, faster), and the numbers of both attempts are compared.
-   task: {kind, id, label, prompt, points, pro, con, ph, limit, prep, ctx}; back: {label, go} */
-const STEPS = ['prepare', 'speak', 'sample', 'repeat'];
+   task: {kind, id, label, prompt, points, pro, con, ph, limit, prep, ctx}; back: {label, go, next: {label, go}}; said: {text, sec}, an answer that was left halfway */
+const STEPS = ['prepare', 'speak', 'sample', 'repeat', 'done'];
 const PREP = { q: 30, debate: 45, long: 60, uni: 45 };
-T.speakTask = function (main, task, back) {
-  const prev = T.attemptsList('speak').filter(a => a.task === task.id);
-  const targets = phrasesFor(task).slice(0, 3).map(p => ({ en: p[2], ru: p[3], ex: p[4] }));
-  let side = '', notes = '';
-  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← ' + esc(back.label) + '</button><p class="kicker">' + esc(task.label || KIND[task.kind] || '') + (prev.length ? ' · attempt ' + (prev.length + 1) : '') + '</p></div>' +
-    '<div id="flow"></div><div class="stage r rise"><p class="prompt">' + esc(task.prompt) + '</p>' +
-    (task.points ? '<p class="kicker">plan</p><ul class="points">' + task.points.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
-    (task.pro ? '<div class="seg" id="side" style="margin:4px 0 14px"><button type="button" data-s="for" aria-pressed="false">for</button><button type="button" data-s="against" aria-pressed="false">against</button></div><div id="args"></div>' : '') +
-    (task.interpret ? '' : '<div class="row" style="margin-top:14px">' + T.sayBtn(task.prompt, 'listen') + '</div>') + '</div>' +
-    '<div id="prep"></div><div id="sp"></div><div id="res"></div><div id="rep"></div>';
-  $('#back', main).addEventListener('click', () => back.go());
-  const nxt = back.next || back;
-  const flow = $('#flow', main), step = i => { flow.innerHTML = T.flowSteps(STEPS, i); };
-  step(0);
-  if (task.pro) {
-    $('#side', main).addEventListener('click', e => {
-      const b = e.target.closest('[data-s]'); if (!b) return; side = b.dataset.s;
-      T.$$('#side button', main).forEach(x => x.setAttribute('aria-pressed', x === b));
-      const args = side === 'for' ? task.pro : task.con;
-      $('#args', main).innerHTML = '<p class="kicker">arguments</p><ul class="points">' + args.map(a => '<li>' + esc(a) + '</li>').join('') + '</ul>';
-    });
-  }
-  const prep = $('#prep', main), sp = $('#sp', main), res = $('#res', main), rep = $('#rep', main);
+const NOTES = off => '<input type="text" id="notes" placeholder="keywords for your plan" aria-label="Notes" autocomplete="off" spellcheck="false"' + (off ? ' hidden' : '') + '>';
+T.speakTask = function (main, task, back, said) {
+  const prev = T.attemptsList('speak').filter(a => a.task === task.id), last = prev[prev.length - 1], nxt = back.next || back;
+  const targets = task.interpret ? [] : phrasesFor(task).slice(0, 3).map(p => ({ en: p[2], ru: p[3], ex: p[4] }));
   const dinfo = { id: 'task:' + task.id, view: 'speak', ref: { task }, title: String(task.label ? task.label + ': ' : '') + String(task.prompt).slice(0, 110), then: () => back.go() };
-  const chunkList = (text, big) => '<div class="list chunks">' + targets.map(t => { const u = text != null && T.chunkUsed(text, t.en); return '<div class="li"><span class="dot ' + (text == null ? 'y' : u ? 'done' : 'o') + '" style="width:28px;height:28px;font-size:var(--fs-1)">' + (text == null ? '•' : u ? '✓' : '–') + '</span><div class="tx"><div class="en"><b>' + esc(t.en) + '</b> <span class="ru">' + esc(t.ru) + '</span></div>' + (big && t.ex ? '<div class="small" style="margin-top:4px">' + esc(t.ex) + '</div>' : '') + '</div>' + (big && t.ex ? T.sayBtn(t.ex, '') : '') + '</div>'; }).join('') + '</div>';
-  const used = text => targets.filter(t => T.chunkUsed(text, t.en)).length;
+  const head = T.runOn(main, 'speaking', back), stage = head.stage, step = i => head.at(STEPS[i], i / 4);
+  const ask = '<div class="khead"><p class="kicker">' + esc(task.label || KIND[task.kind] || '') + (prev.length ? ' · attempt ' + (prev.length + 1) : '') + '</p>' + (task.interpret ? '' : T.sayIcon(task.prompt)) + '</div>' + T.prompt(task.prompt, task.interpret);
+  /* two phrases to hold in mind for the first try; the third one comes with the sample */
+  const use = targets.length ? '<div class="use"><p class="kicker">try to use</p>' + T.bits(targets.slice(0, 2)) + '</div>' : '', tick = box => v => T.bitsTick($('.bits', box), targets, v);
+  const save = (x, rep) => {
+    const p = x.pauses;
+    T.log(rep ? 'speak2' : 'speak'); T.log('words', x.words);
+    return T.addAttempt(Object.assign({ kind: 'speak', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: x.text.slice(0, 4000), sec: x.sec, words: x.words, wpm: x.wpm, pz: p ? p.n : null, pzs: p ? Math.round(p.sec * 10) / 10 : null, side }, rep ? { rep } : null));
+  };
+  /* the answer is read when the last words are recognised; a second tap in that time does nothing */
+  const taken = (box, then) => { let fin = false; return async () => {
+    if (fin || !await T.halt(box)) return;
+    const x = T.measure(box); if (x.words < 3) { T.toast(SHORT); return; }
+    fin = true; T.unsaid = null; T.undefer(dinfo.id); then(x);
+  }; };
+  const unsaid = box => { T.unsaid = () => { const x = T.measure(box); return x.words < 5 ? null : { view: 'speak', intent: { task, said: { text: x.text, sec: x.sec } } }; }; };
+  let side = '', sheet, x1, a1, better = '';
 
   /* 1. preparation: time to plan, keywords only, the blocks to use */
-  let left = task.prep || PREP[task.kind] || 30;
-  prep.innerHTML = '<div class="card y"><p class="kicker">step 1 · prepare</p><div class="row" style="justify-content:space-between"><div class="timerbig" id="pt">' + T.fmtTime(left) + '</div><button class="btn" id="skip" type="button">start speaking</button></div>' +
-    '<input type="text" id="notes" placeholder="keywords: cause, two examples, my view…" aria-label="Notes" autocomplete="off" spellcheck="false">' +
-    '<p class="kicker" style="margin-top:14px">chunks</p>' + chunkList(null, false) + '<div class="row" style="margin-top:10px">' + T.deferBtn('speak') + '</div></div>';
-  const iv = setInterval(() => { left--; const el = $('#pt', prep); if (!el) { clearInterval(iv); return; } el.textContent = T.fmtTime(Math.max(0, left)); if (left <= 0) { clearInterval(iv); go(true); } }, 1000);
-  $('#skip', prep).addEventListener('click', () => { clearInterval(iv); go(false); });
-  T.deferBind(prep, 'speak', dinfo, () => { clearInterval(iv); back.go(); });
+  /* the time is for thinking: the field for keywords comes on request; at a keyboard a long turn has it at once */
+  let left = task.prep || PREP[task.kind] || 30; const byTap = left < 60 || T.finger();
+  step(0);
+  sheet = T.swap(stage, '<div class="stage task">' + ask + points(task.points) +
+    (task.pro ? '<div class="seg" id="side"><button type="button" data-s="for" aria-pressed="false">for</button><button type="button" data-s="against" aria-pressed="false">against</button></div>' : '') + use +
+    NOTES(byTap) +
+    '<div class="row pace pin" id="acts"><b class="timerbig" id="pt">' + T.fmtTime(left) + '</b><button class="btn" id="skip" type="button">start speaking</button><div class="row links">' + (byTap ? '<button class="lnk" id="plan" type="button">write a plan</button>' : '') + T.deferBtn('speak') + '</div></div></div>');
+  const iv = setInterval(() => { const el = $('#pt', sheet); if (!el || !el.isConnected) return clearInterval(iv); el.textContent = T.fmtTime(Math.max(0, --left)); if (left <= 0) { T.toast(TIME); speak(); } }, 1000);
+  $('#skip', sheet).addEventListener('click', () => speak(true));
+  T.deferBind(sheet, 'speak', dinfo);
+  const plan = $('#plan', sheet); if (plan) plan.addEventListener('click', () => { const go = T.flow(sheet), f = $('#notes', sheet); f.hidden = false; plan.remove(); go(); f.focus({ preventScroll: true }); T.see(sheet); });
+  if (task.pro) $('#side', sheet).addEventListener('click', e => {
+    const b = e.target.closest('[data-s]'), was = $('.args', sheet); if (!b || side === b.dataset.s) return;
+    const go = T.flow(sheet, { out: was }); side = b.dataset.s; if (was) was.remove();
+    T.$$('#side button', sheet).forEach(x => x.setAttribute('aria-pressed', x === b));
+    $('#side', sheet).insertAdjacentHTML('afterend', '<div class="args">' + points(side === 'for' ? task.pro : task.con) + '</div>'); go();
+  });
 
-  /* 2. speaking */
-  let sb = null, x1 = null, a1 = null, better1 = '';
-  function go(timeUp) {
-    const ni = $('#notes', prep); notes = ni ? ni.value.trim() : notes;
-    step(1);
-    prep.innerHTML = (timeUp ? '<p class="note">Time is up.</p>' : '') + (notes ? '<p class="small muted"><b>' + esc(notes) + '</b></p>' : '') +
-      '<div class="chips" style="margin:0 0 10px">' + targets.map(t => '<span class="tag y" lang="en">' + esc(t.en) + '</span>').join('') + '</div>';
-    sp.innerHTML = '<div class="stage"><p class="kicker">step 2 · speak</p><div id="sb"></div><div class="row" style="margin-top:14px"><button class="btn" id="done" type="button">done</button><button class="btn ghost" id="reset" type="button">start over</button></div></div>';
-    sb = T.speakBox($('#sb', sp), { defer: dinfo, limit: task.limit, big: true, onLimit: () => { T.toast('Time is up.'); const d = $('#done', sp); if (d) d.focus(); } });
-    $('#done', sp).addEventListener('click', done1);
-    $('#reset', sp).addEventListener('click', () => { sb.stop(); sb.reset(); });
-  }
-  const measure = box => { const text = box.text, sec = Math.max(1, box.seconds), words = T.words(text); return { text, sec, words, wpm: sec >= 10 ? Math.round(words / (sec / 60)) : null, pauses: box.pauses, chunks: [used(text), targets.length] }; };
-  let fin1 = false;
-  async function done1() {
-    if (fin1) return;
-    if (!await T.halt(sb)) return;
-    const x = measure(sb);
-    if (x.words < 3) { T.toast('Say at least a couple of sentences.'); return; }
-    fin1 = true; x1 = x; T.undefer(dinfo.id); T.$$('#sp button', main).forEach(b => { b.disabled = true; }); sb.ta.readOnly = true;
-    a1 = T.addAttempt({ kind: 'speak', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: x.text.slice(0, 4000), sec: x.sec, words: x.words, wpm: x.wpm, pz: x.pauses ? x.pauses.n : null, pzs: x.pauses ? Math.round(x.pauses.sec * 10) / 10 : null, side });
-    T.log('speak'); T.log('words', x.words); if (/^unit-\w+-t$/.test(task.id)) T.log('utask'); if (task.kind === 'debate') T.log('debate');
-    sample();
+  /* 2. speaking: the same sheet, the microphone in place of the plan; pressed by hand, it listens at once */
+  function speak(now) {
+    clearInterval(iv); step(1);
+    const notes = $('#notes', sheet).value.trim(), go = said ? () => {} : T.flow(sheet);
+    T.$$('#notes,#acts', sheet).forEach(e => e.remove());
+    sheet.insertAdjacentHTML('beforeend', (notes ? '<p class="mine">' + esc(notes) + '</p>' : '') + '<div id="sb"></div><div class="row" id="acts"><button class="btn" id="done" type="button">done</button></div>');
+    const box = T.speakBox($('#sb', sheet), { defer: dinfo, limit: task.limit, again: true, had: said, onInput: tick(sheet), onLimit: () => { T.toast(TIME); T.aim($('#done', sheet)); } });
+    unsaid(box); $('#done', sheet).addEventListener('click', taken(box, sample));
+    const see = () => T.see($('#acts', sheet)); go(); if (said) setTimeout(see, 500); else see(); if (now) box.start();
   }
 
   /* 3. the sample: blocks with examples (offline) and the AI's stronger version */
-  function sample() {
+  function sample(x) {
+    x1 = x; a1 = save(x); if (/^unit-\w+-t$/.test(task.id)) T.log('utask'); if (task.kind === 'debate') T.log('debate');
     step(2);
-    const last = prev[prev.length - 1];
-    res.innerHTML = '<p class="kicker" style="margin-top:22px">step 3 · sample</p>' + T.fluStats(x1, last && last.wpm ? { words: last.words, wpm: last.wpm } : null) +
-      (task.model ? '<section><h2 class="disp">sample</h2><div class="better" style="margin-top:14px">' + esc(task.model) + '</div><div class="row" style="margin-top:10px">' + T.sayBtn(task.model, 'listen') + '</div></section>' : '') +
-      (task.interpret ? '<div id="chl" hidden></div>' : '<section><h2 class="disp">chunks</h2><div id="chl">' + chunkList(x1.text, true) + '</div></section>') +
-      '<div id="fb"></div><div class="row" id="next" style="margin-top:22px"><button class="btn" id="again2" type="button">repeat</button><button class="btn ghost" id="other" type="button">' + esc(nxt.label) + '</button></div>';
-    const fbHost = $('#fb', res);
-    const o = { mode: 'speak', task: task.prompt + (side ? ' (the learner argues ' + side + ' the motion)' : '') + (task.ctx ? '\n' + task.ctx : ''), text: x1.text, sec: x1.sec, words: x1.words, wpm: x1.wpm };
-    const opts = { label: 'Reading your answer…', hintFirst: true, holdBetter: true, onShadow: shadowModal, onResult: fb => {
-      better1 = fb.better || ''; a1.level = fb.level; a1.scores = fb.scores; a1.fb = fb; T.touch('attempts', a1.id);
-      (fb.phrases || []).slice(0, 2).forEach(p => { if (!targets.some(t => T.same(t.en, p.en))) targets.push({ en: p.en, ru: p.ru, ex: '' }); });
-      const chl = $('#chl', res); if (chl) chl.innerHTML = chunkList(x1.text, true);
-    } };
-    if (T.aiReady() && T.set().autoCheck) T.feedbackFlow(fbHost, o, opts);
-    else if (T.aiReady()) { fbHost.innerHTML = '<button class="btn" type="button">get feedback</button>'; T.$('button', fbHost).addEventListener('click', () => T.feedbackFlow(fbHost, o, opts)); }
-    else fbHost.innerHTML = '<p class="small muted">' + (T.inClaude ? '' : '<a href="#ai">connect ai</a>') + '</p>';
-    $('#again2', res).addEventListener('click', retry);
-    $('#other', res).addEventListener('click', () => nxt.go());
+    sheet = T.swap(stage, '<div class="stage task"><p class="kicker">' + esc(task.prompt) + '</p>' + T.fluStats(x, last && last.wpm ? last : null) + '<div id="fb"></div>' +
+      (task.model ? sampleHTML(task.model) : '') + (targets.length ? '<section><h2 class="disp">phrases</h2><div id="chl">' + T.bits(targets, x.text, true) + '</div></section>' : '') +
+      '<div class="row" id="acts"><button class="btn" id="again2" type="button">repeat</button></div><div class="row links"><button class="lnk" id="other" type="button">' + esc(nxt.label) + '</button></div></div>');
+    $('#again2', sheet).addEventListener('click', retry); $('#other', sheet).addEventListener('click', () => nxt.go());
+    const fb = $('#fb', sheet), o = { mode: 'speak', task: task.prompt + (side ? ' (the learner argues ' + side + ' the motion)' : '') + (task.ctx ? '\n' + task.ctx : ''), text: x.text, sec: x.sec, words: x.words, wpm: x.wpm };
+    const ai = () => T.feedbackFlow(fb, o, { label: 'Reading your answer…', hintFirst: true, holdBetter: true, onShadow: aloud, onResult: r => {
+      better = r.better || ''; keepFb(a1, r);
+      (r.phrases || []).slice(0, 2).forEach(p => { if (!targets.some(t => T.same(t.en, p.en))) targets.push({ en: p.en, ru: p.ru, ex: '' }); });
+      const l = $('#chl', sheet); if (l) l.innerHTML = T.bits(targets, x.text, true);
+    } });
+    if (T.aiReady() && T.set().autoCheck) ai();
+    else if (T.aiReady()) { fb.innerHTML = '<button class="btn ghost" type="button">get feedback</button>'; fb.firstChild.addEventListener('click', ai); }
+    else if (!T.inClaude) fb.innerHTML = '<p class="small muted"><a href="#ai">connect ai</a></p>';
   }
 
   /* 4. the same task again, with a goal */
   function retry() {
     step(3); T.stopSpeak();
-    $('#next', res).remove();
-    rep.innerHTML = '<div class="stage b rise" style="margin-top:22px"><p class="kicker">step 4 · repeat</p><h2 class="disp">same topic again</h2><p style="margin:8px 0 10px">Before: ' + (x1.wpm || '—') + ' wpm' + (x1.pauses ? ', pauses ' + x1.pauses.n : '') + '</p>' +
-      '<div class="chips" style="margin:0 0 10px">' + targets.map(t => '<span class="tag y" lang="en">' + esc(t.en) + '</span>').join('') + '</div><div id="sb2"></div><div class="row" style="margin-top:14px"><button class="btn" id="done2" type="button">done, compare</button></div></div><div id="cmp"></div>';
-    const sb2 = T.speakBox($('#sb2', rep), { defer: dinfo, limit: task.limit, big: true, onLimit: () => { T.toast('Time is up.'); } });
-    let fin2 = false;
-    rep.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    $('#done2', rep).addEventListener('click', async () => {
-      if (fin2) return;
-      if (!await T.halt(sb2)) return;
-      const x2 = measure(sb2);
-      if (x2.words < 3) { T.toast('Say at least a couple of sentences.'); return; }
-      fin2 = true; $('#done2', rep).disabled = true; sb2.ta.readOnly = true; T.undefer(dinfo.id);
-      const a2 = T.addAttempt({ kind: 'speak', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: x2.text.slice(0, 4000), sec: x2.sec, words: x2.words, wpm: x2.wpm, pz: x2.pauses ? x2.pauses.n : null, pzs: x2.pauses ? Math.round(x2.pauses.sec * 10) / 10 : null, side, rep: 2 });
-      T.log('speak2'); T.log('words', x2.words);
-      const gain = x1.wpm && x2.wpm ? Math.round((x2.wpm - x1.wpm) / x1.wpm * 100) : 0, goal = x2.chunks[0] >= Math.min(2, targets.length);
-      const cmp = $('#cmp', rep);
-      cmp.innerHTML = '<div class="rise"><p class="kicker" style="margin-top:22px">second try vs first</p><h2 class="disp">' + (goal ? 'Goal reached' : gain > 0 ? 'Pace up ' + gain + '%' : 'Done') + '</h2>' + T.fluStats(x2, x1) +
-        '<div id="chl2">' + chunkList(x2.text, false) + '</div>' +
-        '<div id="fb2"></div><div class="row" style="margin-top:18px">' + (T.aiReady() ? '<button class="btn" id="fbb2" type="button">feedback on try 2</button>' : '') + '<button class="btn" id="again" type="button">same topic again</button><button class="btn ghost" id="other2" type="button">' + esc(nxt.label) + '</button></div></div>';
-      if (better1) { const bh = document.createElement('section'); bh.innerHTML = '<h2 class="disp">sample</h2><div class="better" style="margin-top:14px">' + esc(better1) + '</div><div class="row" style="margin-top:10px">' + T.sayBtn(better1, 'listen') + '<button class="btn ghost sm" type="button" data-copy-better>copy</button><button class="btn ghost sm" type="button" data-shadow>read aloud</button></div>'; cmp.firstChild.insertBefore(bh, $('#fb2', cmp)); bh.addEventListener('click', e => { if (e.target.closest('[data-copy-better]')) T.copyText(better1); if (e.target.closest('[data-shadow]')) shadowModal(better1); }); }
-      const fb2 = $('#fbb2', cmp);
-      if (fb2) fb2.addEventListener('click', () => { fb2.remove(); T.feedbackFlow($('#fb2', cmp), { mode: 'speak', task: task.prompt, text: x2.text, sec: x2.sec, words: x2.words, wpm: x2.wpm }, { onShadow: shadowModal, onResult: fb => { a2.level = fb.level; a2.scores = fb.scores; a2.fb = fb; T.touch('attempts', a2.id); } }); });
-      $('#again', cmp).addEventListener('click', () => { T.speakTask(main, task, back); window.scrollTo(0, 0); });
-      $('#other2', cmp).addEventListener('click', () => nxt.go());
-    });
+    sheet = T.swap(stage, '<div class="stage task">' + ask + '<p class="kicker">goal: ' + [targets.length ? 'two of these phrases' : 'closer to the sample', x1.wpm ? 'more than ' + x1.wpm + ' words a minute' : ''].filter(Boolean).join(', ') + '</p>' + (targets.length ? T.bits(targets) : '') +
+      '<div id="sb2"></div><div class="row" id="acts"><button class="btn" id="done2" type="button">done</button></div></div>');
+    const box = T.speakBox($('#sb2', sheet), { defer: dinfo, limit: task.limit, again: true, onInput: tick(sheet), onLimit: () => T.toast(TIME) });
+    unsaid(box); $('#done2', sheet).addEventListener('click', taken(box, compare));
   }
+  function compare(x) {
+    const a2 = save(x, 2), gain = x1.wpm && x.wpm ? Math.round((x.wpm - x1.wpm) / x1.wpm * 100) : 0, n = targets.filter(t => T.chunkUsed(x.text, t.en)).length;
+    step(4);
+    sheet = T.swap(stage, '<div class="stage task"><p class="kicker">second try and first</p><h2 class="disp">' + (targets.length && n >= Math.min(2, targets.length) ? 'goal reached' : gain > 0 ? 'pace up ' + gain + '%' : 'done') + '</h2>' + T.fluStats(x, x1) +
+      (targets.length ? T.bits(targets, x.text) : '') + (better ? sampleHTML(better, true) : '') + '<div id="fb2"></div>' +
+      '<div class="row" id="acts"><button class="btn" id="other2" type="button">' + esc(nxt.label) + '</button></div><div class="row links">' + (T.aiReady() ? '<button class="lnk" id="fbb2" type="button">feedback on this try</button>' : '') + '<button class="lnk" id="again" type="button">same topic again</button></div></div>');
+    $('#other2', sheet).addEventListener('click', () => nxt.go()); $('#again', sheet).addEventListener('click', () => T.speakTask(main, task, back));
+    sheet.addEventListener('click', e => { if (e.target.closest('[data-copy]')) T.copyText(better); if (e.target.closest('[data-aloud]')) aloud(better); });
+    const f = $('#fbb2', sheet);
+    if (f) f.addEventListener('click', () => { f.remove(); T.feedbackFlow($('#fb2', sheet), { mode: 'speak', task: task.prompt, text: x.text, sec: x.sec, words: x.words, wpm: x.wpm }, { onShadow: aloud, onResult: r => keepFb(a2, r) }); });
+  }
+  if (said) speak();
 };
 
-function shadowModal(text) {
-  T.modal('<h2 class="disp">read it aloud</h2><div class="better">' + esc(text) + '</div>' +
-    '<div class="row" style="margin-top:14px">' + T.sayBtn(text, 'listen') + '<button class="btn ghost sm" type="button" data-say="' + esc(text) + '" data-rate="0.8">slow</button><button class="btn sm" type="button" data-close>close</button></div>');
+function aloud(text) {
+  T.modal('<h2 class="disp">read it aloud</h2><div class="better" lang="en">' + esc(text) + '</div>' +
+    '<div class="row">' + T.sayBtn(text, 'listen') + '<button class="btn ghost sm" type="button" data-say="' + esc(text) + '" data-rate="0.8">slow</button><button class="btn ghost sm" type="button" data-close>close</button></div>');
 }
 
 /* ================= 4/3/2 sprint ================= */
 function sprintRun(main, topic, short, back) {
-  const lims = short ? [120, 90, 60] : [240, 180, 120], rounds = [];
-  let r = 0, sb = null, closing = false;
+  const lims = short ? [120, 90, 60] : [240, 180, 120], rounds = [], head = T.runOn(main, 'speaking', back), stage = head.stage;
+  const dinfo = { id: 'sprint:' + topic.id, view: 'speak', ref: { sprint: topic, short }, title: '4/3/2: ' + String(topic.prompt).slice(0, 110), then: () => back.go() };
+  let r = 0;
   T.strandNow = 'flu'; /* fluency strand: the same familiar content, faster */
-  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← ' + esc(back.label) + '</button><p class="kicker">4/3/2 Sprint</p></div>' +
-    '<div class="stage r"><p class="prompt">' + esc(topic.prompt) + '</p>' + (topic.points ? '<ul class="points">' + topic.points.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') + '</div><div id="rd"></div>';
-  $('#back', main).addEventListener('click', () => back.go());
-  const rd = $('#rd', main);
   round();
-  function round() {
-    closing = false;
-    rd.innerHTML = '<div class="stage"><p class="kicker">round ' + (r + 1) + ' of 3 · ' + T.fmtTime(lims[r]) + '</p><h2 class="disp">' + ['tell it all', 'faster', 'even faster'][r] + '</h2>' +
-      '<div id="sb"></div><div class="row" style="margin-top:14px"><button class="btn" id="fin" type="button">finish round</button></div></div>';
-    sb = T.speakBox($('#sb', rd), { defer: { id: 'sprint:' + topic.id, view: 'speak', ref: { sprint: topic, short }, title: '4/3/2: ' + String(topic.prompt).slice(0, 110), then: () => back.go() }, limit: lims[r], big: true, onLimit: finishRound });
-    $('#fin', rd).addEventListener('click', finishRound);
+  function round(now) {
+    head.at((r + 1) + ' / 3', r / 3);
+    const sheet = T.swap(stage, '<div class="stage task"><p class="kicker">4/3/2 sprint · ' + ['tell it all', 'the same, faster', 'even faster'][r] + '</p>' + T.prompt(topic.prompt) + points(topic.points) +
+      '<div id="sb"></div><div class="row" id="acts"><button class="btn" id="fin" type="button">finish round</button></div></div>');
+    let closing = false;
+    const end = async () => {
+      if (closing) return; closing = true; await box.stop();
+      const x = T.measure(box); rounds.push(x); r++; if (r < 3) between(x); else results();
+    };
+    const box = T.speakBox($('#sb', sheet), { defer: dinfo, limit: lims[r], again: true, onLimit: end });
+    $('#fin', sheet).addEventListener('click', end);
+    if (now) box.start();
   }
-  async function finishRound() {
-    if (closing) return; closing = true;
-    await sb.stop();
-    const text = sb.text, sec = Math.max(1, sb.seconds), words = T.words(text), pz = sb.pauses;
-    rounds.push({ text, sec, words, wpm: sec >= 10 ? Math.round(words / (sec / 60)) : 0, pz: pz ? pz.n : null });
-    r++;
-    if (r < 3) {
-      const x = rounds[r - 1];
-      rd.innerHTML = '<div class="card y rise"><p class="kicker">round ' + r + ' done</p><div class="stats"><div class="stat"><div class="num">' + x.words + '</div><p>words</p></div><div class="stat"><div class="num">' + (x.wpm || '—') + '</div><p>words per minute</p></div>' + (x.pz != null ? '<div class="stat"><div class="num">' + x.pz + '</div><p>pauses over 1 s</p></div>' : '') + '</div><button class="btn" id="nx" type="button">start round ' + (r + 1) + '</button></div>';
-      $('#nx', rd).addEventListener('click', round);
-    } else results();
+  function between(x) {
+    head.at(r + ' / 3', r / 3);
+    const sheet = T.swap(stage, '<div class="stage task"><p class="kicker">round ' + r + ' done</p>' + T.fluStats(x, rounds[r - 2]) + '<div class="row" id="acts"><button class="btn" id="nx" type="button">start round ' + (r + 1) + ' · ' + T.fmtTime(lims[r]) + '</button></div></div>');
+    $('#nx', sheet).addEventListener('click', () => round(true)); T.aim($('#nx', sheet));
   }
   function results() {
-    const totalW = rounds.reduce((s, x) => s + x.words, 0), last = rounds[2], max = Math.max(1, ...rounds.map(x => x.wpm));
-    const a = T.addAttempt({ kind: 'speak', sub: 'sprint', task: topic.id, title: String(topic.prompt).slice(0, 160), text: last.text.slice(0, 4000), sec: last.sec, words: last.words, wpm: last.wpm, rounds: rounds.map(x => ({ sec: x.sec, words: x.words, wpm: x.wpm })) });
-    T.log('speak'); T.log('sprint'); T.log('words', totalW); T.undefer('sprint:' + topic.id);
-    const gain = rounds[0].wpm ? Math.round((last.wpm - rounds[0].wpm) / rounds[0].wpm * 100) : 0;
-    rd.innerHTML = '<div class="rise"><p class="kicker">sprint result</p><h2 class="disp">' + (gain > 0 ? 'Pace up ' + gain + '%' : 'Sprint done') + '</h2>' +
-      '<div class="hbars" style="margin:18px 0">' + rounds.map((x, i) => '<div class="hbar"><span>round ' + (i + 1) + ' · ' + T.fmtTime(lims[i]) + '</span><span class="tr"><i style="width:' + Math.round(x.wpm / max * 100) + '%"></i></span><b>' + x.wpm + '</b></div>').join('') + '</div>' +
-      '<p class="muted small">Words: ' + totalW + (rounds.every(x => x.pz != null) ? ' · pauses: ' + rounds.map(x => x.pz).join(' → ') : '') + '</p><div id="fb"></div><div class="row" style="margin-top:20px"><button class="btn" id="fbb" type="button">feedback on last round</button><button class="btn ghost" id="bk" type="button">' + esc(back.label) + '</button></div></div>';
-    $('#bk', rd).addEventListener('click', () => back.go());
-    $('#fbb', rd).addEventListener('click', e => {
-      e.target.remove();
-      T.feedbackFlow($('#fb', rd), { mode: 'speak', task: topic.prompt, text: last.text, sec: last.sec, words: last.words, wpm: last.wpm }, { onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); }, onShadow: shadowModal });
+    const total = rounds.reduce((s, x) => s + x.words, 0), last = rounds[2], max = Math.max(1, ...rounds.map(x => x.wpm || 0));
+    const a = T.addAttempt({ kind: 'speak', sub: 'sprint', task: topic.id, title: String(topic.prompt).slice(0, 160), text: last.text.slice(0, 4000), sec: last.sec, words: last.words, wpm: last.wpm || 0, rounds: rounds.map(x => ({ sec: x.sec, words: x.words, wpm: x.wpm || 0 })) });
+    T.log('speak'); T.log('sprint'); T.log('words', total); T.undefer(dinfo.id);
+    const gain = rounds[0].wpm ? Math.round(((last.wpm || 0) - rounds[0].wpm) / rounds[0].wpm * 100) : 0;
+    head.at('done', 1);
+    const sheet = T.swap(stage, '<div class="stage task"><p class="kicker">words a minute, round by round</p><h2 class="disp">' + (gain > 0 ? 'pace up ' + gain + '%' : 'sprint done') + '</h2>' +
+      '<div class="hbars">' + rounds.map((x, i) => '<div class="hbar"><span>' + T.fmtTime(lims[i]) + '</span><span class="tr"><i style="--p:' + ((x.wpm || 0) / max).toFixed(3) + '"></i></span><b>' + (x.wpm || '—') + '</b></div>').join('') + '</div>' +
+      '<p class="muted small">' + total + ' words' + (rounds.every(x => x.pauses) ? ' · pauses ' + rounds.map(x => x.pauses.n).join(' → ') : '') + '</p><div id="fb"></div>' +
+      '<div class="row" id="acts"><button class="btn" id="bk" type="button">' + esc(back.label) + '</button></div><div class="row links"><button class="lnk" id="fbb" type="button">feedback on the last round</button></div></div>');
+    $('#bk', sheet).addEventListener('click', () => back.go());
+    $('#fbb', sheet).addEventListener('click', e => {
+      e.currentTarget.remove();
+      T.feedbackFlow($('#fb', sheet), { mode: 'speak', task: topic.prompt, text: last.text, sec: last.sec, words: last.words, wpm: last.wpm }, { onResult: fb => keepFb(a, fb), onShadow: aloud });
     });
   }
 }
@@ -202,96 +185,63 @@ const UNI = [
 const uniTask = x => ({ kind: 'uni', id: x[0], label: UNI_T[x[1]][0], prompt: x[2], points: x[3], ph: UNI_T[x[1]][1], limit: x[1] === 'qa' ? 45 : 60, prep: 45 });
 
 /* ================= Speak home ================= */
-function taskFrom(kind, x) {
-  const g = T.isG(x);
-  if (kind === 'q') return { kind, g, id: x[0], prompt: x[1], limit: 45 };
-  if (kind === 'long') return { kind, g, id: x.id, label: 'Long turn · ' + x.title, prompt: x.prompt, points: x.points, ph: x.ph, limit: 120, prep: 60 };
-  return { kind, g, id: x.id, prompt: x.motion, pro: x.pro, con: x.con, limit: 90 };
+const taskFrom = {
+  q: x => ({ kind: 'q', g: T.isG(x), id: x[0], prompt: x[1], limit: 45 }),
+  long: x => ({ kind: 'long', g: T.isG(x), id: x.id, label: 'Long turn · ' + x.title, prompt: x.prompt, points: x.points, ph: x.ph, limit: 120, prep: 60 }),
+  debate: x => ({ kind: 'debate', g: T.isG(x), id: x.id, prompt: x.motion, pro: x.pro, con: x.con, limit: 90 }),
+  uni: uniTask
+};
+const TABS = [['q', 'questions'], ['long', 'long turn'], ['debate', 'debate'], ['uni', 'university'], ['sprint', '4/3/2 sprint'], ['hist', 'history']];
+/* the topics of the sprint: long turns first, then questions of both kinds */
+function sprintTopics(dom) {
+  const q = T.questions.filter(x => !T.isG(x)).slice(0, 18).concat(T.questions.filter(T.isG).slice(0, 12));
+  return T.byDomain(T.longTurns, dom).map(l => ({ id: 'sp-' + l.id, prompt: l.prompt, points: l.points })).concat(T.byDomain(q, dom).map(x => ({ id: 'sp-' + x[0], prompt: x[1] })));
 }
-const SPEAK_TABS = [['q', 'questions'], ['long', 'long turn'], ['debate', 'debate'], ['uni', 'university'], ['sprint', '4/3/2 sprint'], ['hist', 'history']];
-function speakHome(main, tab, st) {
-  main = T.root(main);
-  tab = tab || 'q'; st = st || { open: false };
-  const tries = {}; T.attemptsList('speak').forEach(a => { tries[a.task] = (tries[a.task] || 0) + 1; });
-  const dom = T.set().domain || '', Q = T.byDomain(T.questions, dom), L = T.byDomain(T.longTurns, dom), D = T.byDomain(T.debates, dom);
-  const sprintTopics = () => {
-    const sq = T.questions.filter(q => !T.isG(q)).slice(0, 18).concat(T.questions.filter(T.isG).slice(0, 12));
-    return L.map(l => ({ id: 'sp-' + l.id, prompt: l.prompt, points: l.points })).concat(T.byDomain(sq, dom).map(q => ({ id: 'sp-' + q[0], prompt: q[1] })));
-  };
-  const lineOf = () => [tab === 'hist' || tab === 'uni' ? '' : T.domName(dom), SPEAK_TABS.find(t => t[0] === tab)[1]].filter(Boolean).join(' · ');
-  const sh = T.setupShell(main, { title: 'speaking', line: lineOf(), open: tab === 'hist' || st.open, onToggle: v => { st.open = v; },
-    body: '<div class="tabs" role="tablist">' + SPEAK_TABS.map(t => '<button role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>').join('') + '</div>' +
-      (tab === 'hist' || tab === 'uni' ? '' : '<div id="domh">' + T.domainSeg() + '</div>') + '<div id="pane" style="margin-top:14px"></div>' });
-  const back = { label: 'another topic', go: () => { speakHome(main, tab, st); window.scrollTo(0, 0); } };
-  main.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) speakHome(main, b.dataset.tab, st); });
-  if (tab !== 'hist' && tab !== 'uni') T.onDomain($('#domh', main), () => speakHome(main, tab, st));
-  const pane = $('#pane', main), host = sh.host;
-  const startTask = t => { sh.setOpen(false); T.speakTask(host, t, back); window.scrollTo(0, 0); };
-  const mark = id => tries[id] ? '<span class="tag b">' + tries[id] + '×</span>' : '';
-  const noTasks = () => { host.innerHTML = '<div class="empty">no tasks here yet</div>'; };
-  const rowBtn = (i, inner, id) => '<button type="button" class="li tile" data-i="' + i + '" style="background:none;border-bottom:1px solid var(--line)">' + inner + mark(id) + '</button>';
-  if (tab === 'q') {
-    const wt = T.weekTopic && T.weekTopic(), QS = wt ? Q.filter(q => T.onTopic(wt, q)).concat(Q.filter(q => !T.onTopic(wt, q))) : Q;
-    let shown = 8;
-    const drawQ = () => {
-      $('#ql', pane).innerHTML = QS.slice(0, shown).map(q => rowBtn(Q.indexOf(q), '<span class="tx en">' + esc(q[1]) + '</span>', q[0])).join('');
-      $('#qm', pane).hidden = shown >= QS.length;
+let short = true;
+const speakHome = (main, tab) => T.taskHome(main, {
+  title: 'speaking', tabs: TABS, tab: tab || 'q', plain: ['uni', 'hist'], panes: { hist: history },
+  items(tab, dom) {
+    const src = { q: T.questions, long: T.longTurns, debate: T.debates }[tab], tries = {}, wt = tab === 'q' && T.weekTopic && T.weekTopic();
+    T.attemptsList('speak').forEach(a => { tries[a.task] = (tries[a.task] || 0) + 1; });
+    const list = tab === 'sprint' ? sprintTopics(dom) : (tab === 'uni' ? UNI : T.byDomain(src, dom)).map(taskFrom[tab]), first = wt ? t => T.onTopic(wt, t) : null;
+    return {
+      list: first ? list.filter(first).concat(list.filter(t => !first(t))) : list, first, done: t => tries[t.id], mark: t => tries[t.id] ? tries[t.id] + '×' : '',
+      look: t => tab === 'long' ? '<b>' + esc(t.label.split(' · ')[1]) + '</b><br><span class="small muted">' + esc(t.prompt) + '</span>' : (tab === 'uni' ? '<span class="small muted">' + esc(t.label.toLowerCase()) + '</span><br>' : '') + esc(t.prompt)
     };
-    pane.innerHTML = '<div class="list" id="ql"></div><div class="row" style="margin-top:14px"><button class="btn ghost sm" id="qm" type="button">more</button></div>';
-    drawQ();
-    $('#qm', pane).addEventListener('click', () => { shown += 8; drawQ(); });
-    pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) startTask(taskFrom('q', Q[+b.dataset.i])); });
-    if (Q.length) { const onT = wt ? Q.filter(q => T.onTopic(wt, q) && !tries[q[0]]) : [], fresh = Q.filter(q => !tries[q[0]]); T.speakTask(host, taskFrom('q', T.pick(onT.length ? onT : fresh.length ? fresh : Q)), back); } else noTasks();
-  } else if (tab === 'long') {
-    pane.innerHTML = '<div class="list">' + L.map((l, i) => rowBtn(i, '<span class="tx"><b>' + esc(l.title) + '</b><br><span class="small muted">' + esc(l.prompt) + '</span></span>', l.id)).join('') + '</div>';
-    pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) startTask(taskFrom('long', L[+b.dataset.i])); });
-    const fl = L.filter(l => !tries[l.id]);
-    if (L.length) T.speakTask(host, taskFrom('long', T.pick(fl.length ? fl : L)), back); else noTasks();
-  } else if (tab === 'debate') {
-    pane.innerHTML = '<div class="list">' + D.map((d, i) => rowBtn(i, '<span class="tx en">' + esc(d.motion) + '</span>', d.id)).join('') + '</div>';
-    pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) startTask(taskFrom('debate', D[+b.dataset.i])); });
-    const fd = D.filter(d => !tries[d.id]);
-    if (D.length) T.speakTask(host, taskFrom('debate', T.pick(fd.length ? fd : D)), back); else noTasks();
-  } else if (tab === 'uni') {
-    pane.innerHTML = '<div class="list">' + UNI.map((x, i) => rowBtn(i, '<span class="tx"><span class="tag ' + ({ brief: 'r', explain: 'b', sum: 'y', qa: 'o' })[x[1]] + '">' + esc(UNI_T[x[1]][0]) + '</span><br><span class="en">' + esc(x[2]) + '</span></span>', x[0])).join('') + '</div>';
-    pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) startTask(uniTask(UNI[+b.dataset.i])); });
-    const fu = UNI.filter(x => !tries[x[0]]); T.speakTask(host, uniTask(T.pick(fu.length ? fu : UNI)), back);
-  } else if (tab === 'sprint') {
-    const topics = sprintTopics();
-    const runSprint = t => { sh.setOpen(false); sprintRun(host, t, st.short !== false, back); window.scrollTo(0, 0); };
-    pane.innerHTML = '<div class="seg" id="len"><button type="button" data-l="1" aria-pressed="' + (st.short !== false) + '">2 / 1.5 / 1 min</button><button type="button" data-l="0" aria-pressed="' + (st.short === false) + '">4 / 3 / 2 min</button></div>' +
-      '<div class="list" style="margin-top:12px">' + topics.map((t, i) => rowBtn(i, '<span class="tx en">' + esc(t.prompt) + '</span>', t.id)).join('') + '</div>';
-    $('#len', pane).addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; st.short = b.dataset.l === '1'; T.$$('#len button', pane).forEach(x => x.setAttribute('aria-pressed', x === b)); });
-    pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) runSprint(topics[+b.dataset.i]); });
-    if (topics.length) sprintRun(host, T.pick(topics), st.short !== false, back); else noTasks();
-  } else {
-    const list = T.attemptsList().filter(a => a.kind === 'speak' || a.kind === 'write' || a.kind === 'talk').reverse().slice(0, 60);
-    pane.innerHTML = list.length ? '<div class="list">' + list.map(a => '<button type="button" class="li tile" data-a="' + esc(a.id) + '" style="background:none;border-bottom:1px solid var(--line)"><span class="dot ' + (a.kind === 'write' ? 'y' : a.kind === 'talk' ? 'b' : 'r') + '" style="width:40px;height:40px;font-size:var(--fs-1)">' + esc(a.level || '·') + '</span><span class="tx"><span class="en">' + esc(a.title || '') + '</span><br><span class="small muted">' + new Date(a.created).toLocaleDateString('en-GB') + ' · ' + (a.words || 0) + ' words' + (a.wpm ? ' · ' + a.wpm + ' wpm' : '') + '</span></span></button>').join('') + '</div>' : '<div class="empty">Nothing here yet.</div>';
-    pane.addEventListener('click', e => {
-      const b = e.target.closest('[data-a]'); if (!b) return; const a = T.S.attempts[b.dataset.a]; if (!a) return;
-      T.modal('<p class="kicker">' + new Date(a.created).toLocaleString('en-GB') + '</p><h2 class="disp" style="font-size:var(--fs-5)">' + esc(a.title || '') + '</h2><p class="answer" style="margin-top:12px">' + esc(a.text || '') + '</p><div id="mfb"></div><div class="row end" style="margin-top:14px"><button class="btn" data-close type="button">close</button></div>', box => {
-        if (a.fb) T.renderFeedback($('#mfb', box), T.cleanFeedback(a.fb), { original: a.text });
-      });
+  },
+  play(host, t, back, tab) { if (tab === 'sprint') sprintRun(host, t, short, back); else T.speakTask(host, t, back); },
+  top: tab => tab === 'sprint' ? '<div class="seg"><button type="button" data-l="1" aria-pressed="' + short + '">2 / 1.5 / 1 min</button><button type="button" data-l="" aria-pressed="' + !short + '">4 / 3 / 2 min</button></div>' : '',
+  tap(e) { const l = e.target.closest('[data-l]'); if (l) { short = !!l.dataset.l; T.$$('button', l.parentNode).forEach(x => x.setAttribute('aria-pressed', x === l)); } }
+});
+/* the last answers, spoken and written, with their feedback */
+function history(pane) {
+  const list = T.attemptsList().filter(a => a.kind === 'speak' || a.kind === 'write' || a.kind === 'talk').reverse().slice(0, 60);
+  pane.innerHTML = '';
+  if (!list.length) { pane.innerHTML = '<div class="empty">Nothing here yet.</div>'; return; }
+  T.moreList(pane, list, a => '<button type="button" class="li tile" data-a="' + esc(a.id) + '"><span class="tx"><span class="en">' + esc(a.title || '') + '</span><br><span class="small muted">' + new Date(a.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' · ' + T.count(a.words || 0, 'word') + (a.wpm ? ' · ' + a.wpm + ' a minute' : '') + '</span></span>' + (a.level ? '<span class="when">' + esc(a.level) + '</span>' : '') + '</button>');
+  pane.onclick = e => {
+    const b = e.target.closest('[data-a]'), a = b && T.S.attempts[b.dataset.a]; if (!a) return;
+    T.modal('<p class="kicker">' + new Date(a.created).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + '</p><h2 class="disp">' + esc(a.title || '') + '</h2><p class="answer">' + esc(a.text || '') + '</p><div id="mfb"></div><div class="row"><button class="btn ghost" data-close type="button">close</button></div>', box => {
+      if (a.fb) T.renderFeedback($('#mfb', box), T.cleanFeedback(a.fb), { original: a.text });
     });
-  }
+  };
 }
 T.views.speak = {
   render(main) {
-    const it = T.takeIntent();
-    /* a question of the unit: the next one follows without the list */
-    if (it.task && it.task.unit && T.unitById(it.task.unit)) {
-      const back = { label: 'another topic', go: () => speakHome(main, 'q'), next: { label: 'next question', go: () => { T.speakTask(main, T.unitQuestion(T.unitById(it.task.unit)), back); window.scrollTo(0, 0); } } };
-      return T.speakTask(main, it.task, back);
+    const it = T.takeIntent(), said = it.said, home = tab => T.back(() => speakHome(main, tab)), other = tab => ({ label: 'another topic', go: () => home(tab) });
+    if (it.task && it.task.prompt) {
+      delete it.said; /* it is put back once */
+      /* a question of the unit: the next one follows without the list */
+      const unit = it.task.unit && T.unitById(it.task.unit), back = other(taskFrom[it.task.kind] ? it.task.kind : 'q');
+      if (unit) back.next = { label: 'next question', go: () => T.speakTask(main, T.unitQuestion(unit), back) };
+      return T.speakTask(main, it.task, back, said);
     }
-    if (it.task && it.task.prompt) return T.speakTask(main, it.task, { label: 'another topic', go: () => speakHome(main, ['q', 'long', 'debate', 'uni'].indexOf(it.task.kind) >= 0 ? it.task.kind : 'q') });
-    if (it.uni) { const x = UNI.find(u => u[0] === it.uni) || UNI[T.todayNum() % UNI.length]; return T.speakTask(main, uniTask(x), { label: 'another topic', go: () => speakHome(main, 'uni') }); }
-    if (it.sprint && it.sprint.prompt) return sprintRun(main, it.sprint, it.short !== false, { label: 'another topic', go: () => speakHome(main, 'sprint') });
+    if (it.uni) return T.speakTask(main, uniTask(UNI.find(u => u[0] === it.uni) || UNI[T.todayNum() % UNI.length]), other('uni'));
+    if (it.sprint && it.sprint.prompt) return sprintRun(main, it.sprint, it.short !== false, other('sprint'));
     if (it.kind) {
-      const back = { label: 'another topic', go: () => speakHome(main, it.kind) };
-      const tries = {}; T.attemptsList('speak').forEach(a => { tries[a.task] = 1; });
-      const src = it.kind === 'q' ? T.questions : it.kind === 'long' ? T.longTurns : T.debates;
-      const wt = it.week && T.weekTopic && T.weekTopic(), onT = wt ? src.filter(x => T.onTopic(wt, x)) : [];
-      return T.speakTask(main, taskFrom(it.kind, T.pickFresh(onT.some(x => !tries[Array.isArray(x) ? x[0] : x.id]) ? onT : src, x => tries[Array.isArray(x) ? x[0] : x.id])), back);
+      const tries = {}, id = x => Array.isArray(x) ? x[0] : x.id; T.attemptsList('speak').forEach(a => { tries[a.task] = 1; });
+      const src = it.kind === 'q' ? T.questions : it.kind === 'long' ? T.longTurns : T.debates, wt = it.week && T.weekTopic && T.weekTopic(), onT = wt ? src.filter(x => T.onTopic(wt, x)) : [];
+      return T.speakTask(main, taskFrom[it.kind](T.pickFresh(onT.some(x => !tries[id(x)]) ? onT : src, x => tries[id(x)])), other(it.kind));
     }
     speakHome(main, 'q');
   }
@@ -311,69 +261,71 @@ async function echoSource(intent) {
   return t ? { id: t.id, title: t.title, s: t.s.slice(0, 10) } : null;
 }
 function echoView(main, intent) {
-  main.innerHTML = '<div id="hd"></div><div id="echo"><p class="muted">Loading…</p></div>';
-  $('#hd', main).innerHTML = T.hero({ title: 'echo' });
+  main.innerHTML = '<div class="shell">' + T.hero({ title: 'echo' }) + '<div id="echo"><p class="muted wait">Loading…</p></div></div>';
   const box = $('#echo', main);
   echoSource(intent).then(src => {
     if (!box.isConnected) return;
     if (!src) { box.innerHTML = '<div class="note r">No text to repeat yet.</div>'; return; }
-    let i = 0; const scs = []; let logged = false;
-    const can = T.canDictate && T.canDictate();
-    function show() {
-      const s = src.s[i];
+    const n = src.s.length, can = T.canDictate && T.canDictate(), got = [], sum = () => got.filter(x => x != null), first = !Object.values(T.S.days).some(d => d.c && d.c.shadow); /* how it works is said until it has been done once */
+    const head = T.run(box, '', finish), stage = head.stage; let i = 0, logged = false;
+    show(); T.rise(box, 8);
+
+    /* one sentence: listen, repeat, see how close it was. now: the sentence follows another one and is read out at once */
+    function show(now) {
+      const s = src.s[i]; let text = '', over = false, asked = false; /* asked = the learner has tapped repeat at least once */
       if (T.speech && T.speech.setHint) T.speech.setHint(false); /* no hint: it could make the recogniser hear a word that was said wrong */
-      box.innerHTML = '<p class="small muted echo-help">Послушай фразу и повтори её вслух. Потом смотри на процент.</p>' +
-        '<p class="kicker echo-n">' + (i + 1) + ' / ' + src.s.length + ' · ' + esc(src.title.toLowerCase()) + '</p>' +
-        '<p class="prompt echo-s" lang="en">' + esc(s) + '</p>' +
-        '<div class="row echo-act"><button type="button" class="btn red big" id="ls">' + T.icon.play + ' listen</button>' +
-        (can ? '<button type="button" class="btn big" id="rp">' + T.icon.mic + ' repeat</button>' : '') + '</div>' +
-        '<p class="hint st" id="st" role="status"></p><div id="res"></div>';
-      const ls = $('#ls', box), rp = $('#rp', box), st = $('#st', box), res = $('#res', box);
-      ls.addEventListener('click', () => T.speak(s, { rate: 0.95 }));
-      if (!rp) { res.innerHTML = '<p class="muted small">Микрофон недоступен: можно просто повторять за диктором.</p>' + nextBtn(); bindNext(); return; }
+      head.at((i + 1) + ' / ' + n, i / n);
+      const sheet = T.swap(stage, '<div class="stage task"><p class="kicker echo-n">' + esc(src.title.toLowerCase()) + '</p>' + (i || !first && can ? '' : '<p class="echo-help">' + (can ? 'Послушай фразу и повтори её вслух. Потом смотри на процент.' : 'Микрофон недоступен: можно просто повторять за диктором.') + '</p>') +
+        T.prompt(s) + '<p class="hint st" id="st" role="status"></p>' +
+        '<div class="row pair pin" id="acts"><button type="button" class="btn" id="ls">' + T.icon.play + ' listen</button><button type="button" class="btn ghost" id="' + (can ? 'rp">' + T.icon.mic + ' repeat' : 'nx">' + (i + 1 < n ? 'next' : 'finish')) + '</button></div><div id="out"></div></div>');
+      const [ls, rp, st, out] = ['#ls', '#rp', '#st', '#out'].map(q => $(q, sheet));
+      /* heard once, the main thing to do is to repeat */
+      const listen = () => { T.speak(s, { rate: .95 }); if (rp) { ls.classList.add('ghost'); rp.classList.remove('ghost'); } };
+      ls.addEventListener('click', listen); if (now && T.canSpeak() && T.set().autoSpeak !== false) listen();
+      if (!rp) { $('#nx', sheet).addEventListener('click', next); return; }
       const target = {
         partial() {},
         final(t) { text += String(t); },
         state(sv, reason) {
           const on = sv === 'listening' || sv === 'starting';
-          rp.innerHTML = (on ? T.icon.stop + ' stop' : T.icon.mic + ' repeat'); rp.classList.toggle('on', on);
+          rp.innerHTML = on ? T.icon.stop + ' stop' : T.icon.mic + ' repeat'; rp.classList.toggle('on', on);
           st.textContent = sv === 'starting' ? 'Starting the microphone…' : sv === 'listening' ? 'Speak. Tap stop when done.' : sv === 'finishing' ? 'Processing…' : '';
-          if (sv === 'idle') { if (reason && T.sttError && !/switched/.test(reason)) st.textContent = T.sttError(reason); if (text.trim()) done(text.trim()); else if (asked && !finished) { if (!st.textContent) st.textContent = 'Nothing was heard. Try again or go on.'; const kept = T.dictKept(target); res.innerHTML = '<div class="row">' + (kept ? '<button type="button" class="btn" data-rerun>try again</button>' : '') + nextBtn() + '</div>'; if (kept) $('[data-rerun]', res).addEventListener('click', () => T.dictRetry(target)); bindNext(); } }
+          if (sv !== 'idle') return;
+          if (reason && T.sttError && !/switched/.test(reason)) st.textContent = T.sttError(reason);
+          if (text.trim()) score(text.trim()); else if (asked && !over) silence();
         },
         error(c) { st.textContent = T.sttError ? T.sttError(c) : 'Could not start the microphone.'; }
       };
-      let text = '', finished = false, asked = false; /* asked = the learner has tapped repeat at least once */
-      function done(t) {
-        if (finished) return; finished = true;
-        const sc = Math.round(T.similarity(t, s) * 100); scs[i] = sc;
-        res.innerHTML = '<div class="row echo-score"><span class="disp">' + sc + '%</span><span class="muted small">' + (sc >= 90 ? 'great' : sc >= 70 ? 'close' : 'try again') + '</span></div><p class="answer" lang="en">' + T.diffHTML(t, s) + '</p>' +
-          '<div class="row"><button type="button" class="btn ghost" id="again">again</button>' + nextBtn() + '</div>';
-        $('#again', res).addEventListener('click', show); bindNext();
-        const n = scs.filter(x => x != null).length;
-        if (n >= 3 && !logged) { logged = true; T.log('shadow'); markText(src.id); }
-        if (n >= 3) T.setResult(src.id, scs.filter(x => x != null).reduce((a, c) => a + c, 0) / n);
+      rp.addEventListener('click', () => { if (!T.dictActiveFor(target)) { text = ''; asked = true; } T.dictToggle(target); });
+      function silence() {
+        if (!st.textContent) st.textContent = 'Nothing was heard. Try again or go on.';
+        const kept = T.dictKept(target), go = T.flow(sheet);
+        out.innerHTML = '<div class="row links">' + (kept ? '<button type="button" class="lnk" data-rerun>try again</button>' : '') + '<button type="button" class="lnk" id="nx">' + (i + 1 < n ? 'next' : 'finish') + '</button></div>';
+        if (kept) $('[data-rerun]', out).addEventListener('click', () => T.dictRetry(target));
+        $('#nx', out).addEventListener('click', next); go();
       }
-      rp.addEventListener('click', () => { if (!T.dictActiveFor(target)) { text = ''; finished = false; asked = true; } T.dictToggle(target); });
+      function score(t) {
+        if (over) return; over = true; head.begun();
+        const pc = Math.round(T.similarity(t, s) * 100), go = T.flow(sheet); got[i] = pc;
+        $('#acts', sheet).hidden = true; st.textContent = '';
+        out.innerHTML = '<div class="verdict echo-score ' + (pc >= 90 ? 'hi' : '') + '"><b class="disp">' + pc + '%</b><span class="small muted">' + (pc >= 90 ? 'great' : pc >= 70 ? 'close' : 'not quite') + '</span>' + T.sayIcon(s) + '</div><p class="answer" lang="en">' + T.diffHTML(t, s) + '</p>' +
+          '<div class="row links"><button type="button" class="lnk" id="again">say it again</button></div>' + T.nextRow(i + 1 < n ? 'next' : 'finish');
+        go(); T.see(out); T.aim($('#nx', out));
+        $('#again', out).addEventListener('click', () => show()); $('#nx', out).addEventListener('click', next);
+        const all = sum();
+        if (all.length >= 3) { if (!logged) { logged = true; T.log('shadow'); markText(src.id); } T.setResult(src.id, all.reduce((a, c) => a + c, 0) / all.length); }
+      }
     }
-    const nextBtn = () => '<button type="button" class="btn" id="nx">' + (i + 1 < src.s.length ? 'next' : 'finish') + '</button>';
-    function bindNext() {
-      const nx = $('#nx', box); if (!nx) return;
-      nx.addEventListener('click', () => {
-        T.stopSpeak(); T.dictStop();
-        if (i + 1 < src.s.length) { i++; show(); window.scrollTo(0, 0); return; }
-        const v = scs.filter(x => x != null), avg = v.length ? Math.round(v.reduce((a, c) => a + c, 0) / v.length) : 0;
-        box.innerHTML = '<p class="disp echo-avg">' + avg + '%</p><p class="muted">average match</p><div class="row"><button type="button" class="btn" id="re">once more</button><a class="btn ghost" href="#today">today</a></div>';
-        $('#re', box).addEventListener('click', () => { i = 0; scs.length = 0; show(); });
-      });
+    function next() { T.stopSpeak(); T.dictStop(); if (i + 1 >= n) return finish(); i++; show(true); }
+    function finish() {
+      const all = sum(), avg = all.length ? Math.round(all.reduce((a, c) => a + c, 0) / all.length) : null;
+      T.stopSpeak(); T.dictStop();
+      T.lastSheet(head, { big: avg == null ? 'done' : avg + '%', note: avg == null ? '' : 'average match, ' + all.length + ' of ' + n + ' sentences', acts: [['back to plan', '#today'], ['once more', () => { i = 0; got.length = 0; show(); }]] });
     }
-    show();
   });
 }
 T.views.shadow = {
-  render(main) {
-    const it = T.takeIntent();
-    echoView(main, it);
-  },
+  render(main) { echoView(main, T.takeIntent()); },
   leave() { T.stopSpeak(); T.dictStop(); if (T.speech && T.speech.setHint) T.speech.setHint(''); }
 };
 /* the text for today's plan: a fresh one, political or everyday by the focus setting, stable for the whole day */

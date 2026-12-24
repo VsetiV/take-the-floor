@@ -9,11 +9,12 @@ const R = 'var(--red)', B = 'var(--blue)', Y = 'var(--yellow)', K = 'var(--ink)'
 /* the drawing board: 390 units wide, --u is one unit (css/app.css). Bands run across the whole cover, objects stand on the board at the right */
 const u = n => 'calc(' + n + '*var(--u))';
 const at = (x, y, w, h) => 'left:' + u(x) + ';top:' + u(y) + ';width:' + u(w) + (h ? ';height:' + u(h) : '');
-const band = (c, st) => '<i style="background:' + c + ';' + st + '"></i>';
-const low = (c, b, h) => band(c, 'left:0;right:0;bottom:' + u(b) + ';height:' + u(h));
-const bar = (c, bottom) => band(c, 'left:20px;width:22px;top:' + u(18) + ';bottom:' + u(bottom));
-const disc = (x, y, d, c) => '<i class="disc" style="' + at(x, y, d, d) + ';background:' + c + '"></i>';
-const img = (n, x, y, w, ratio, rot) => '<img class="ob" alt="" draggable="false" decoding="async" src="' + ART + n + '.webp" style="' + at(x, y, w, w * ratio) + ';--r:' + (rot || 0) + 'deg">';
+/* data-f: the kind of a shape (h a stripe across, v a bar, o a circle). From section to section shapes of a kind turn into each other (js/motion.js) */
+const band = (f, c, st) => '<i data-f="' + f + '" style="background:' + c + ';' + st + '"></i>';
+const low = (c, b, h) => band('h', c, 'left:0;right:0;bottom:' + u(b) + ';height:' + u(h));
+const bar = (c, bottom) => band('v', c, 'left:20px;width:22px;top:' + u(18) + ';bottom:' + u(bottom));
+const disc = (x, y, d, c) => band('o', c, at(x, y, d, d) + ';border-radius:50%');
+const img = (n, x, y, w, ratio, rot) => '<img class="ob" alt="" draggable="false" decoding="sync" src="' + ART + n + '.webp" style="' + at(x, y, w, w * ratio) + ';--r:' + (rot || 0) + 'deg">';
 /* a scene: colours that fill the cover, then the board */
 const scene = (back, board) => back + '<div class="stg">' + board + '</div>';
 
@@ -68,9 +69,9 @@ const card = (x, r, c, inner) => '<div class="ob fc" style="' + at(x, 26, 156, 2
 const POSTER = {
   today: tear => scene(bar(K, 0) + low(K, 40, 20) + low(R, 0, 40), disc(146, 14, 256, Y) + calendar(tear)),
   mic: () => scene(low(K, 34, 22) + bar(Y, 56), disc(130, 2, 214, P) + img('mic', 118, 2, 262, 980 / 920)),
-  bricks: () => scene(band(P, 'left:0;right:0;bottom:0;top:' + u(92)) + bar(K, 0), disc(158, 14, 216, Y) + img('bricks', 62, 4, 316, 880 / 1020)),
-  type: () => scene(band(B, 'left:' + u(-70) + ';top:' + u(30) + ';width:' + u(240) + ';height:' + u(240) + ';border-radius:50%') + low(K, 42, 22), metal(plain(T.dayWord().en))),
-  cards: () => { const w = T.dayWord(); return scene(low(W, 0, 62) + band(K, 'right:0;top:0;bottom:0;width:52px'), card(206, 12, Y) + card(132, 3, B) + card(60, -7, W, '<b>' + esc(w.en) + '</b><span>' + esc(w.ru.split(/[,;(]/)[0].trim()) + '</span>')); },
+  bricks: () => scene(band('h', P, 'left:0;right:0;bottom:0;top:' + u(92)) + bar(K, 0), disc(158, 14, 216, Y) + img('bricks', 62, 4, 316, 880 / 1020)),
+  type: () => scene(band('o', B, 'left:' + u(-70) + ';top:' + u(30) + ';width:' + u(240) + ';height:' + u(240) + ';border-radius:50%') + low(K, 42, 22), metal(plain(T.dayWord().en))),
+  cards: () => { const w = T.dayWord(); return scene(low(W, 0, 62) + band('v', K, 'right:0;top:0;bottom:0;width:52px'), card(206, 12, Y) + card(132, 3, B) + card(60, -7, W, '<b>' + esc(w.en) + '</b><span>' + esc(w.ru.split(/[,;(]/)[0].trim()) + '</span>')); },
   paper: () => scene(low(R, 0, 22), disc(186, 6, 250, Y) + '<div class="ob np" style="' + at(104, 26, 272) + ';--r:-8deg"><b>the daily floor</b></div>'),
   book: () => scene(low(K, 34, 22) + bar(R, 56), disc(144, 8, 220, B) + img('book', 158, 6, 208, 540 / 480, 4)),
   shelf: () => scene(low(R, 0, 22) + bar(Y, 22), disc(144, 8, 220, Y) + img('book', 158, 6, 208, 540 / 480, 4)),
@@ -81,17 +82,16 @@ const POSTER = {
 const SCREEN = { today: 'today', grammar: 'bricks', chunks: 'bricks', drills: 'pencil', write: 'pencil', words: 'type', cards: 'cards', review: 'cards', phrasebook: 'book', mistakes: 'book', texts: 'paper', refs: 'shelf', progress: 'steps', level: 'steps', skipped: 'steps', ai: 'steps', prefs: 'steps', summary: 'steps' };
 const PLATE = { today: 'k', mic: 'k', bricks: 'w', type: 'r', cards: 'w', paper: 'y', book: 'k', shelf: 'y', pencil: 'w', steps: 'k' };
 T.posterOf = name => SCREEN[name] || 'mic';
-let shown = '', shownAt = 0;
 T.cover = function (title, name, cls) {
-  const p = T.posterOf(name);
-  /* a re-render of the same screen right away must not replay the entrance */
-  const still = shown === name && Date.now() - shownAt < 4000, tear = p === 'today' && newDay();
-  shown = name; shownAt = Date.now();
-  return '<header class="hero cover ' + (T.isTab(name) ? 'full ' : '') + (cls || '') + (still && !tear ? ' still' : '') + '" data-p="' + p + '"><div class="poster" aria-hidden="true"><div class="deep">' + POSTER[p](tear) + '</div></div>' +
+  const p = T.posterOf(name), tear = p === 'today' && newDay();
+  return '<header class="hero cover ' + (T.isTab(name) ? 'full ' : '') + (cls || '') + '" data-p="' + p + '"><div class="poster" aria-hidden="true"><i class="wash"></i><div class="deep">' + POSTER[p](tear) + '</div></div>' +
     '<h1 class="disp plate ' + PLATE[p] + '">' + title + '</h1></header>';
 };
 /* the page falls, then leaves the document */
 document.addEventListener('animationend', e => { if (e.target.classList && e.target.classList.contains('leaf')) e.target.remove(); });
+/* the objects of the other posters are read while the first screen rests: they are there from the first frame of a transition */
+let warm = null;
+T.warmArt = () => { warm = warm || ['mic', 'bricks', 'type', 'paper', 'book', 'pencil', 'steps', 'mic-small', 'news', 'calendar'].map(n => { const i = new Image(); i.src = ART + n + '.webp'; if (i.decode) i.decode().catch(() => { /* offline for the first time */ }); return i; }); };
 /* a tap on the poster nudges the object; plain transitions, so a second tap turns back from wherever it is */
 document.addEventListener('click', e => { const c = e.target.closest && e.target.closest('.poster'); if (c) c.dataset.k = c.dataset.k === '1' ? '0' : '1'; });
 

@@ -47,12 +47,11 @@ function lineChart(host, pts, o) {
 }
 
 function hbars(rows, unit) {
-  const max = Math.max(1, ...rows.map(r => r.v));
-  return '<div class="hbars">' + rows.map(r => '<div class="hbar"><span>' + esc(r.k) + '</span><span class="tr"><i style="width:' + Math.max(2, Math.round(r.v / max * 100)) + '%"></i></span><b>' + esc(r.v + (unit || '')) + '</b></div>').join('') + '</div>';
+  const max = unit === '%' ? 100 : Math.max(1, ...rows.map(r => r.v));
+  return '<div class="hbars">' + rows.map(r => '<div class="hbar"><span>' + esc(r.k) + '</span><span class="tr"><i style="--p:' + Math.max(.02, r.v / max).toFixed(3) + '"></i></span><b>' + esc(r.v + (unit || '')) + '</b></div>').join('') + '</div>';
 }
 const table = (head, rows) => '<details class="more"><summary>table</summary><div class="tscroll"><table class="t"><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></details>';
-const section = (bar, title, sub, body) => '<section class="sec"><div class="bar sm ' + bar + '"></div><h2 class="disp">' + title + '</h2>' + (sub ? '<p class="muted sub">' + sub + '</p>' : '') + body + '</section>';
-
+const section = (title, body) => '<section class="sec"><h2 class="disp">' + title + '</h2>' + body + '</section>';
 
 /* ---------- the path: how long to the next levels ---------- */
 /* Cumulative guided learning hours from zero (Cambridge English "guided learning hours": about 200 to A2, 350 to B1, 500-600 to B2,
@@ -76,7 +75,7 @@ function pathHTML() {
     const sessions = Math.max(1, Math.round(need * 60 / min)), months = Math.max(1, Math.round(sessions / 26)); /* ≈26 practice days a month */
     return '<div class="prow"><span class="disp lv">' + t.toLowerCase() + '</span><span class="pv"><b class="disp">≈' + sessions + '</b><span class="muted"> sessions</span></span><span class="pv"><b class="disp">≈' + months + '</b><span class="muted"> ' + (months === 1 ? 'month' : 'months') + '</span></span></div>';
   }).join('');
-  return '<section class="sec path"><p class="kicker">path · from ' + esc(e.label.toLowerCase()) + (e.known ? '' : ' (not tested yet)') + ' · ' + min + ' min a day</p>' + rows + '</section>';
+  return '<section class="sec path"><p class="kicker">from ' + esc(e.label.toLowerCase()) + (e.known ? '' : ' (not tested yet)') + ', ' + min + ' min a day</p>' + rows + '</section>';
 }
 const median = a => { a = a.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
 function numbersHTML(known) {
@@ -89,12 +88,12 @@ function numbersHTML(known) {
   const sp = T.attemptsList('speak').filter(a => a.wpm && a.wpm < 260).slice(-10), wpm = median(sp.map(a => a.wpm));
   const pa = sp.filter(a => a.pz > 0 && a.pzs != null); const pc = pa.reduce((s, a) => s + a.pz, 0), ps = pa.reduce((s, a) => s + a.pzs, 0);
   const ppm = (() => { const q = sp.filter(a => a.pz != null && a.sec > 20); const m = q.reduce((s, a) => s + a.sec, 0); return m ? Math.round(q.reduce((s, a) => s + a.pz, 0) / (m / 60) * 10) / 10 : null; })();
-  const e = estLevel();
-  const items = [[wk, 'minutes this week'], [known, 'words learned'], [pct == null ? '—' : pct + '%', 'right, last 7 days'], [wpm == null ? '—' : Math.round(wpm), 'words per minute'],
-    [pc ? '≈' + (ps / pc).toFixed(1) + 's' : ppm != null ? ppm : '—', pc ? 'average pause' : 'pauses per minute'], [e.known ? '≈' + e.label.toLowerCase() : '—', 'approx level'], [T.streak(), T.streak() === 1 ? 'day streak' : 'days streak']];
-  return '<section class="sec nums">' + items.map(x => '<div><div class="disp big">' + esc(String(x[0])) + '</div><p class="small muted">' + esc(x[1]) + '</p></div>').join('') + '</section>';
+  const e = estLevel(), st = T.streak();
+  /* only the numbers that exist: no dashes */
+  const items = [[wk, 'minutes this week'], [known, 'words learned'], [pct == null ? null : pct + '%', 'right, last 7 days'], [wpm == null ? null : Math.round(wpm), 'words per minute'],
+    [pc ? '≈' + (ps / pc).toFixed(1) + 's' : ppm, pc ? 'average pause' : 'pauses per minute'], [e.known ? '≈' + e.label : null, 'level'], [st || null, st === 1 ? 'day in a row' : 'days in a row']].filter(x => x[0] != null);
+  return '<section class="sec nums">' + items.map(x => '<div><div class="disp big">' + esc(String(x[0])) + '</div><p class="small muted">' + x[1] + '</p></div>').join('') + '</section>';
 }
-
 
 /* ---------- v4.2 units: list under the path, and the unit card #unit/<id> ---------- */
 const IELTS = '<span class="ielts">ielts</span>';
@@ -106,101 +105,92 @@ function unitsHTML() {
     const done = list.filter(u => T.unitDone(u.id)).length;
     return '<details class="more"' + (cur && cur.level === L ? ' open' : '') + '><summary><b class="disp lvl">' + L.toLowerCase() + '</b>&nbsp;<span class="muted small tnum">' + done + '/' + list.length + '</span></summary><ul class="ulist">' +
       list.map(u => { const p = T.unitPct(u.id) || 0, isCur = cur && cur.id === u.id;
-        return '<li><a class="urow' + (isCur ? ' cur' : '') + '" href="#unit/' + u.id + '"' + (isCur ? ' aria-current="true"' : '') + '><span class="un tnum">' + T.unitNum(u) + '</span><span class="ut">' + esc(u.title.replace(/:.*$/, '')) + '</span><b class="tnum">' + p + '%</b><span class="ubar" aria-hidden="true"><i style="width:' + p + '%"></i></span></a></li>'; }).join('') + '</ul></details>';
+        return '<li><a class="urow' + (isCur ? ' cur' : '') + '" href="#unit/' + u.id + '"' + (isCur ? ' aria-current="true"' : '') + '><span class="un tnum">' + T.unitNum(u) + '</span><span class="ut">' + esc(u.title.replace(/:.*$/, '')) + '</span><b class="tnum">' + p + '%</b><span class="ubar" aria-hidden="true"><i style="--p:' + p / 100 + '"></i></span></a></li>'; }).join('') + '</ul></details>';
   }).join('') + '</section>';
 }
+/* the unit on one screen: its four parts, how far each one has got, and one button for the next step.
+   Grammar and words open in place, the question and the task start at once */
 function unitView(main) {
   const id = (location.hash.split('/')[1] || '').replace(/[^a-z0-9]/g, ''), u = T.unitById(id) || T.unit();
   if (!u) { main.innerHTML = '<div class="empty">no units</div>'; return; }
-  const r = (T.S.units || {})[u.id] || {}, pct = T.unitPct(u.id), gs = T.unitGrammar(u).map(g => T.topicById[g]).filter(Boolean), cur = T.unit();
-  /* no data yet: no stats row at all (no dashes); once there is some, show only the numbers that exist */
-  const part = (k, n) => typeof r[k] === 'number' ? '<span class="tnum">' + n + ' ' + r[k] + '%</span>' : '';
-  const stats = (pct == null ? '' : '<b class="tnum">' + pct + '%</b>') + part('g', 'grammar') + part('w', 'words') + part('s', 'speaking') + part('t', 'task');
+  const r = (T.S.units || {})[u.id] || {}, pct = T.unitPct(u.id), gs = T.unitGrammar(u).map(g => T.topicById[g]).filter(Boolean), cur = T.unit(), gram = g => (T.S.gram || {})[g.id] || {};
   const uq = T.unitQuestion(u), tried = u.qs.filter((q, i) => T.unitTries(u.id, 'q' + (i + 1))).length, tk = u.task;
-  main.innerHTML = '<div class="row headrow"><a class="lnk back" href="#progress">← progress</a><p class="kicker">unit ' + Number(T.unitNum(u)) + ' · ' + u.level.toLowerCase() + (cur && cur.id === u.id ? ' · current' : '') + '</p></div>' +
-    '<h1 class="disp unit-h">' + esc(u.title) + '</h1><p class="lead2 unit-ru">' + esc(u.ru) + '</p>' +
-    (stats ? '<div class="row small muted unit-stats">' + stats + '</div>' : '') +
-    '<section class="usec"><p class="kicker">grammar</p><div class="row chipsrow">' + (gs.length ? gs.map(g => '<button type="button" class="btn ghost sm" data-g="' + g.id + '">' + esc(g.title) + '</button>').join('') : '<span class="muted">—</span>') + '</div></section>' +
-    '<section class="usec"><p class="kicker">words · ' + u.words.length + '</p><div class="list">' + u.words.map(w => '<div class="li"><div class="tx"><div class="en"><b>' + esc(w[0]) + '</b></div><div class="ru">' + esc(w[1]) + '</div></div>' + T.sayIcon(w[0]) + '</div>').join('') + '</div></section>' +
-    '<section class="usec"><p class="kicker">speaking · ' + tried + ' of ' + u.qs.length + (uq.ielts ? ' ' + IELTS : '') + '</p><p class="prompt">' + esc(uq.prompt) + '</p><button type="button" class="btn" id="usp">speak</button></section>' +
-    '<section class="usec"><p class="kicker">task · ' + (tk.type === 'write' ? 'writing' : tk.type === 'interpret' ? 'interpreting' : 'speaking') + ' · ' + (tk.words ? tk.words[0] + '–' + tk.words[1] + ' words' : T.fmtTime(tk.limit)) + '</p><p class="tprompt">' + esc(tk.prompt) + '</p><button type="button" class="btn" id="utk">' + (typeof r.t === 'number' ? 'try again' : 'do the task') + '</button></section>';
-  T.$$('[data-g]', main).forEach(b => b.addEventListener('click', () => T.start('grammar', { topic: b.dataset.g })));
+  const row = (k, name, sub) => '<span class="uh"><b class="disp">' + name + '</b><small>' + sub + '</small><b class="pct">' + (r[k] == null ? '' : r[k] + '%') + '</b></span><span class="ubar" aria-hidden="true"><i style="--p:' + (r[k] || 0) / 100 + '"></i></span>';
+  const gNext = gs.find(g => !(gram(g).best >= 85)) || gs[0];
+  /* the weakest part comes first; g, w, s, t as in the lesson */
+  const go = { g: gNext && ['grammar', () => T.start('grammar', { topic: gNext.id })], w: ['words', () => T.go('cards')], s: ['speaking', () => T.start('speak', { task: uq })], t: ['the task', () => T.startUnitTask(u)] };
+  const next = go[['g', 'w', 's', 't'].filter(k => go[k]).sort((a, b) => (r[a] || 0) - (r[b] || 0))[0]];
+  main.innerHTML = '<div class="row headrow"><a class="lnk back" href="#progress">← progress</a><p class="kicker">unit ' + Number(T.unitNum(u)) + ', ' + u.level.toLowerCase() + (cur && cur.id === u.id ? ', current' : '') + '</p></div>' +
+    '<h1 class="disp unit-h">' + esc(u.title) + '</h1><p class="unit-ru">' + esc(u.ru) + (pct == null ? '' : ' <b class="disp">' + pct + '%</b>') + '</p><div class="uparts">' +
+    (gs.length ? '<details class="part"><summary>' + row('g', 'grammar', gs.length + (gs.length === 1 ? ' topic' : ' topics')) + '</summary><div class="list">' + gs.map(g => '<button type="button" class="li tile" data-g="' + g.id + '"><span class="tx"><b>' + esc(g.title) + '</b><br><span class="small muted">' + esc(g.ru) + '</span></span>' + (gram(g).n ? T.pctHTML(gram(g).best || 0) : '') + '</button>').join('') + '</div></details>' : '') +
+    '<details class="part"><summary>' + row('w', 'words', u.words.length) + '</summary><div class="list">' + u.words.map(w => '<div class="li"><div class="tx"><b lang="en">' + esc(w[0]) + '</b><br><span class="small muted">' + esc(w[1]) + '</span></div>' + T.sayIcon(w[0]) + '</div>').join('') + '</div></details>' +
+    '<button type="button" class="part" id="usp">' + row('s', 'speaking', tried + ' of ' + u.qs.length + (uq.ielts ? ' ' + IELTS : '')) + '<span class="ask-l" lang="en">' + esc(uq.prompt) + '</span></button>' +
+    '<button type="button" class="part" id="utk">' + row('t', 'task', (tk.type === 'write' ? 'writing, ' : tk.type === 'interpret' ? 'interpreting, ' : 'speaking, ') + (tk.words ? tk.words[0] + '–' + tk.words[1] + ' words' : T.fmtTime(tk.limit))) + '<span class="ask-l">' + esc(tk.prompt) + '</span></button></div>' +
+    '<div class="row"><button type="button" class="btn full" id="unx">next: ' + next[0] + '</button></div>';
+  main.querySelector('.uparts').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) T.start('grammar', { topic: b.dataset.g }); });
   $('#usp', main).addEventListener('click', () => T.start('speak', { task: uq }));
   $('#utk', main).addEventListener('click', () => T.startUnitTask(u));
+  $('#unx', main).addEventListener('click', next[1]);
 }
 
+/* ---------- the screen: three pages, one subject on each ---------- */
+const TABS = { path: pathPage, numbers: numbersPage, skills: skillsPage };
+let tab = 'path';
 function render(main) {
-  const today = T.today();
-  const last14 = []; for (let i = 13; i >= 0; i--) last14.push(dayMin(T.addDays(today, -i)));
-  const totalMin = Math.round(Object.values(T.S.days).reduce((s, d) => s + (d.sec || 0), 0) / 60);
+  main.innerHTML = T.hero({ title: 'progress' }) + '<div class="tabs" role="tablist">' + Object.keys(TABS).map(k => '<button role="tab" type="button" data-tab="' + k + '">' + k + '</button>').join('') + '</div><div id="pane" role="tabpanel"></div>';
+  const pane = $('#pane', main);
+  const draw = () => { T.$$('.tabs button', main).forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab)); pane.innerHTML = ''; TABS[tab](pane); };
+  $('.tabs', main).addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === tab) return; tab = b.dataset.tab; const go = T.flow(pane); draw(); go(); });
+  draw();
+}
+function pathPage(pane) { pane.innerHTML = pathHTML() + unitsHTML(); }
+
+function numbersPage(pane) {
   const known = Object.values(T.S.cards).filter(c => !c.off && T.known(c)).length;
-  const hasData = totalMin > 0 || Object.keys(T.S.days).some(dayActive) || sum('words') + sum('interpret') + sum('wwords') + known > 0;
-  main.innerHTML = T.hero({ title: 'progress' }) + pathHTML() + unitsHTML() + (hasData ? numbersHTML(known) : '<div class="empty">no sessions yet<br><a class="lnk" href="#today">start today</a></div>') + (hasData && T.strandsHTML ? T.strandsHTML() : '') + '<div id="sections"></div>';
-  const S = $('#sections', main);
-
-  /* practice calendar: 12 weeks, one hue light to dark */
-  const now = new Date(), dow = (now.getDay() + 6) % 7, start = T.addDays(today, -dow - 7 * 11);
-  let cells = '', activeRows = [];
+  if (!known && !Object.keys(T.S.days).some(dayActive)) { pane.innerHTML = '<div class="empty">no sessions yet<br><a class="lnk" href="#today">start today</a></div>'; return; }
+  pane.innerHTML = numbersHTML(known) + (T.strandsHTML ? T.strandsHTML() : '');
+  calendar(pane);
+}
+/* practice calendar: 12 weeks, one hue light to dark; under it the day that was tapped (or is under the mouse), today at first */
+function calendar(pane) {
+  const today = T.today(), dow = (new Date().getDay() + 6) % 7, start = T.addDays(today, -dow - 7 * 11), sec = document.createElement('div'), rows = [];
+  let cells = '';
   for (let i = 0; i < 84; i++) {
-    const d = T.addDays(start, i), future = T.dayNum(d) > T.todayNum(), m = dayMin(d), act = dayActive(d);
-    const lv = future ? 'f' : !act ? 0 : m < 10 ? 1 : m < 25 ? 2 : 3;
-    cells += '<i class="l' + lv + '"' + (future ? '' : ' data-tip="' + esc(fmtD(d) + ': ' + (act ? m + ' min' : 'no practice')) + '"') + '></i>';
-    if (act && !future) { const c = (T.S.days[d] || {}).c || {}; activeRows.push([fmtD(d), m + ' min', String(c.review || 0), String(c.interpret || 0), String(c.speak || 0), String(c.write || 0)]); }
+    const d = T.addDays(start, i); if (T.dayNum(d) > T.todayNum()) { cells += '<i class="lf"></i>'; continue; }
+    const m = dayMin(d), act = dayActive(d), c = (T.S.days[d] || {}).c || {};
+    cells += '<i class="l' + (!act ? 0 : m < 10 ? 1 : m < 25 ? 2 : 3) + '" data-tip="' + esc(fmtD(d) + ': ' + (act ? m + ' min' : 'no practice')) + '"></i>';
+    if (act) rows.push([fmtD(d), m + ' min', String(c.review || 0), String(c.interpret || 0), String(c.speak || 0), String(c.write || 0)]);
   }
-  const cal = document.createElement('div');
-  cal.innerHTML = section('y', 'calendar', '',
-    '<div class="calwrap"><div class="calday"><span>Mo</span><span></span><span>We</span><span></span><span>Fr</span><span></span><span>Su</span></div><div class="cal2" role="img" aria-label="Practice calendar, 12 weeks">' + cells + '</div></div>' +
-    '<div class="legend"><span>less</span><span><i class="sw l0"></i><i class="sw l1"></i><i class="sw l2"></i><i class="sw l3"></i></span><span>more</span></div>' +
-    (activeRows.length ? table(['Day', 'Time', 'Cards', 'Interpreting', 'Speaking', 'Writing'], activeRows.reverse()) : ''));
-  S.appendChild(cal);
-  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; cal.querySelector('.calwrap').appendChild(tip);
-  /* a mouse shows the chip on hover; touch has no hover, so a tap writes the day into the fixed line under the calendar */
-  const calnote = document.createElement('p'); calnote.className = 'calnote small muted'; calnote.setAttribute('aria-live', 'polite'); calnote.textContent = 'tap a day';
-  cal.querySelector('.calwrap').after(calnote);
-  cal.querySelector('.cal2').addEventListener('click', e => { const c = e.target.closest('[data-tip]'); if (c) calnote.textContent = c.dataset.tip; });
-  cal.querySelector('.cal2').addEventListener('pointerover', e => {
-    if (e.pointerType !== 'mouse') return;
-    const c = e.target.closest('[data-tip]'); if (!c) { tip.hidden = true; return; }
-    const w = cal.querySelector('.calwrap').getBoundingClientRect(), r = c.getBoundingClientRect();
-    tip.textContent = c.dataset.tip; tip.hidden = false;
-    tip.style.left = T.clamp(r.left - w.left + r.width / 2 - tip.offsetWidth / 2, 0, Math.max(0, w.width - tip.offsetWidth)) + 'px'; tip.style.top = Math.max(0, r.top - w.top - tip.offsetHeight - 8) + 'px';
-  });
-  cal.querySelector('.cal2').addEventListener('pointerleave', () => { tip.hidden = true; });
+  sec.innerHTML = section('calendar', '<div class="calwrap"><div class="calday"><span>Mo</span><span></span><span>We</span><span></span><span>Fr</span><span></span><span>Su</span></div><div class="cal2" role="img" aria-label="Practice calendar, 12 weeks">' + cells + '</div></div>' +
+    '<div class="legend"><p class="calnote" aria-live="polite"></p><span>less <i class="sw l0"></i><i class="sw l1"></i><i class="sw l2"></i><i class="sw l3"></i> more</span></div>' +
+    (rows.length ? table(['Day', 'Time', 'Cards', 'Interpreting', 'Speaking', 'Writing'], rows.reverse()) : ''));
+  pane.append(sec);
+  const cal = $('.cal2', sec), note = $('.calnote', sec), tips = cal.querySelectorAll('[data-tip]'); let on = null;
+  const show = c => { if (!c) return; if (on) on.classList.remove('on'); on = c; c.classList.add('on'); note.textContent = c.dataset.tip; };
+  show(tips[tips.length - 1]);
+  cal.addEventListener('click', e => show(e.target.closest('[data-tip]')));
+  cal.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') show(e.target.closest('[data-tip]')); });
+}
 
-  /* speaking speed */
-  const sp = T.attemptsList('speak').filter(a => a.wpm && a.wpm < 260).slice(-30);
-  const spd = document.createElement('div');
-  spd.innerHTML = section('r', 'speaking pace', '', '<div id="c1"></div>');
-  S.appendChild(spd);
-  if (sp.length >= 2) {
-    lineChart($('#c1', spd), sp.map(a => ({ y: a.wpm, x: new Date(a.created).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }), v: a.wpm + ' wpm', tip: new Date(a.created).toLocaleDateString('en-US') + ' · ' + (a.title || '').slice(0, 60) })), { label: 'Speaking pace by attempt', lastLabel: p => p.y + ' wpm' });
-    $('#c1', spd).insertAdjacentHTML('beforeend', table(['Date', 'Task', 'Words', 'Time', 'Words/min'], sp.slice().reverse().map(a => [new Date(a.created).toLocaleDateString('en-US'), (a.title || '').slice(0, 70), String(a.words || 0), T.fmtTime(a.sec || 0), String(a.wpm)])));
-  } else $('#c1', spd).innerHTML = '<div class="empty">Needs two attempts.</div>';
-
-  /* level */
-  const lv = T.attemptsList().filter(a => (a.kind === 'speak' || a.kind === 'talk') && T.levelNum(a.level) != null).slice(-30);
-  const lvd = document.createElement('div');
-  lvd.innerHTML = section('b', 'speaking level', '', '<div id="c2"></div>');
-  S.appendChild(lvd);
-  if (lv.length >= 2) {
-    lineChart($('#c2', lvd), lv.map(a => ({ y: T.levelNum(a.level), x: new Date(a.created).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }), v: a.level, tip: new Date(a.created).toLocaleDateString('en-US') + ' · ' + (a.title || '').slice(0, 60) })),
-      { label: 'CEFR level by attempt', min: 1, max: 7, ticks: [[1, 'A2'], [3, 'B1'], [5, 'B2'], [7, 'C1']], lastLabel: p => T.levelName(p.y) });
-  } else $('#c2', lvd).innerHTML = '<div class="empty">Needs two ratings.</div>';
-
-  /* mistakes by type */
+/* what can be measured so far: a part appears when there is something to show */
+function skillsPage(pane) {
+  const add = (title, body) => { const d = document.createElement('div'); d.innerHTML = section(title, body); pane.append(d); return d.firstChild; };
+  const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), tip = a => day(a.created) + ' · ' + (a.title || '').slice(0, 60);
+  const speech = T.attemptsList('speak').filter(a => a.wpm && a.wpm < 260).slice(-30);
+  if (speech.length > 1) {
+    const s = add('speaking pace', ''); lineChart(s, speech.map(a => ({ y: a.wpm, x: day(a.created), v: a.wpm + ' wpm', tip: tip(a) })), { label: 'Speaking pace by attempt', lastLabel: p => p.y + ' wpm' });
+    s.insertAdjacentHTML('beforeend', table(['Date', 'Task', 'Words', 'Time', 'Words/min'], speech.slice().reverse().map(a => [day(a.created), (a.title || '').slice(0, 70), String(a.words || 0), T.fmtTime(a.sec || 0), String(a.wpm)])));
+  }
+  const rated = T.attemptsList().filter(a => (a.kind === 'speak' || a.kind === 'talk') && T.levelNum(a.level) != null).slice(-30);
+  if (rated.length > 1) lineChart(add('speaking level', ''), rated.map(a => ({ y: T.levelNum(a.level), x: day(a.created), v: a.level, tip: tip(a) })), { label: 'CEFR level by attempt', min: 1, max: 7, ticks: [[1, 'A2'], [3, 'B1'], [5, 'B2'], [7, 'C1']], lastLabel: p => T.levelName(p.y) });
   const types = {};
-  Object.values(T.S.cards).filter(c => c.deck === 'mistake' && !c.off).forEach(c => { const t = String((c.data || {}).type || 'other').toLowerCase(); const k = TYPE_RU[t] || (t.charAt(0).toUpperCase() + t.slice(1)); types[k] = (types[k] || 0) + 1; });
-  const tr = Object.keys(types).map(k => ({ k, v: types[k] })).sort((a, b) => b.v - a.v).slice(0, 8);
-  const mis = document.createElement('div');
-  mis.innerHTML = section('r', 'common mistakes', '', tr.length ? hbars(tr) : '<div class="empty">Nothing yet.</div>');
-  S.appendChild(mis);
-
-  /* grammar mastery */
-  const gr = (T.grammar || []).filter(g => (T.S.gram[g.id] || {}).n).map(g => ({ k: g.title, v: T.S.gram[g.id].best || 0 })).sort((a, b) => b.v - a.v);
-  const rest = (T.grammar || []).filter(g => !(T.S.gram[g.id] || {}).n).map(g => g.title);
-  const gm = document.createElement('div');
-  gm.innerHTML = section('y', 'grammar', '', (gr.length ? hbars(gr, '%') : '<div class="empty">Nothing yet.</div>') + (rest.length ? '<p class="small muted note2">Not started: ' + esc(rest.join(', ')) + '.</p>' : ''));
-  S.appendChild(gm);
+  Object.values(T.S.cards).filter(c => c.deck === 'mistake' && !c.off).forEach(c => { const t = String((c.data || {}).type || 'other').toLowerCase(), k = TYPE_RU[t] || (t.charAt(0).toUpperCase() + t.slice(1)); types[k] = (types[k] || 0) + 1; });
+  const wrong = Object.keys(types).map(k => ({ k, v: types[k] })).sort((a, b) => b.v - a.v).slice(0, 8);
+  if (wrong.length) add('common mistakes', hbars(wrong) + '<p class="row"><a class="lnk" href="#mistakes">all mistakes</a></p>');
+  /* the weakest topics first: they are the ones to repeat */
+  const topics = (T.grammar || []).filter(g => (T.S.gram[g.id] || {}).n).map(g => ({ k: g.title, v: T.S.gram[g.id].best || 0 })).sort((a, b) => a.v - b.v);
+  if (topics.length) add('grammar', hbars(topics.slice(0, 8), '%') + (topics.length > 8 ? '<details class="more"><summary>' + (topics.length - 8) + ' more</summary>' + hbars(topics.slice(8), '%') + '</details>' : ''));
+  if (!pane.firstChild) pane.innerHTML = '<div class="stage"><h2 class="disp">nothing to measure yet</h2><p>После пары устных ответов и упражнений здесь появятся темп речи, уровень, частые ошибки и темы по грамматике.</p><div class="row"><a class="btn full" href="#speak">speaking</a></div></div>';
 }
 T.views.progress = { render };
 T.views.unit = { render: unitView };

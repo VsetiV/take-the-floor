@@ -3,7 +3,6 @@
 (function () {
 'use strict';
 const T = window.TTF, esc = T.esc, $ = T.$;
-const COL = { red: 'r', blue: 'b', yellow: 'y' };
 const NONE = ['—', '-', '–'];
 const isNone = a => NONE.indexOf(String(a).trim()) >= 0;
 const list = v => (Array.isArray(v) ? v : String(v == null ? '' : v).split('|')).map(x => String(x).trim()).filter(Boolean);
@@ -83,7 +82,7 @@ function home(main, o) {
       '<details class="more"><summary>grammar topics</summary><div class="list">' + G.map(g => row('g_' + g.id, g.title, g.ru, res('g_' + g.id))).join('') + '</div></details>' });
   const go = id => { sh.setLine(nameOf(id) + ' · ' + N + ' exercises'); T.saveSettings({ drillLast: id }); start(sh.host, id); };
   $('#dn', main).addEventListener('click', e => { const n = e.target.closest('[data-n]'); if (!n) return; N = +n.dataset.n; T.$$('#dn button', main).forEach(b => b.setAttribute('aria-pressed', b === n)); sh.setLine(nameOf(lastId) + ' · ' + N + ' exercises'); });
-  sh.body.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; sh.setOpen(false); o.id = b.dataset.s; go(b.dataset.s); window.scrollTo(0, 0); });
+  sh.body.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; T.turn('soft', () => { sh.setOpen(false); o.id = b.dataset.s; go(b.dataset.s); window.scrollTo(0, 0); }); });
   start(sh.host, lastId);
 }
 
@@ -102,12 +101,9 @@ function run(main, queue, opts) {
   if (!queue.length) { if (main.id === 'run') { main.innerHTML = '<div class="empty">no exercises here yet</div>'; return; } T.toast('No exercises.'); return home(T.root(main)); }
   let i = 0, left = opts.blitz || 0; const res = [];
   clearInterval(blitzTimer); blitzTimer = null;
-  window.scrollTo(0, 0);
-  main.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:10px"><p class="kicker" style="margin:0">' + esc(opts.title) + ' · <span id="cnt" class="tnum"></span></p><button class="btn ghost sm" id="quit" type="button">finish</button></div><div class="prog"><i id="pg"></i></div><div id="stage"></div>';
-  $('#quit', main).addEventListener('click', finish);
-  const stage = $('#stage', main), cnt = $('#cnt', main), pg = $('#pg', main);
+  const head = T.run(main, main.id === 'run' ? '' : opts.title, finish, opts.blitz), stage = head.stage;
   if (opts.blitz) {
-    const tick = () => { cnt.textContent = T.fmtTime(left) + ' · correct ' + res.filter(r => r.ok).length; pg.style.setProperty('--p', left / opts.blitz); };
+    const tick = () => head.at(T.fmtTime(left) + ' · correct ' + res.filter(r => r.ok).length, left / opts.blitz);
     tick(); blitzTimer = setInterval(() => { left--; tick(); if (left <= 0) finish(); }, 1000);
   }
   show();
@@ -115,23 +111,22 @@ function run(main, queue, opts) {
   function show() {
     if (i >= queue.length) return finish();
     const it = queue[i], ex = it.ex, kind = ex[0], s = it.s;
-    if (!opts.blitz) { cnt.textContent = (i + 1) + ' / ' + queue.length; pg.style.setProperty('--p', i / queue.length); }
+    if (!opts.blitz) head.at((i + 1) + ' / ' + queue.length, i / queue.length);
     const kick = t => '<p class="kicker">' + esc(t) + '</p>';
-    let h = '<div class="stage ' + (COL[s.color] || '') + (opts.blitz ? '' : ' rise') + '">' + (opts.mixed ? '<div class="row" style="margin-bottom:10px"><span class="tag">' + esc(s.title) + '</span>' + (misses()[it.key] ? '<span class="tag o">missed before</span>' : '') + '</div>' : '');
-    let toks = [], end = '', built = [], perm = [];
+    let h = '<div class="stage' + (kind === 'mc' ? '' : ' task') + '">' + (opts.mixed ? '<div class="row tags"><span class="tag">' + esc(s.title) + '</span>' + (misses()[it.key] ? '<span class="tag o">missed before</span>' : '') + '</div>' : '');
+    let order = null, end = '', perm = [];
     if (kind === 'mc') { const o = list(ex[2]); perm = T.shuffle(o.map((x, k) => k)); h += kick('choose') + '<p class="prompt">' + gapHTML(ex[1]) + '</p><div class="opts">' + perm.map((k, j) => '<button type="button" class="opt" data-o="' + j + '"><span class="tag o">' + (j + 1) + '</span> ' + esc(isNone(o[k]) ? '— (nothing)' : o[k]) + '</button>').join('') + '</div>'; }
     else if (kind === 'gap') h += kick(s.ins || 'fill the gap') + '<p class="prompt">' + gapHTML(ex[1]) + '</p><input type="text" id="gi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Missing word">';
     else if (kind === 'irr') h += kick('verb forms') + '<p class="prompt">' + esc(ex[1]) + ' <span class="muted" style="font-weight:400">· ' + esc(ex[4] || '') + '</span></p><div class="irr"><label>V2 · Past Simple<input type="text" id="v2" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label>V3 · Participle<input type="text" id="v3" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>';
     else if (kind === 'ord') {
-      const m = String(ex[1]).trim().match(/^(.*?)([.?!]*)$/); toks = m[1].split(/\s+/); end = m[2];
-      let mix = toks.map((t, k) => k); for (let n = 0; n < 8 && mix.every((x, k) => x === k); n++) mix = T.shuffle(mix);
-      h += kick(s.ins || 'build the sentence') + '<div class="built" id="built" aria-live="polite"></div><div class="chips pool" id="pool">' + mix.map(k => '<button type="button" class="chip" data-k="' + k + '">' + esc(toks[k]) + '</button>').join('') + '</div>';
+      const m = String(ex[1]).trim().match(/^(.*?)([.?!]*)$/); order = T.order(m[1].split(/\s+/)); end = m[2];
+      h += kick(s.ins || 'build the sentence') + order.html;
     } else h += kick(kind === 'fix' ? 'fix the mistake' : kind === 'tr' ? 'translate' : ex[4] || s.ins || 'rewrite the sentence') + '<p class="prompt">' + esc(ex[1]) + '</p><div id="ab"></div>';
-    if (kind !== 'mc') h += '<div class="row" id="acts" style="margin-top:12px"><button class="btn" id="chk" type="button">check</button>' + (kind === 'ord' ? '<button class="btn ghost" id="rst" type="button">reset</button>' : '') + '<button class="btn ghost" id="skip" type="button">skip</button></div>';
-    h += '<div id="out" style="margin-top:8px"></div></div>';
-    stage.innerHTML = h;
+    if (kind !== 'mc') h += '<div id="hint"></div><div class="row" id="acts"><button class="btn" id="chk" type="button">check</button>' + (kind === 'ord' ? '<button class="btn ghost" id="rst" type="button">reset</button>' : '') + '<button class="btn ghost" id="skip" type="button">skip</button></div>';
+    h += '<div id="out"></div></div>';
+    const sheet = T.swap(stage, h, { still: opts.blitz });
     let box = null, done = false, tried = false;
-    const fine = !window.matchMedia('(pointer:coarse)').matches;
+    const fine = !T.finger();
     if (kind === 'fix' || kind === 'tr' || kind === 'tx') { box = T.answerBox($('#ab', stage), { onEnter: () => check(false), placeholder: kind === 'tr' ? 'Your translation' : kind === 'fix' ? 'Corrected sentence' : 'New sentence' }); if (kind === 'fix') box.text = ex[1]; }
     if (kind === 'gap') { const gi = $('#gi', stage); gi.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(false); } }); if (fine) gi.focus({ preventScroll: true }); }
     if (kind === 'irr') {
@@ -140,21 +135,14 @@ function run(main, queue, opts) {
       b.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(false); } });
       if (fine) a.focus({ preventScroll: true });
     }
-    if (kind === 'ord') {
-      const bw = $('#built', stage), pool = $('#pool', stage);
-      const draw = () => { bw.innerHTML = built.map((k, n) => '<button type="button" class="chip" data-b="' + n + '">' + esc(toks[k]) + '</button>').join(''); T.$$('[data-k]', pool).forEach(c => { c.hidden = built.indexOf(+c.dataset.k) >= 0; }); };
-      pool.addEventListener('click', e => { const c = e.target.closest('[data-k]'); if (c && !done) { built.push(+c.dataset.k); draw(); } });
-      bw.addEventListener('click', e => { const c = e.target.closest('[data-b]'); if (c && !done) { built.splice(+c.dataset.b, 1); draw(); } });
-      $('#rst', stage).addEventListener('click', () => { if (!done) { built = []; draw(); } });
-      draw();
-    }
+    if (order) order.on(sheet);
     if (kind === 'mc') {
       $('.opts', stage).addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b && !done) check(false, +b.dataset.o); });
       T.keyFn = e => { const k = +e.key; if (k >= 1 && k <= list(ex[2]).length && !done) { e.preventDefault(); check(false, k - 1); } };
     } else {
       $('#chk', stage).addEventListener('click', () => check(false));
       $('#skip', stage).addEventListener('click', () => check(true));
-      T.keyFn = kind === 'ord' ? e => { if (e.key === 'Enter' && !done) { e.preventDefault(); check(false); } } : null;
+      T.keyFn = order ? e => { if (e.key === 'Enter' && !done) { e.preventDefault(); check(false); } } : null;
     }
 
     async function check(skip, pick) {
@@ -181,8 +169,8 @@ function run(main, queue, opts) {
         r.user = u2 + ' – ' + u3; r.right = list(ex[2]).join(' / ') + ' – ' + list(ex[3]).join(' / ');
         r.rightS = ex[1] + ' – ' + r.right; r.wrongS = ex[1] + ' – ' + (u2 || '?') + ' – ' + (u3 || '?');
       } else if (kind === 'ord') {
-        if (!skip && built.length < toks.length) { T.toast('Use all the words.'); return; }
-        r.user = built.map(k => toks[k]).join(' ') + end;
+        if (!skip && !order.all()) { T.toast('Use all the words.'); return; }
+        r.user = order.text() + end;
         r.ok = !skip && T.check(r.user, [ex[1]].concat(alts(ex[3]))).ok; r.right = r.rightS = ex[1]; r.wrongS = r.user;
       } else {
         if (!await T.halt(box)) return; r.user = box.text;
@@ -195,27 +183,25 @@ function run(main, queue, opts) {
       /* v3 two-step feedback: the first miss gets a hint and a second try; the answer opens after that */
       if (!r.ok && !skip && !opts.blitz && !tried && kind !== 'mc') {
         tried = true;
+        const grow = T.flow(sheet);
         let h;
         if (kind === 'irr') {
           const a = $('#v2', stage), b = $('#v3', stage), w2 = !a.classList.contains('ok'), w3 = !b.classList.contains('ok');
-          h = { msg: (w2 && w3 ? 'Both forms are wrong.' : w2 ? 'V2 is wrong.' : 'V3 is wrong.'), mask: [w2 ? T.mask(list(ex[2])[0]) : '', w3 ? T.mask(list(ex[3])[0]) : ''].filter(Boolean).join(' – ') };
+          h = { msg: w2 && w3 ? 'Обе формы неверные.' : (w2 ? 'Вторая' : 'Третья') + ' форма неверная.', mask: [w2 ? T.mask(list(ex[2])[0]) : '', w3 ? T.mask(list(ex[3])[0]) : ''].filter(Boolean).join(' – ') };
           a.readOnly = b.readOnly = false; (w2 ? a : b).focus();
-        } else if (kind === 'ord') {
-          const want = T.canon(ex[1]).split(' '), got = T.canon(r.user).split(' ');
-          let k = 0; while (k < want.length && got[k] === want[k]) k++;
-          h = { msg: k ? k + (k === 1 ? ' word is' : ' words are') + ' right. The order differs after that.' : 'The beginning is different.', mask: '' };
-        } else {
+        } else if (order) h = order.hint(ex[1]);
+        else {
           h = T.hintFor(r.user, kind === 'gap' ? alts(ex[2]).filter(a => !isNone(a)) : alts(ex[2]));
           if (kind === 'gap') { const gi = $('#gi', stage); gi.readOnly = false; gi.focus(); } else { box.lock(false); box.focus(); }
         }
-        $('#out', stage).innerHTML = T.hintHTML(h);
+        $('#hint', stage).innerHTML = T.hintHTML(h);
         const cb = $('#chk', stage); if (cb) cb.textContent = 'check again';
         const sb = $('#skip', stage); if (sb) sb.textContent = 'show answer';
-        return;
+        grow(); T.see($('#acts', stage)); return;
       }
       if (tried && r.ok) r.hinted = true;
-      done = true; res.push(r);
-      const acts = $('#acts', stage); if (acts) acts.hidden = true;
+      done = true; res.push(r); head.begun();
+      const grow = opts.blitz ? null : T.flow(sheet), acts = $('#acts', stage); if (acts) { acts.hidden = true; $('#hint', stage).innerHTML = ''; } if (order) order.shut();
       if (opts.blitz) {
         markMiss(it.key, !r.ok); if (!r.ok) T.addMistake(r.wrongS, r.rightS, why(ex), s.title, '');
         let adv = false, tm = 0;
@@ -224,24 +210,24 @@ function run(main, queue, opts) {
         if (!r.ok) setTimeout(() => { if (!adv) { document.addEventListener('keydown', nextQ, true); stage.addEventListener('pointerdown', nextQ, true); } }, 120);
         return;
       }
-      outcome(r);
+      outcome(r, grow);
     }
 
-    function outcome(r) {
+    function outcome(r, grow) {
       const w = why(ex), tp = theory(s), typed = kind !== 'mc' && kind !== 'ord';
       const draw = () => {
-        let o = '<div class="verdict ' + (r.ok ? 'good">✓ correct' + (r.self ? ' · counted by you' : '') : r.skip ? 'bad">answer' : 'bad">✗ wrong') + (r.ok && r.hinted ? ' on the second try' : '') + '</div>' + (r.ok ? T.typoHTML(r.fixes) + T.synHTML(r.syn) : '');
+        let o = T.verdict(r.ok ? 'good' : 'bad', (r.ok ? '✓ correct' + (r.self ? ' · counted by you' : '') : r.skip ? 'answer' : '✗ wrong') + (r.ok && r.hinted ? ' on the second try' : ''), r.rightS || r.right) + (r.ok ? T.typoHTML(r.fixes) + T.synHTML(r.syn) : '');
         if (!r.ok) {
           if (kind === 'gap' || kind === 'irr') o += '<p class="answer">Правильно: <b>' + esc(r.right) + '</b></p>';
           else if (kind !== 'mc') o += (r.user && !r.skip ? '<p class="answer">' + T.diffHTML(r.user, r.right) + '</p>' : '') + '<p class="answer"><b>' + esc(r.right) + '</b></p>';
         }
-        if (r.note) o += '<div class="note" style="margin-top:10px">' + esc(r.note) + '</div>';
-        if (w) o += '<p style="margin-top:8px">' + esc(w) + '</p>';
-        o += '<div class="row" style="margin-top:12px">' + T.sayBtn(r.rightS || r.right, 'listen') + '<button class="btn" type="button" id="nx">next</button>' +
-          (!r.ok && !r.skip && typed ? '<button class="btn ghost sm" type="button" id="mine">my answer is also right</button>' : '') +
-          (!r.ok && !r.skip && typed && kind !== 'irr' && !r.asked && T.aiReady() ? '<button class="btn ghost sm" type="button" id="ask">ask ' + AI() + '</button>' : '') +
-          (tp ? '<button class="btn ghost sm" type="button" id="rule">rule</button>' : '') + '</div>';
-        const out = $('#out', stage); out.innerHTML = o;
+        if (r.note) o += '<div class="note">' + esc(r.note) + '</div>';
+        if (w) o += '<p>' + esc(w) + '</p>';
+        const more = (tp ? '<button class="lnk" type="button" id="rule">rule</button>' : '') +
+          (!r.ok && !r.skip && typed ? '<button class="lnk" type="button" id="mine">my answer is right too</button>' : '') +
+          (!r.ok && !r.skip && typed && kind !== 'irr' && !r.asked && T.aiReady() ? '<button class="lnk" type="button" id="ask">ask ' + AI() + '</button>' : '');
+        o += (more ? '<div class="row links">' + more + '</div>' : '') + T.nextRow();
+        const out = $('#out', stage); grow = grow || T.flow(sheet); out.innerHTML = o;
         out.onclick = async e => {
           const b = e.target.closest('button[id]'); if (!b) return;
           if (b.id === 'nx') next();
@@ -249,8 +235,8 @@ function run(main, queue, opts) {
           else if (b.id === 'rule') ruleModal(tp);
           else if (b.id === 'ask') { r.asked = true; b.disabled = true; b.textContent = 'Checking…'; await askClaude(r); if (stage.isConnected && !r.moved) draw(); }
         };
-        $('#nx', out).focus({ preventScroll: true });
-        out.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        T.aim($('#nx', out));
+        grow(); grow = null; T.see(out);
       };
       draw();
       T.keyFn = e => { if (e.key === 'Enter') { e.preventDefault(); next(); } };
@@ -276,21 +262,16 @@ function run(main, queue, opts) {
 
   function finish() {
     clearInterval(blitzTimer); blitzTimer = null; T.keyFn = null;
-    if (!res.length) return home(T.root(main));
+    if (!res.length) return main.id === 'run' ? T.turn('soft', () => home(T.root(main))) : T.back(() => home(T.root(main)));
     const good = res.filter(r => r.ok).length, pct = Math.round(good / res.length * 100);
     let rec = 0;
     if (opts.blitz) { const b = D('blitz'); rec = b.best || 0; saveD('blitz', { best: Math.max(rec, good), last: Date.now(), n: (b.n || 0) + 1 }); }
     else if (opts.set && res.length >= Math.min(5, queue.length)) { const d = D(opts.set); saveD(opts.set, { best: Math.max(d.best || 0, pct), pct, last: Date.now(), n: (d.n || 0) + 1 }); }
     T.log('drills'); if (opts.set && !opts.blitz) T.logResult('drills', opts.set, opts.title, pct, res.length);
-    const wrong = res.filter(r => !r.ok);
-    window.scrollTo(0, 0);
-    main.innerHTML = T.hero({ title: opts.blitz ? good + ' ' + (good === 1 ? 'answer' : 'answers') + ' in a minute' : T.pctHTML(pct, 'big'),
-      extra: '<p class="muted" style="margin:10px 0 0">' + esc(opts.title) + (pct >= 85 ? ' · great' : pct >= 60 ? ' · good' : ' · keep practicing') + (opts.blitz && (good > rec || rec) ? ' · ' + (good > rec ? 'new best' : 'best: ' + rec) : '') + '</p>' }) +
-      (wrong.length ? '<p class="kicker">mistakes</p><div class="list">' + wrong.map(r => '<div class="li"><div class="tx"><div class="en"><b>' + esc(r.rightS || r.right) + '</b></div>' + (r.user && !r.skip ? '<div class="ru">Твой ответ: ' + esc(r.kind === 'mc' ? r.wrongS : r.user) + '</div>' : '') + '</div>' + T.sayBtn(r.rightS || r.right, '') + '</div>').join('') + '</div>' : '') +
-      '<div class="row" style="margin-top:22px">' + (opts.again ? '<button class="btn" id="again" type="button">another series</button>' : '') + (wrong.length ? '<button class="btn" id="redo" type="button">redo mistakes · ' + wrong.length + '</button>' : '') + '<button class="btn ghost" id="home" type="button">other drills</button></div>';
-    const a = $('#again', main); if (a) a.addEventListener('click', () => run(main, opts.again(), opts));
-    const rd = $('#redo', main); if (rd) rd.addEventListener('click', () => run(main, T.shuffle(wrong.map(r => r.it)), { title: 'mistakes review', mixed: true }));
-    $('#home', main).addEventListener('click', () => home(T.root(main), { open: true }));
+    const wrong = res.filter(r => !r.ok), more = opts.again && ['another series', () => T.next(() => run(main, opts.again(), opts))], redo = wrong.length && ['redo ' + (wrong.length === 1 ? 'the mistake' : wrong.length + ' mistakes'), () => T.next(() => run(main, T.shuffle(wrong.map(r => r.it)), { title: 'mistakes', mixed: true }))];
+    T.lastSheet(head, { big: opts.blitz ? good : pct + '%', note: opts.blitz ? 'right in a minute' + (good > rec && rec ? ', your new best' : rec ? ', your best is ' + rec : '') : good + ' of ' + res.length + ' right',
+      acts: [redo || more, redo && more, ['other drills', () => T.back(() => home(T.root(main), { open: true }))]],
+      list: { title: 'worth another look', items: wrong, row: r => T.pair(r.rightS || r.right, r.user && !r.skip ? 'Твой ответ: ' + (r.kind === 'mc' ? r.wrongS : r.user) : '') } });
   }
 }
 

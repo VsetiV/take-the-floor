@@ -1,7 +1,7 @@
 /* AI feedback on speaking and writing (Claude inside Claude, a free model in the installed app): prompt, call, rendering. */
 (function () {
 'use strict';
-const T = window.TTF, esc = T.esc;
+const T = window.TTF, esc = T.esc, $ = T.$;
 
 const TYPES = T.ERR_TYPES = 'articles, tenses, prepositions, word order, vocabulary, collocation, agreement, conditionals, passive, modals, reported speech, relative clauses, questions, countability, gerund/infinitive, linking, comparison, style, other';
 T.explainLang = () => T.set().explain === 'en' ? 'simple English' : 'Russian';
@@ -58,7 +58,7 @@ T.chatPrompt = function (o) {
     'Answer in ' + L + ': 1) my approximate CEFR level; 2) up to 4 most important mistakes as "wrong → right — why"; 3) a better B1+/B2 version of my answer (short sentences, my own ideas); 4) 5 useful phrases with translations; 5) one tip for next time.';
 };
 
-T.getFeedback = function (o, signal) { return T.ask(T.fbPrompt(o), { tier: 'default', signal }); };
+T.getFeedback = function (o, signal) { return T.ask(o.prompt || T.fbPrompt(o), { tier: 'default', signal }); };
 
 const LV = ['A1', 'A2', 'A2+', 'B1', 'B1+', 'B2', 'B2+', 'C1', 'C2'];
 T.levelNum = l => { const i = LV.indexOf(String(l || '').toUpperCase().replace(/\s/g, '')); return i < 0 ? null : i; };
@@ -88,75 +88,59 @@ T.harvest = function (fb, ctx) {
   return n;
 };
 
-const LBL = { grammar: 'Grammar', vocabulary: 'Vocabulary', coherence: 'Coherence', task: 'Task' };
+const MARKS = [['grammar', 'grammar'], ['vocabulary', 'words'], ['coherence', 'logic'], ['task', 'task']];
+/* The review of an answer, the most useful first: the level and what it was like, the marks, what to fix, one thing for next time, phrases to take; the rest is folded.
+   v3 two-step feedback (opts.hintFirst): the places and the rules first, the corrections on request: fix it yourself, then compare.
+   opts.holdBetter: the caller shows the stronger version later, after the second try */
 T.renderFeedback = function (host, fb, opts) {
   opts = opts || {};
-  const el = document.createElement('div'); el.className = 'fb rise';
-  const meters = Object.keys(LBL).filter(k => fb.scores[k] != null).map(k => '<div class="meter"><span>' + LBL[k] + '</span><span class="tr"><i style="width:' + (fb.scores[k] * 10) + '%"></i></span><b>' + fb.scores[k] + '</b></div>').join('');
-  let h = '<div class="lvl"><div class="meters">' + meters + (fb.band ? '<div class="meter"><span>IELTS band</span><span></span><b>' + esc(fb.band) + '</b></div>' : '') + '</div></div>' + (fb.level ? '<p class="muted small" style="margin:0">estimated level for this answer: ' + esc(fb.level) + '</p>' : '');
-  if (fb.summary) h += '<p class="claim" style="margin:0">' + esc(fb.summary) + '</p>';
-  if (opts.added) h += '<p class="muted small" style="margin:0">Added to review: ' + opts.added + '</p>';
-  /* v3 two-step feedback (opts.hintFirst): the places and the rules first, the corrections on request — fix it yourself, then compare */
-  const hf = !!opts.hintFirst && fb.edits.length > 0;
-  if (fb.edits.length && hf) h += '<section><h2 class="disp">fix these</h2><div>' +
-    fb.edits.map((e, i) => '<div class="edit"><div class="w"><mark>' + esc(e.wrong) + '</mark><span class="fix" data-fix="' + i + '" hidden> → <ins>' + esc(e.right) + '</ins></span></div><div class="why">' + esc(e.why) + (e.type ? ' <span class="tag o">' + esc(e.type) + '</span>' : '') + ' <button class="btn ghost sm" type="button" data-reveal="' + i + '">show fix</button></div></div>').join('') +
-    '</div><div class="row" style="margin-top:10px"><button class="btn ghost sm" type="button" data-reveal-all>show all fixes</button></div></section>';
-  else if (fb.edits.length) h += '<section><h2 class="disp">corrections</h2><div>' + fb.edits.map(e => '<div class="edit"><div class="w"><del>' + esc(e.wrong) + '</del> → <ins>' + esc(e.right) + '</ins></div><div class="why">' + esc(e.why) + (e.type ? ' <span class="tag o">' + esc(e.type) + '</span>' : '') + '</div></div>').join('') + '</div></section>';
-  if (fb.typos && fb.typos.length) h += T.typoHTML(fb.typos);
-  if (fb.better && opts.holdBetter) { /* the caller shows it later, after the retry */ }
-  else if (fb.better && hf) h += '<details class="more" data-better><summary>sample</summary><div class="better" style="margin-top:14px">' + esc(fb.better) + '</div><div class="row" style="margin-top:10px">' + T.sayBtn(fb.better, 'listen') + '<button class="btn ghost sm" type="button" data-copy-better>copy</button></div></details>';
-  else if (fb.better) h += '<section><h2 class="disp">sample</h2><div class="better" style="margin-top:14px">' + esc(fb.better) + '</div><div class="row" style="margin-top:10px">' + T.sayBtn(fb.better, 'listen') + '<button class="btn ghost sm" type="button" data-copy-better>copy</button>' + (opts.onShadow ? '<button class="btn ghost sm" type="button" data-shadow>read aloud</button>' : '') + '</div></section>';
-  if (fb.structure) h += '<div class="note b"><b>Structure.</b> ' + esc(fb.structure) + '</div>';
-  if (fb.phrases.length) h += '<section><p class="kicker">phrases</p><div class="list">' + fb.phrases.map((p, i) => '<div class="li"><div class="tx"><div class="en"><b>' + esc(p.en) + '</b></div><div class="ru">' + esc(p.ru) + '</div></div>' + T.sayBtn(p.en, '') + '<button class="btn ghost sm" type="button" data-save="' + i + '">+ add to cards</button></div>').join('') + '</div></section>';
-  if (fb.next) h += '<div class="note"><b>Next time.</b> ' + esc(fb.next) + '</div>';
-  if (fb.pron) h += '<div class="note r"><b>Pronunciation.</b> ' + esc(fb.pron) + '</div>';
-  if (fb.corrected && opts.original) h += '<details class="more"><summary>Your text with corrections</summary><p class="answer" style="margin-top:10px">' + T.diffHTML(opts.original, fb.corrected) + '</p></details>';
-  el.innerHTML = h;
+  const el = document.createElement('div'), hf = !!opts.hintFirst && fb.edits.length > 0; el.className = 'fb';
+  const part = (title, html) => '<section>' + (title ? '<h2 class="disp">' + title + '</h2>' : '') + html + '</section>', cells = MARKS.filter(m => fb.scores[m[0]] != null);
+  const edit = (e, i) => '<div class="edit"><div class="w">' + (hf ? '<mark>' + esc(e.wrong) + '</mark><span data-fix="' + i + '" hidden> <ins>' + esc(e.right) + '</ins></span>' : '<del>' + esc(e.wrong) + '</del> <ins>' + esc(e.right) + '</ins>') + '</div>' +
+    (e.why ? '<div class="why">' + esc(e.why) + '</div>' : '') + (hf ? '<button class="lnk" type="button" data-reveal="' + i + '">show</button>' : '') + '</div>';
+  const more = [fb.structure && ['structure', fb.structure], fb.pron && ['pronunciation', fb.pron], fb.band && ['ielts band', fb.band]].filter(Boolean).map(x => '<p><span class="kicker">' + x[0] + '</span><br>' + esc(x[1]) + '</p>').join('') +
+    (fb.corrected && opts.original ? '<p class="kicker">your text with corrections</p><p class="answer" lang="en">' + T.diffHTML(opts.original, fb.corrected) + '</p>' : '');
+  el.innerHTML = (fb.level || fb.summary ? '<div class="fbhead">' + (fb.level ? '<b class="disp">' + esc(fb.level) + '</b>' : '') + '<p>' + esc(fb.summary) + '</p></div>' : '') +
+    (cells.length ? '<div class="stats line">' + cells.map(m => '<div class="stat"><div class="num">' + fb.scores[m[0]] + '</div><p>' + m[1] + '</p></div>').join('') + '</div>' : '') +
+    (fb.edits.length ? part(hf ? 'fix these' : 'corrections', fb.edits.map(edit).join('') + (opts.added ? '<p class="small muted">' + T.count(opts.added, 'mistake') + ' went to review</p>' : '')) : '') +
+    (fb.typos && fb.typos.length ? T.typoHTML(fb.typos) : '') + (fb.next ? part('next time', '<p>' + esc(fb.next) + '</p>') : '') +
+    (fb.phrases.length ? part('phrases to take', '<ul class="bits take">' + fb.phrases.map((p, i) => '<li><div><b lang="en">' + esc(p.en) + '</b> <span class="ru">' + esc(p.ru) + '</span></div>' + T.sayIcon(p.en) + '<button class="btn ghost icon" type="button" data-save="' + i + '" aria-label="add to cards: ' + esc(p.en) + '">' + T.icon.plus + '</button></li>').join('') + '</ul>') : '') +
+    (fb.better && !opts.holdBetter ? part('sample', '<div class="better" lang="en">' + esc(fb.better) + '</div><div class="row links">' + T.sayBtn(fb.better, 'listen') + '<button class="lnk" type="button" data-copy-better>copy</button>' + (opts.onShadow ? '<button class="lnk" type="button" data-shadow>read aloud</button>' : '') + '</div>') : '') +
+    (more ? '<details class="more"><summary>details</summary>' + more + '</details>' : '');
   el.addEventListener('click', e => {
-    const s = e.target.closest('[data-save]');
-    if (s) { const p = fb.phrases[+s.dataset.save]; if (p) { T.addPhrase(p.en, p.ru); s.textContent = '✓ saved'; s.disabled = true; } return; }
-    if (e.target.closest('[data-copy-better]')) T.copyText(fb.better);
-    const rv = e.target.closest('[data-reveal]'); if (rv) { const f = el.querySelector('[data-fix="' + rv.dataset.reveal + '"]'); if (f) f.hidden = false; rv.remove(); }
-    if (e.target.closest('[data-reveal-all]')) { T.$$('[data-fix]', el).forEach(f => { f.hidden = false; }); T.$$('[data-reveal]', el).forEach(b => b.remove()); e.target.closest('[data-reveal-all]').remove(); }
-    if (e.target.closest('[data-shadow]') && opts.onShadow) opts.onShadow(fb.better);
+    const b = e.target.closest('button'), d = b && b.dataset; if (!b) return;
+    if (d.save != null) { const p = fb.phrases[+d.save]; T.addPhrase(p.en, p.ru); b.innerHTML = '✓'; b.disabled = true; T.toast('Added to cards'); }
+    if (d.reveal != null) { const f = $('[data-fix="' + d.reveal + '"]', el), go = T.flow(b.parentNode, { out: b }); f.hidden = false; b.remove(); T.rise(f, 0); go(); }
+    if (d.copyBetter != null) T.copyText(fb.better);
+    if (d.shadow != null && opts.onShadow) opts.onShadow(fb.better);
   });
   host.appendChild(el);
   return el;
 };
 
 /* outside Claude: a link to connect the free AI (the copied request can go to any AI chat) */
-T.claudeLinks = () => T.inClaude ? '' : (T.aiBlock() === 'no_key' ? '<a class="btn ghost" href="#ai">connect ai</a>' : '');
+T.claudeLinks = () => T.inClaude ? '' : (T.aiBlock() === 'no_key' ? '<a class="btn ghost" href="#ai">connect for free</a>' : '');
 const copyLabel = () => 'copy request';
 
-/* Shows the request in progress, then the feedback or a clear way forward. */
+/* Shows the request in progress, then the feedback or a clear way forward. What follows on the page glides to make room */
 T.feedbackFlow = function (host, o, opts) {
   opts = opts || {};
-  host.innerHTML = '';
-  if (!o.text || T.words(o.text) < 3) { host.innerHTML = '<div class="note r">Answer too short.</div>'; return; }
-  if (!T.aiReady()) {
-    const box = document.createElement('div');
-    box.innerHTML = '<div class="note b"><b>Feedback unavailable.</b> ' + esc(T.aiBlockMsg()) + '</div><div class="row"><button class="btn" type="button" data-copy>' + copyLabel() + '</button>' + T.claudeLinks() + '</div>';
-    T.$('[data-copy]', box).addEventListener('click', () => T.copyText(T.chatPrompt(o)));
-    host.appendChild(box); return;
-  }
+  const show = html => { const go = host.firstChild ? T.flow(host) : () => {}; host.innerHTML = html || ''; go(); };
+  const copy = () => { const b = $('[data-copy]', host); if (b) b.addEventListener('click', () => T.copyText(T.chatPrompt(o))); };
+  if (!o.text || T.words(o.text) < 3) return show('<div class="note r">Answer too short.</div>');
+  if (!T.aiReady()) { show('<div class="note b">' + esc(T.aiBlockMsg()) + '</div><div class="row">' + T.claudeLinks() + '<button class="btn ghost" type="button" data-copy>' + copyLabel() + '</button></div>'); return copy(); }
   const ac = new AbortController();
-  const wait = document.createElement('div'); wait.className = 'row';
-  wait.innerHTML = T.thinking(opts.label) + '<button class="btn ghost sm" type="button">cancel</button>';
-  T.$('button', wait).addEventListener('click', () => ac.abort());
-  host.appendChild(wait);
+  show('<div class="row wait-ai">' + T.thinking(opts.label) + '<button class="lnk" type="button">cancel</button></div>');
+  $('.lnk', host).addEventListener('click', () => ac.abort());
   T.getFeedback(o, ac.signal).then(raw => {
-    const fb = clean(raw); host.innerHTML = '';
-    const added = opts.harvest === false ? 0 : T.harvest(fb, o.task);
+    const fb = clean(raw), added = opts.harvest === false ? 0 : T.harvest(fb, o.task);
     if (opts.onResult) opts.onResult(fb);
+    const go = T.flow(host); host.innerHTML = '';
     T.renderFeedback(host, fb, { original: o.text, added, onShadow: opts.onShadow, hintFirst: opts.hintFirst, holdBetter: opts.holdBetter });
-    if (opts.after) opts.after(host, fb);
+    go(); if (opts.after) opts.after(host, fb);
   }).catch(e => {
-    host.innerHTML = '';
-    const box = document.createElement('div');
-    box.innerHTML = '<div class="note r">' + esc(T.aiError(e)) + '</div><div class="row">' + (e && e.code === 'not_granted' ? '' : '<button class="btn" type="button" data-retry>retry</button>') + '<button class="btn ghost" type="button" data-copy>' + copyLabel() + '</button>' + T.claudeLinks() + '</div>';
-    const r = T.$('[data-retry]', box); if (r) r.addEventListener('click', () => T.feedbackFlow(host, o, opts));
-    T.$('[data-copy]', box).addEventListener('click', () => T.copyText(T.chatPrompt(o)));
-    host.appendChild(box);
+    show('<div class="note r">' + esc(T.aiError(e)) + '</div><div class="row">' + (e && e.code === 'not_granted' ? '' : '<button class="btn" type="button" data-retry>retry</button>') + '<button class="btn ghost" type="button" data-copy>' + copyLabel() + '</button></div>');
+    const r = $('[data-retry]', host); if (r) r.addEventListener('click', () => T.feedbackFlow(host, o, opts)); copy();
     if (opts.failed) opts.failed(e);
   });
 };

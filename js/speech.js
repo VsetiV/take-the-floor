@@ -239,7 +239,7 @@ function onSegment(a, sp) {
     if (t) emit('f', { text: ' ' + t });
   }, e => {
     console.warn('stt', e);
-    T.toast && T.toast(e && e.code === 'model_error' && !W.loaded ? 'The model did not load. Check your internet and VPN.' : 'Could not transcribe that phrase. Try again.', 4500);
+    T.toast && T.toast(e && e.code === 'model_error' && !W.loaded ? 'The model did not load. Check your internet and VPN.' : 'Could not transcribe that phrase. Try again.');
   }).then(() => { L.pending--; emit('p', { text: L.pending ? '… transcribing' : '' }); });
 }
 const local = {
@@ -476,7 +476,7 @@ async function recognise(job) {
   if (why === NET) cloudNow().forEach(id => { downUntil[id] = Date.now() + NET.wait; downWhy[id] = 'cloud_net'; });
   let text;
   try { text = await localFromBlob(job.blob); } catch (e) { throw why; }
-  T.toast && T.toast('The speech service did not answer: the model on this device was used.', 4500);
+  T.toast && T.toast('The speech service did not answer: the model on this device was used.');
   return text;
 }
 async function localFromBlob(blob) {
@@ -692,7 +692,7 @@ T.sttPrefs = function (host) {
     const p = prefs(), m = curModel(), md = mode(), have = canLocal ? await isCached(m) : false;
     const engSeg = '<div class="seg" data-stt="engine" style="flex-wrap:wrap">' + [['auto', 'auto'], ['groq', 'Groq'], ['gemini', 'Google'], ['local', 'in app'], ['web', 'browser']].filter(o => o[0] !== 'web' || canWeb).filter(o => o[0] !== 'local' || canLocal).filter(o => (o[0] !== 'groq' && o[0] !== 'gemini') || canCloud)
       .map(o => '<button type="button" data-v="' + o[0] + '" aria-pressed="' + (p.engine === o[0]) + '">' + o[1] + '</button>').join('') + '</div>';
-    const modelList = Object.keys(T.STT_MODELS).map(k => { const x = T.STT_MODELS[k]; return '<button type="button" class="opt" data-sttm="' + k + '" aria-pressed="' + (m.key === k) + '"><span style="flex:1"><b>' + esc(x.name) + '</b> · ' + esc(x.size) + '<br><span class="small muted">' + esc(x.note) + '</span></span>' + (m.key === k ? '<span class="tag o">selected</span>' : '') + '</button>'; }).join('');
+    const modelList = Object.keys(T.STT_MODELS).map(k => { const x = T.STT_MODELS[k]; return '<button type="button" class="opt" data-sttm="' + k + '" aria-pressed="' + (m.key === k) + '"><span style="flex:1"><b>' + esc(x.name) + '</b> · ' + esc(x.size) + '<br><span class="small muted">' + esc(x.note) + '</span></span>' + '</button>'; }).join('');
     const chosen = p.engine === 'groq' || p.engine === 'gemini' ? p.engine : '', ready = cloudNow();
     const gnote = !chosen || ready[0] === chosen ? '' : !keyOf(chosen) ? ' A key is needed: <a href="#ai">AI</a>.' : ' ' + NAME[chosen] + ' is unavailable.';
     const now = md === 'cloud' ? 'Now: <b>' + NAME[ready[0] || cloudAll()[0]] + '</b>' + (T.speech.usageText() ? '<br>Today: ' + esc(T.speech.usageText()) : '')
@@ -700,7 +700,7 @@ T.sttPrefs = function (host) {
       : md === 'web' ? 'Now: <b>browser</b>' : 'Speech recognition is unavailable.';
     const nowAll = now + gnote;
     host.innerHTML = '<div class="prefrow"><div><h3>how to recognize speech</h3></div><div>' + engSeg + '</div></div>' +
-      (canLocal ? '<div class="prefrow" style="grid-template-columns:1fr"><div><h3>on-device model</h3><div class="opts">' + modelList + '</div></div></div>' : '') +
+      (canLocal ? '<div class="prefrow" style="grid-template-columns:1fr"><div><h3>on-device model</h3></div><div class="opts">' + modelList + '</div></div>' : '') +
       '<p class="small" id="sttnow" style="margin:12px 0 10px">' + nowAll + '</p>' +
       '<div class="row">' + (canLocal && !have ? '<button class="btn red sm" type="button" id="sttdl">download model</button>' : '') +
       '<button class="btn sm" type="button" id="stttest">' + T.icon.mic + ' test recognition</button>' +

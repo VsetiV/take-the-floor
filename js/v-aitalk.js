@@ -6,15 +6,11 @@
 'use strict';
 const T = window.TTF, esc = T.esc, $ = T.$;
 const KEY = 'take-the-floor.aitalk';
-let abort = null;
 
 function load() { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); return x && x.v === 1 ? x : { v: 1 }; } catch (e) { return { v: 1 }; } }
 function keep(x) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({ v: 1 }, x))); } catch (e) { /* private mode */ } }
-let mutedHere = false; /* «Не могу слушать»: text only for this conversation, nothing is saved */
-const muted = () => !!load().mute || mutedHere;
-
 /* topics from the app's own speaking questions (data/tasks.js, data/tasks-life.js) */
-const GROUPS = [['pol', 'politics & ir'], ['life', 'everyday'], ['free', 'free talk']];
+const GROUPS = [['pol', 'politics'], ['life', 'daily life'], ['free', 'free talk']];
 function topics(g) {
   const q = (T.questions || []).filter(x => (g === 'life') === T.isG(x)).map(x => ({ id: x[0], en: x[1] }));
   (T.debates || []).filter(d => (g === 'life') === T.isG(d)).forEach(d => q.push({ id: d.id, en: d.motion.replace(/^This house (believes that|would) /i, m => /would/i.test(m) ? 'We should ' : '').replace(/^./, c => c.toUpperCase()) }));
@@ -44,134 +40,48 @@ function fbPrompt(tp, mine) {
 }
 
 function home(main) {
-  const st = load(), g = GROUPS.some(x => x[0] === st.group) ? st.group : 'pol';
-  const own = !T.inClaude;
+  const st = load(), cur = st.cur && st.cur.mine && st.cur.mine.length ? st.cur : null; let g = GROUPS.some(x => x[0] === st.group) ? st.group : 'pol';
+  const start = (tp, saved) => T.open(() => talk(main, tp, saved), { topic: tp.id });
   main.innerHTML = T.hero({ title: 'ai talk' }) +
-    (!T.aiReady() ? '<div class="note ' + (T.aiBlock() === 'no_key' ? 'b' : 'r') + '">' + esc(T.aiBlockMsg()) + (own && T.aiBlock() === 'no_key' ? '<div class="row" style="margin-top:8px"><a class="btn sm" href="#ai">connect for free</a></div>' : '') + '</div>' : '') +
-    (st.cur && st.cur.mine && st.cur.mine.length ? '<div class="card b" style="margin-bottom:22px"><p class="kicker">unfinished conversation</p><p style="margin:0 0 12px">' + esc(st.cur.tp.en || 'Free talk') + ' · ' + st.cur.mine.length + ' ' + (st.cur.mine.length === 1 ? 'turn' : 'turns') + '</p><div class="row"><button class="btn sm" type="button" id="resume">resume</button><button class="btn ghost sm" type="button" id="drop">start over</button></div></div>' : '') +
-    '<div class="row" style="margin-bottom:16px"><div class="seg" id="grp">' + GROUPS.map(x => '<button type="button" data-g="' + x[0] + '" aria-pressed="' + (x[0] === g) + '">' + x[1] + '</button>').join('') + '</div></div>' +
-    '<div id="tl"></div>';
+    (T.aiReady() ? '' : '<div class="note b"><p>' + esc(T.aiBlockMsg()) + '</p>' + (!T.inClaude && T.aiBlock() === 'no_key' ? '<div class="row"><a class="btn" href="#ai">connect for free</a></div>' : '') + '</div>') +
+    (cur ? '<div class="card" id="cur"><p class="kicker">unfinished, ' + T.count(cur.mine.length, 'turn') + '</p><p>' + esc(cur.tp.en || 'Free talk') + '</p><div class="row"><button class="btn" type="button" id="resume">go on</button><button class="btn ghost" type="button" id="drop">delete</button></div></div>' : '') +
+    '<div class="seg" id="grp" role="group" aria-label="Topics">' + GROUPS.map(x => '<button type="button" data-g="' + x[0] + '" aria-pressed="' + (x[0] === g) + '">' + x[1] + '</button>').join('') + '</div><div id="tl"></div>';
   const tl = $('#tl', main);
-  const draw = grp => {
-    if (grp === 'free') { tl.innerHTML = '<div class="card y"><button class="btn" type="button" data-free>start</button></div>'; return; }
-    const all = T.shuffle(topics(grp));
-    tl.innerHTML = '<div class="opts" style="display:grid;gap:10px">' + all.slice(0, 6).map(t => '<button type="button" class="opt" data-t="' + esc(t.id) + '"><span style="flex:1">' + esc(t.en) + '</span><b aria-hidden="true">→</b></button>').join('') + '</div>' +
-      '<div class="row" style="margin-top:12px"><button class="btn ghost sm" type="button" data-more>other topics</button></div>';
-  };
-  draw(g);
-  $('#grp', main).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; T.$$('[data-g]', main).forEach(x => x.setAttribute('aria-pressed', x === b)); const s = load(); s.group = b.dataset.g; keep(s); draw(b.dataset.g); });
+  /* six topics at a time; others come in the place of these */
+  const draw = still => T.swap(tl, g === 'free' ? '<div class="stage"><p class="prompt" lang="en">Talk about anything: your studies, the news, your life.</p><div class="row"><button class="btn" type="button" data-free>start</button></div></div>'
+    : '<div><div class="opts">' + T.shuffle(topics(g)).slice(0, 6).map(t => '<button type="button" class="opt" data-t="' + esc(t.id) + '"><span lang="en">' + esc(t.en) + '</span><b aria-hidden="true">→</b></button>').join('') + '</div><button class="lnk" type="button" data-more>other topics</button></div>', { still });
+  draw(true);
+  $('#grp', main).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b || b.dataset.g === g) return; g = b.dataset.g; T.$$('[data-g]', main).forEach(x => x.setAttribute('aria-pressed', x === b)); const s = load(); s.group = g; keep(s); draw(); });
   tl.addEventListener('click', e => {
-    if (e.target.closest('[data-more]')) { draw(load().group || 'pol'); return; }
-    if (e.target.closest('[data-free]')) { talk(main, FREE); return; }
-    const b = e.target.closest('[data-t]'); if (!b) return;
-    const grp = load().group || 'pol', tp = topics(grp === 'free' ? 'pol' : grp).find(x => x.id === b.dataset.t);
-    if (tp) talk(main, tp);
+    if (e.target.closest('[data-more]')) return draw();
+    if (e.target.closest('[data-free]')) return start(FREE);
+    const b = e.target.closest('[data-t]'), tp = b && topics(g).find(x => x.id === b.dataset.t); if (tp) start(tp);
   });
-  const r = $('#resume', main); if (r) r.addEventListener('click', () => talk(main, st.cur.tp, st.cur));
-  const d = $('#drop', main); if (d) d.addEventListener('click', () => { const s = load(); delete s.cur; keep(s); home(main); });
+  if (!cur) return;
+  $('#resume', main).addEventListener('click', () => start(cur.tp, cur));
+  $('#drop', main).addEventListener('click', () => { const s = load(); delete s.cur; keep(s); const c = $('#cur', main), go = T.flow(main, { out: c }); c.remove(); go(); });
 }
 
 function talk(main, tp, saved) {
-  const msgs = saved ? saved.msgs.slice() : [{ role: 'user', content: rules(tp) }, { role: 'assistant', content: JSON.stringify({ reply: opener(tp), fix: null }) }];
-  const mine = saved ? saved.mine.slice() : [];
-  let busy = false, ended = false;
-  mutedHere = false;
+  const name = tp.en || 'Free talk';
   if (T.speech && T.speech.setHint) T.speech.setHint(tp.en ? 'Conversation about: ' + tp.en : '');
-  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← topics</button><button class="btn ghost sm" id="mute" type="button" aria-pressed="' + muted() + '"></button></div><p class="kicker">AI talk · ' + esc(T.modelName()) + '</p>' +
-    '<h2 class="disp" style="margin:0 0 8px">' + esc(tp.en || 'Free talk') + '</h2>' +
-        '<div class="chat" id="chat" aria-live="polite"></div><div class="stage b" id="inp"></div><div class="row" id="endrow"><button class="btn" id="end" type="button">finish and get feedback</button><span class="tag r" id="left"></span></div><div id="res" style="margin-top:22px"></div>';
-  const log = $('#chat', main), inp = $('#inp', main), muteB = $('#mute', main);
-  const drawMute = () => { const m = muted(); muteB.textContent = m ? 'ai voice: off' : 'ai voice: on'; muteB.setAttribute('aria-pressed', m); };
-  drawMute();
-  muteB.addEventListener('click', () => { if (mutedHere) { mutedHere = false; } else { const s = load(); s.mute = !s.mute; keep(s); } if (muted()) T.stopSpeak(); drawMute(); syncListen(); });
-  $('#back', main).addEventListener('click', () => { if (abort) abort.abort(); save(); home(main); window.scrollTo(0, 0); });
-  const updLeft = () => { const l = $('#left', main); if (l) l.textContent = 'Left today: ' + T.aiLeft() + ' of ' + T.aiLimit(); };
-  const bubble = (cls, html) => { const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; log.appendChild(d); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return d; };
-  const them = text => bubble('them', '<p style="margin:0 0 6px">' + esc(text) + '</p>' + T.sayBtn(text, ''));
-  const fixEl = fix => { const f = document.createElement('div'); f.className = 'fix'; f.innerHTML = '✎ <del>' + esc(fix.original) + '</del> → <ins>' + esc(fix.corrected) + '</ins>' + (fix.note ? '<br><span class="small">' + esc(fix.note) + '</span>' : ''); return f; };
-  const say = text => { if (!muted()) T.speak(text); };
-  /* history on screen */
-  msgs.slice(1).forEach(m => {
-    if (m.role === 'assistant') { let r = m.content; try { r = JSON.parse(m.content).reply || r; } catch (e) { /* plain */ } them(r); }
-    else { const b = bubble('me', '<p style="margin:0">' + esc(m.content) + '</p>'); if (m.fix) b.after(fixEl(m.fix)); }
+  T.chat(main, {
+    title: name, opener: opener(tp), rules: rules(tp), topic: 'AI talk: ' + name, goal: 8, saved, again: () => T.back(() => home(main)),
+    defer: { id: 'aitalk:' + tp.id, view: 'aitalk', ref: { topic: tp.id }, title: 'AI talk: ' + name },
+    turn() { T.log('tutor'); },
+    keep(msgs, mine, ended) { const s = load(); if (mine.length && !ended) s.cur = { tp, msgs: msgs.slice(-30), mine: mine.slice(-30) }; else delete s.cur; keep(s); },
+    review: mine => ({ attempt: { sub: 'ai', task: tp.id, title: 'AI talk: ' + name }, ask: { task: 'A conversation with an AI partner: ' + name, prompt: fbPrompt(tp, mine) } })
   });
-  if (!saved) say(opener(tp));
-  if (!T.aiReady()) inp.insertAdjacentHTML('beforebegin', '<div class="note b">' + esc(T.aiBlockMsg()) + (!T.inClaude && T.aiBlock() === 'no_key' ? '<div class="row" style="margin-top:8px"><a class="btn sm" href="#ai">connect for free</a></div>' : '') + '</div>');
-  const dinfo = { id: 'aitalk:' + tp.id, view: 'aitalk', ref: { topic: tp.id }, title: 'AI talk: ' + (tp.en || 'free talk'), then: () => { if (abort) abort.abort(); T.stopSpeak(); save(); home(main); window.scrollTo(0, 0); } };
-  const box = T.answerBox(inp, { placeholder: 'say or type your reply in english', onEnter: send, autofocus: false, defer: dinfo,
-    /* by voice: the reply goes as soon as recognition has finished */
-    onSpoken: () => setTimeout(() => { const d = T.cap.dictation; if (!busy && !ended && !(d && d.active())) send(); }, 60) });
-  const sendRow = document.createElement('div'); sendRow.className = 'row'; sendRow.style.marginTop = '10px';
-  sendRow.innerHTML = '<button class="btn" type="button" id="send">send</button><button class="btn ghost sm defer" type="button" id="nolisten">' + ((T.icoNames || []).indexOf('headphones-off') >= 0 ? T.ico('headphones-off', 18) + ' ' : '') + 'can\'t listen</button>'; inp.appendChild(sendRow);
-  const syncListen = () => { const b = $('#nolisten', inp); if (b) b.hidden = !T.canSpeak() || muted(); };
-  $('#nolisten', inp).addEventListener('click', () => { mutedHere = true; T.stopSpeak(); drawMute(); syncListen(); T.toast('AI voice is off.', 3200); });
-  syncListen();
-  $('#send', inp).addEventListener('click', send);
-  $('#end', main).addEventListener('click', end);
-  updLeft();
-
-  function save() { const s = load(); if (mine.length && !ended) s.cur = { tp, msgs: msgs.slice(-30), mine: mine.slice(-30) }; else delete s.cur; keep(s); }
-  /* the model sees the rules, the opener and the last turns */
-  const window_ = () => { if (msgs.length <= 22) return msgs; const t = msgs.slice(-20); while (t.length && t[0].role !== 'user') t.shift(); return msgs.slice(0, 2).concat(t); };
-  async function send() {
-    if (busy || ended) return;
-    if (!await T.halt(box)) return;
-    const text = box.text; if (!text) { box.focus(); return; }
-    if (!T.aiReady()) { T.toast(T.aiBlockMsg(), 4500); return; }
-    busy = true; box.text = ''; T.stopSpeak();
-    const me = bubble('me', '<p style="margin:0">' + esc(text) + '</p>');
-    const um = { role: 'user', content: text }; msgs.push(um); mine.push(text);
-    const wait = bubble('them', T.thinking('…'));
-    abort = new AbortController();
-    try {
-      const j = await T.ask(window_().map(m => ({ role: m.role, content: m.content })), { tier: 'quick', cache: false, signal: abort.signal }) || {};
-      const reply = String(j.reply || '').slice(0, 1500);
-      if (!reply) throw { code: 'invalid_json' };
-      const fix = j.fix && j.fix.corrected && j.fix.original && !T.check(j.fix.original, [j.fix.corrected]).ok ? { original: String(j.fix.original).slice(0, 300), corrected: String(j.fix.corrected).slice(0, 300), note: String(j.fix.note || '').slice(0, 300) } : null;
-      msgs.push({ role: 'assistant', content: JSON.stringify({ reply, fix: null }) });
-      wait.remove();
-      if (fix) { um.fix = fix; me.after(fixEl(fix)); T.addMistake(fix.original, fix.corrected, fix.note, 'conversation', 'AI talk: ' + (tp.en || 'free talk')); }
-      them(reply); say(reply);
-      T.log('tutor'); save();
-      if (mine.length === 8) T.toast('You can finish and get feedback.', 3500);
-    } catch (e) {
-      wait.remove(); me.remove(); msgs.pop(); mine.pop(); box.text = text;
-      if (!(e && (e.code === 'cancelled' || e.name === 'AbortError'))) T.toast(T.aiError(e).replace('Нажми «Повторить».', 'Нажми «Отправить» ещё раз.'), 5000);
-    } finally { busy = false; abort = null; updLeft(); }
-  }
-  function end() {
-    if (ended) return;
-    if (!mine.length) { T.toast('Say a couple of lines first.'); return; }
-    ended = true; T.undefer(dinfo.id); box.lock(true); $('#send', inp).disabled = true; $('#endrow', main).hidden = true; T.stopSpeak();
-    const text = mine.join('\n'), words = T.words(text);
-    const a = T.addAttempt({ kind: 'talk', sub: 'ai', task: tp.id, title: 'AI talk: ' + (tp.en || 'free talk'), text: text.slice(0, 8000), words });
-    T.log('talk'); T.log('words', words); save();
-    runFb(a);
-  }
-  function runFb(a) {
-    const res = $('#res', main), words = T.words(mine.join(' '));
-    const again = host => { const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '20px'; r.innerHTML = '<button class="btn" type="button">new conversation</button>'; r.firstChild.addEventListener('click', () => { home(main); window.scrollTo(0, 0); }); host.appendChild(r); };
-    if (words < 3 || !T.aiReady()) { res.innerHTML = '<div class="note b">' + esc(words < 3 ? 'Too few words.' : T.aiBlockMsg()) + '</div>'; again(res); return; }
-    res.innerHTML = T.thinking('Reviewing the conversation…');
-    abort = new AbortController();
-    T.ask(fbPrompt(tp, mine), { tier: 'default', signal: abort.signal }).then(raw => {
-      const fb = T.cleanFeedback(raw); res.innerHTML = '';
-      fb.phrases = fb.phrases.slice(0, 3);
-      const added = T.harvest(fb, 'AI talk: ' + (tp.en || 'free talk'));
-      a.level = fb.level; a.fb = fb; T.touch('attempts', a.id);
-      T.renderFeedback(res, fb, { added });
-      again(res);
-    }).catch(e => {
-      res.innerHTML = '<div class="note r">' + esc(T.aiError(e)) + '</div><div class="row"><button class="btn" type="button" id="retry">retry</button></div>';
-      $('#retry', res).addEventListener('click', () => runFb(a));
-    }).then(() => { abort = null; updLeft(); });
-  }
 }
 
-T.views.aitalk = { render(main) {
-  const it = T.takeIntent();
-  if (it.topic) { const tp = it.topic === 'free' ? FREE : topics('pol').concat(topics('life')).find(x => x.id === it.topic); if (tp) { const s = load(), c = s.cur && s.cur.tp && s.cur.tp.id === tp.id ? s.cur : null; talk(main, tp, c); return; } }
-  home(main); }, leave() { if (abort) abort.abort(); if (T.speech && T.speech.setHint) T.speech.setHint(''); } };
+T.views.aitalk = {
+  render(main) {
+    const it = T.takeIntent(), tp = it.topic && (it.topic === 'free' ? FREE : topics('pol').concat(topics('life')).find(x => x.id === it.topic));
+    if (!tp) return home(main);
+    const c = load().cur; talk(main, tp, c && c.tp && c.tp.id === tp.id ? c : null);
+  },
+  leave() { T.chatStop(); if (T.speech && T.speech.setHint) T.speech.setHint(''); }
+};
 /* the old "Ask Claude" chat now lives here */
 T.views.tutor = { render() { location.replace('#aitalk'); } };
 })();

@@ -1,4 +1,4 @@
-/* Writing with feedback; conversation partner: in-app chat, prompts for Claude voice mode, transcript analysis. */
+/* Writing with feedback; conversation partner: a role-play in the app, a request for Claude's voice mode, a look at a transcript. */
 (function () {
 'use strict';
 const T = window.TTF, esc = T.esc, $ = T.$;
@@ -6,110 +6,74 @@ const dkey = id => 'take-the-floor.draft.' + id;
 const getDraft = id => { try { return localStorage.getItem(dkey(id)) || ''; } catch (e) { return ''; } };
 const setDraft = (id, v) => { try { if (v) localStorage.setItem(dkey(id), v); else localStorage.removeItem(dkey(id)); } catch (e) { /* private mode */ } };
 const LINK_CATS = ['st', 'cc', 'ce', 'ev', 'hd', 'cn'];
+const keepFb = (a, fb) => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); };
 
 /* ================= Writing ================= */
-const WRITE_TABS = [['para', 'paragraph'], ['essay', 'essay'], ['free', 'own text']];
-function writeHome(main, tab, st) {
-  main = T.root(main);
-  tab = tab || 'para'; st = st || { open: false };
-  const list = T.attemptsList('write'), tries = {};
-  list.forEach(a => { tries[a.task] = (tries[a.task] || 0) + 1; });
-  const dom = T.set().domain || '';
-  const lineOf = () => [tab === 'free' ? '' : T.domName(dom), WRITE_TABS.find(t => t[0] === tab)[1]].filter(Boolean).join(' · ');
-  const sh = T.setupShell(main, { title: 'writing', line: lineOf(), open: tab === 'free' || st.open, onToggle: v => { st.open = v; },
-    body: '<div class="tabs" role="tablist">' + WRITE_TABS.map(t => '<button role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>').join('') + '</div>' +
-      (tab === 'free' ? '' : '<div id="domh">' + T.domainSeg() + '</div>') + '<div id="pane" style="margin-top:14px"></div>' });
-  const back = { label: 'another topic', go: () => { writeHome(main, tab, st); window.scrollTo(0, 0); } };
-  main.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) writeHome(main, b.dataset.tab, st); });
-  if (tab !== 'free') T.onDomain($('#domh', main), () => writeHome(main, tab, st));
-  const pane = $('#pane', main), host = sh.host;
-  const open = task => { sh.setOpen(false); editor(host, task, back); window.scrollTo(0, 0); };
-  if (tab === 'free') {
-    pane.innerHTML = '<label class="lab" for="ft">about the text</label><input type="text" id="ft" placeholder="e.g. email to my professor"><div class="row" style="margin-top:14px"><button class="btn" id="go" type="button">open editor</button></div>';
-    $('#go', pane).addEventListener('click', () => open({ id: 'free', kind: 'free', prompt: $('#ft', pane).value.trim() || 'Free writing: improve this text.', words: [0, 0] }));
-    return;
-  }
-  const items = T.byDomain(T.writing.filter(w => w.kind === tab), dom);
-  pane.innerHTML = '<p class="small muted" style="margin:0 0 8px">' + (tab === 'para' ? '80–130 words' : '200–300 words') + '</p><div class="list">' +
-    items.map((w, i) => '<button type="button" class="li tile" data-i="' + i + '" style="background:none;border-bottom:1px solid var(--line)"><span class="tx en">' + esc(w.prompt) + '</span>' + (tries[w.id] ? '<span class="tag b">' + tries[w.id] + '×</span>' : '') + (getDraft(w.id) ? '<span class="tag y">draft</span>' : '') + '</button>').join('') + '</div>';
-  pane.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) open(items[+b.dataset.i]); });
-  const fresh = items.filter(w => !tries[w.id]);
-  if (items.length) editor(host, T.pick(fresh.length ? fresh : items), back); else host.innerHTML = '<div class="empty">no topics here yet</div>';
-}
+const TABS = [['para', 'paragraph'], ['essay', 'essay'], ['free', 'own text']];
+const writeHome = (main, tab) => T.taskHome(main, {
+  title: 'writing', tabs: TABS, tab: tab || 'para', plain: ['free'],
+  panes: { free(pane, play) {
+    pane.innerHTML = '<label class="lab" for="ft">about the text</label><input type="text" id="ft" placeholder="e.g. email to my professor"><div class="row"><button class="btn" id="go" type="button">open editor</button></div>';
+    $('#go', pane).addEventListener('click', () => play({ id: 'free', kind: 'free', prompt: $('#ft', pane).value.trim() || 'Free writing: improve this text.', words: [0, 0] }));
+  } },
+  items(tab, dom) {
+    const tries = {}; T.attemptsList('write').forEach(a => { tries[a.task] = (tries[a.task] || 0) + 1; });
+    return { list: T.byDomain(T.writing.filter(w => w.kind === tab), dom), look: w => esc(w.prompt), done: w => tries[w.id], mark: w => getDraft(w.id) ? 'draft' : tries[w.id] ? tries[w.id] + '×' : '', first: w => getDraft(w.id) };
+  },
+  play: (host, w, back) => editor(host, w, back)
+});
 
-function editor(main, task, back, prevText, version, fixList) {
-  version = version || 1;
-  fixList = (fixList || []).filter(e => e && e.wrong);
-  const min = task.words[0], max = task.words[1];
-  const helpers = [];
+/* the question and the field share one sheet; the check is the next one, and a rewrite comes back to the field with what to fix */
+function editor(main, task, back, text, version, fixes) {
+  version = version || 1; fixes = (fixes || []).filter(e => e && e.wrong);
+  const [min, max] = task.words, head = T.runOn(main, 'writing', back), stage = head.stage;
   /* emails and everyday paragraphs get message and conversation phrases instead of academic linkers */
-  (task.g ? ['tl', 'ex', 'fi', 'cc', 'ce', 'cn'] : LINK_CATS).forEach(c => { T.shuffle((T.phrases || []).filter(p => p[1] === c)).slice(0, 2).forEach(p => helpers.push(p)); });
-  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← ' + esc(back.label) + '</button><p class="kicker">writing · ' + ({ para: 'Paragraph', essay: 'Essay', free: 'Own text' }[task.kind]) + (version > 1 ? ' · version ' + version : '') + '</p></div>' +
-    '<div class="stage y rise"><p class="prompt">' + esc(task.prompt) + '</p>' + (min ? '<p class="muted" style="margin:0">' + min + '–' + max + ' words</p>' : '') + '</div>' +
-    (fixList.length ? '<section class="card r" id="fixes"><p class="kicker">fix</p><div>' +
-      fixList.map((e, i) => '<div class="edit" data-fi="' + i + '"><div class="w"><span class="fxst" aria-hidden="true">○</span> <mark>' + esc(e.wrong) + '</mark><span class="fix" hidden> → <ins>' + esc(e.right) + '</ins></span></div><div class="why">' + esc(e.why || '') + ' <button class="btn ghost sm" type="button" data-show="' + i + '">show fix</button></div></div>').join('') + '</div></section>' : '') +
-    '<div class="split wsplit"><div><textarea class="big" id="tx" style="min-height:300px" placeholder="write here in english…" aria-label="Your text" spellcheck="false"></textarea>' +
-    '<div class="row" style="justify-content:space-between;margin-top:10px"><span id="wc" class="num" style="font-size:var(--fs-5)">0</span><span class="small muted" id="wch"></span></div>' +
-    '<div class="row" style="margin-top:14px"><button class="btn" id="chk" type="button">check</button></div></div>' +
-    '<aside><p class="kicker">linkers</p><div class="chips">' + helpers.map((p, i) => '<button type="button" class="chip" data-h="' + i + '" title="' + esc(p[3]) + '">' + esc(p[2]) + '</button>').join('') + '</div>' +
-    '</aside></div><div id="res" style="margin-top:22px"></div>';
-  $('#back', main).addEventListener('click', () => back.go());
-  const ta = $('#tx', main), wc = $('#wc', main), wch = $('#wch', main);
-  ta.value = prevText || getDraft(task.id);
+  const links = (task.g ? ['tl', 'ex', 'fi', 'cc', 'ce', 'cn'] : LINK_CATS).flatMap(c => T.shuffle((T.phrases || []).filter(p => p[1] === c)).slice(0, 2));
+  head.at(version > 1 ? 'version ' + version : 'write', version > 1 ? .5 : 0);
+  const sheet = T.swap(stage, '<div class="stage task wr"><p class="kicker">' + ({ para: 'paragraph', essay: 'essay', free: 'own text' }[task.kind]) + (min ? ' · ' + min + '–' + max + ' words' : '') + '</p>' + T.prompt(task.prompt) +
+    (fixes.length ? '<div id="fixes">' + fixes.map((e, i) => '<div class="edit" data-fi="' + i + '"><div class="w"><span class="fxst" aria-hidden="true">○</span> <mark>' + esc(e.wrong) + '</mark><span class="fx" hidden> <ins>' + esc(e.right) + '</ins></span></div><div class="why">' + esc(e.why || '') + '</div><button class="lnk" type="button" data-show>show</button></div>').join('') + '</div>' : '') +
+    '<textarea id="tx" placeholder="write here in english…" aria-label="Your text" spellcheck="false"></textarea><p class="count" id="wc" role="status"></p>' +
+    '<div class="chips line" id="links" role="group" aria-label="Phrases that link ideas">' + links.map((p, i) => '<button type="button" class="chip" data-h="' + i + '" title="' + esc(p[3]) + '">' + esc(p[2]) + '</button>').join('') + '</div>' +
+    '<div class="row" id="acts"><button class="btn" id="chk" type="button">check</button></div></div>');
+  const ta = $('#tx', sheet), wc = $('#wc', sheet), fx = $('#fixes', sheet); let timer = null;
+  ta.value = text || getDraft(task.id);
   const count = () => {
-    const n = T.words(ta.value); wc.textContent = n + ' ' + (n === 1 ? 'word' : 'words');
-    wch.textContent = !min ? '' : n < min ? (min - n) + ' more' : n > max ? (n - max) + ' over' : '';
-    wc.style.color = !min || (n >= min && n <= max) ? '' : n < min ? 'var(--muted)' : 'var(--red-t)';
+    const n = T.words(ta.value), gone = ' ' + T.canon(ta.value) + ' ';
+    wc.textContent = (n || !min ? T.count(n, 'word') : '') + (min && n && n < min ? ', ' + (min - n) + ' more' : max && n > max ? ', ' + (n - max) + ' over' : ''); wc.classList.toggle('ok', !!min && n >= min && n <= max);
+    /* what to fix is ticked off as soon as the wrong words are gone */
+    if (fx) fixes.forEach((e, i) => { const row = fx.children[i], ok = !gone.includes(' ' + T.canon(e.wrong) + ' '); row.classList.toggle('done', ok); $('.fxst', row).textContent = ok ? '✓' : '○'; });
   };
-  count();
-  const fx = $('#fixes', main);
-  const fixMarks = () => { if (!fx) return; const t = ' ' + T.canon(ta.value) + ' '; fixList.forEach((e, i) => { const row = fx.querySelector('[data-fi="' + i + '"]'), gone = t.indexOf(' ' + T.canon(e.wrong) + ' ') < 0; row.classList.toggle('done', gone); row.querySelector('.fxst').textContent = gone ? '✓' : '○'; }); };
-  if (fx) { fixMarks(); fx.addEventListener('click', e => { const b = e.target.closest('[data-show]'); if (!b) return; const row = fx.querySelector('[data-fi="' + b.dataset.show + '"]'); row.querySelector('.fix').hidden = false; b.remove(); }); }
-  let st = null;
-  ta.addEventListener('input', () => { count(); fixMarks(); clearTimeout(st); st = setTimeout(() => setDraft(task.id, ta.value), 600); });
-  $('aside', main).addEventListener('click', e => {
+  const changed = () => { count(); clearTimeout(timer); timer = setTimeout(() => setDraft(task.id, ta.value), 600); };
+  count(); ta.addEventListener('input', changed);
+  if (fx) fx.addEventListener('click', e => { const b = e.target.closest('[data-show]'); if (!b) return; $('.fx', b.parentNode).hidden = false; b.remove(); });
+  $('#links', sheet).addEventListener('mousedown', e => e.preventDefault()); /* the field keeps the focus, the keyboard stays */
+  $('#links', sheet).addEventListener('click', e => {
     const b = e.target.closest('[data-h]'); if (!b) return;
-    const ph = String(helpers[+b.dataset.h][2]).replace(/\s*(\.\.\.|…)\s*$/, ' ').replace(/\.\.\.|…/g, '___');
-    const s = ta.selectionStart || ta.value.length, pre = ta.value.slice(0, s), sep = pre && !/\s$/.test(pre) ? ' ' : '';
-    ta.value = pre + sep + ph + ta.value.slice(ta.selectionEnd || s); ta.focus(); const p = (pre + sep + ph).length; ta.setSelectionRange(p, p); count();
+    const ph = String(links[+b.dataset.h][2]).replace(/\s*(\.\.\.|…)?\s*$/, ' ').replace(/\.\.\.|…/g, '___'), at = ta.selectionStart || ta.value.length, pre = ta.value.slice(0, at), put = pre + (pre && !/\s$/.test(pre) ? ' ' : '') + ph;
+    ta.value = put + ta.value.slice(ta.selectionEnd || at); ta.focus(); ta.setSelectionRange(put.length, put.length); changed();
   });
   let done = false;
-  $('#chk', main).addEventListener('click', () => {
-    if (done) return;
-    const text = ta.value.trim(), words = T.words(text);
+  $('#chk', sheet).addEventListener('click', () => {
+    const own = ta.value.trim(), words = T.words(own); if (done) return;
     if (words < 15) { T.toast('Write 2–3 sentences.'); return; }
-    done = true; ta.readOnly = true; $('#chk', main).disabled = true;
-    const a = T.addAttempt({ kind: 'write', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: text.slice(0, 8000), words, v: version });
-    T.log('write'); T.log('wwords', words); clearTimeout(st); setDraft(task.id, ta.value);
-    const res = $('#res', main);
-    const fbHost = document.createElement('div'); res.appendChild(fbHost);
-    const nx = document.createElement('div'); nx.className = 'row'; nx.style.marginTop = '22px';
-    nx.innerHTML = '<button class="btn" type="button" data-rw>rewrite</button><button class="btn ghost" type="button" data-nw>' + esc(back.label) + '</button>';
-    let lastFb = null;
-    nx.addEventListener('click', e => {
-      if (e.target.closest('[data-rw]')) { editor(main, task, back, text, version + 1, lastFb ? lastFb.edits : []); window.scrollTo(0, 0); }
-      if (e.target.closest('[data-nw]')) back.go();
-    });
-    T.feedbackFlow(fbHost, { mode: 'write', task: task.prompt + (min ? ' (target length ' + min + '-' + max + ' words)' : ''), text, words }, {
-      label: 'Checking…', hintFirst: true,
-      onResult: fb => { setDraft(task.id, ''); lastFb = fb; a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); },
-      /* also when the check has failed: the text stays and can be rewritten */
-      after: () => res.appendChild(nx), failed: () => res.appendChild(nx)
-    });
-    if (task.model) { const mb = document.createElement('section'); mb.innerHTML = '<h2 class="disp">sample</h2><div class="better" style="margin-top:14px;white-space:pre-line">' + esc(task.model) + '</div>'; res.appendChild(mb); }
-    if (!T.aiReady()) { setDraft(task.id, ''); res.appendChild(nx); }
+    done = true; clearTimeout(timer); setDraft(task.id, ta.value);
+    const a = T.addAttempt({ kind: 'write', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: own.slice(0, 8000), words, v: version }); let last = null;
+    T.log('write'); T.log('wwords', words); head.at('feedback', version > 1 ? 1 : .5);
+    const res = T.swap(stage, '<div class="stage task"><p class="kicker">' + esc(task.prompt) + '</p><div id="fb"></div>' + (task.model ? '<section><h2 class="disp">sample</h2><div class="better" lang="en">' + esc(task.model) + '</div></section>' : '') +
+      '<div class="row" id="acts"><button class="btn" type="button" data-rw>rewrite</button></div><div class="row links"><button class="lnk" type="button" data-nw>' + esc(back.label) + '</button></div></div>');
+    /* also when the check has failed: the text stays and can be rewritten */
+    $('[data-rw]', res).addEventListener('click', () => editor(main, task, back, own, version + 1, last ? last.edits : []));
+    $('[data-nw]', res).addEventListener('click', () => back.go());
+    T.feedbackFlow($('#fb', res), { mode: 'write', task: task.prompt + (min ? ' (target length ' + min + '-' + max + ' words)' : ''), text: own, words }, { label: 'Checking…', hintFirst: true, onResult: fb => { setDraft(task.id, ''); last = fb; keepFb(a, fb); } });
+    if (!T.aiReady()) setDraft(task.id, '');
   });
 }
 T.views.write = {
   render(main) {
-    const it = T.takeIntent();
-    if (it.task && it.task.words) return editor(main, it.task, { label: 'another topic', go: () => writeHome(main, 'para') });
-    if (it.kind) {
-      const items = T.writing.filter(w => w.kind === it.kind), done = {};
-      T.attemptsList('write').forEach(a => { done[a.task] = 1; });
-      return editor(main, T.pickFresh(items, w => done[w.id]), { label: 'another topic', go: () => writeHome(main, it.kind) });
-    }
-    writeHome(main, 'para');
+    const it = T.takeIntent(), other = tab => ({ label: 'another topic', go: () => T.back(() => writeHome(main, tab)) });
+    if (it.task && it.task.words) return editor(main, it.task, other('para'));
+    if (it.kind) { const done = {}; T.attemptsList('write').forEach(a => { done[a.task] = 1; }); return editor(main, T.pickFresh(T.writing.filter(w => w.kind === it.kind), w => done[w.id]), other(it.kind)); }
+    writeHome(main);
   }
 };
 
@@ -131,95 +95,31 @@ function rules(sc) {
     '- Reply only with JSON: {"reply": "...", "fix": {"original": "my exact words", "corrected": "the corrected version", "note": "very short explanation in ' + T.explainLang() + '"} or null}\nStart the conversation.';
 }
 
-let chatAbort = null;
-function talkHome(main, st) {
-  main = T.root(main); st = st || { open: false };
-  const dom = T.set().domain || '', SC = T.byDomain(T.scenarios, dom);
-  const cur = SC.find(x => x.id === T.set().talkLast) || (SC.length ? SC[T.todayNum() % SC.length] : null);
-  const sh = T.setupShell(main, { title: 'conversation', line: T.domName(dom) + (cur ? ' · ' + cur.title.toLowerCase() : ''), open: st.open, onToggle: v => { st.open = v; },
-    body: '<p class="kicker">topics</p><div id="domh">' + T.domainSeg() + '</div><p class="kicker">scenario</p><div class="list" id="sc">' +
-      SC.map((s, i) => '<div class="li"><span class="tx"><b>' + esc(s.title) + '</b><br><span class="small muted">' + esc(s.ru) + '</span></span><span class="row" style="gap:6px;flex:none"><button class="btn sm" type="button" data-chat="' + i + '">chat</button><button class="btn ghost sm" type="button" data-voice="' + i + '">voice</button></span></div>').join('') + '</div>' +
-      '<details class="more"><summary>analyse a transcript</summary><textarea id="trs" class="big" placeholder="paste the conversation here…" aria-label="Transcript"></textarea><div class="row" style="margin-top:12px"><button class="btn" id="an" type="button">analyse</button></div><div id="anres" style="margin-top:18px"></div></details>' });
-  T.onDomain($('#domh', main), () => talkHome(main, st));
-  $('#sc', main).addEventListener('click', e => {
-    const c = e.target.closest('[data-chat]'); if (c) { const sc = SC[+c.dataset.chat]; T.saveSettings({ talkLast: sc.id }); sh.setOpen(false); sh.setLine(T.domName(dom) + ' · ' + sc.title.toLowerCase()); chat(sh.host, sc); window.scrollTo(0, 0); return; }
-    const v = e.target.closest('[data-voice]');
-    if (v) T.copyText(voicePrompt(SC[+v.dataset.voice])).then(ok => { if (ok) T.toast('Copied', 3000); });
-  });
-  if (cur) chat(sh.host, cur);
-  let fin = false;
-  $('#an', main).addEventListener('click', () => {
-    const text = $('#trs', main).value.trim(), words = T.words(text);
-    if (words < 15) { T.toast('Paste a few lines.'); return; }
-    if (fin) return; fin = true;
-    const a = T.addAttempt({ kind: 'talk', sub: 'voice', task: 'voice', title: 'Voice conversation', text: text.slice(0, 8000), words });
-    T.log('talk');
-    T.feedbackFlow($('#anres', main), { mode: 'talk', task: 'A conversation practice. The transcript may include the other speaker\'s turns (for example the AI\'s): analyse ONLY the learner\'s turns, and base "better" on the learner\'s turns only.', text, words, extra: 'voice conversation' }, {
-      label: 'Checking…', onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); fin = false; }
-    });
-  });
-}
-
-function chat(main, sc) {
-  const msgs = [{ role: 'user', content: rules(sc) }, { role: 'assistant', content: JSON.stringify({ reply: sc.opener, fix: null }) }];
-  const mine = []; let busy = false, ended = false;
-  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← all scenarios</button><p class="kicker">conversation · ' + esc(sc.title) + '</p></div>' +
-    '<p class="muted" style="margin:0 0 16px">' + esc(sc.ru) + '</p><div class="chat" id="chat" aria-live="polite"></div><div class="stage b" id="inp"></div><div class="row" id="endrow"><button class="btn" id="end" type="button">finish and get feedback</button></div><div id="res" style="margin-top:22px"></div>';
-  $('#back', main).addEventListener('click', () => { if (chatAbort) chatAbort.abort(); talkHome(T.root(main), { open: true }); window.scrollTo(0, 0); });
-  const log = $('#chat', main), inp = $('#inp', main);
-  const bubble = (cls, html) => { const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; log.appendChild(d); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return d; };
-  const them = text => { bubble('them', '<p style="margin:0 0 6px">' + esc(text) + '</p>' + T.sayBtn(text, '')); };
-  them(sc.opener);
-  if (T.set().autoSpeak) T.speak(sc.opener);
-  if (!T.aiReady()) inp.insertAdjacentHTML('beforebegin', '<div class="note b">' + esc(T.aiBlockMsg()) + '' + (T.claudeLinks() ? '<div class="row" style="margin-top:8px">' + T.claudeLinks() + '</div>' : '') + '</div>');
-  const box = T.answerBox(inp, { placeholder: 'your reply in english', onEnter: send, defer: { id: 'talk:' + sc.id, view: 'talk', ref: { scenario: sc.id }, title: 'Conversation: ' + sc.title, then: () => { if (chatAbort) chatAbort.abort(); talkHome(T.root(main), { open: true }); window.scrollTo(0, 0); } } });
-  const sendRow = document.createElement('div'); sendRow.className = 'row'; sendRow.style.marginTop = '10px';
-  sendRow.innerHTML = '<button class="btn" type="button" id="send">send</button>'; inp.appendChild(sendRow);
-  $('#send', inp).addEventListener('click', send);
-  $('#end', main).addEventListener('click', end);
-
-  async function send() {
-    if (busy || ended) return;
-    if (!await T.halt(box)) return;
-    const text = box.text; if (!text) { box.focus(); return; }
-    if (!T.aiReady()) { T.toast(T.aiBlockMsg(), 4500); return; }
-    busy = true; box.text = '';
-    const me = bubble('me', '<p style="margin:0">' + esc(text) + '</p>');
-    msgs.push({ role: 'user', content: text }); mine.push(text);
-    const wait = bubble('them', T.thinking('…'));
-    chatAbort = new AbortController();
-    try {
-      const j = await T.ask(msgs, { tier: 'quick', cache: false, signal: chatAbort.signal }) || {};
-      const reply = String(j.reply || '').slice(0, 1500);
-      if (!reply) throw { code: 'invalid_json' };
-      const fix = j.fix && j.fix.corrected && j.fix.original && !T.check(j.fix.original, [j.fix.corrected]).ok ? { original: String(j.fix.original).slice(0, 300), corrected: String(j.fix.corrected).slice(0, 300), note: String(j.fix.note || '').slice(0, 300) } : null;
-      msgs.push({ role: 'assistant', content: JSON.stringify({ reply, fix }) });
-      wait.remove();
-      if (fix) {
-        const f = document.createElement('div'); f.className = 'fix';
-        f.innerHTML = '✎ <del>' + esc(fix.original) + '</del> → <ins>' + esc(fix.corrected) + '</ins>' + (fix.note ? '<br><span class="small">' + esc(fix.note) + '</span>' : '');
-        me.after(f); T.addMistake(fix.original, fix.corrected, fix.note, 'conversation', sc.title);
-      }
-      them(reply);
-      if (T.set().autoSpeak) T.speak(reply);
-      if (mine.length === 10) T.toast('You can finish and get feedback.', 3500);
-    } catch (e) {
-      wait.remove(); me.remove(); msgs.pop(); mine.pop(); box.text = text;
-      if (!(e && e.code === 'cancelled') && !(e && e.name === 'AbortError')) T.toast(T.aiError(e), 4500);
-    } finally { busy = false; chatAbort = null; }
-  }
-  function end() {
-    if (ended) return;
-    if (!mine.length) { T.toast('Say a couple of lines first.'); return; }
-    ended = true; box.lock(true); $('#send', inp).disabled = true; $('#endrow', main).hidden = true;
-    const text = mine.join('\n'), words = T.words(text);
-    const a = T.addAttempt({ kind: 'talk', sub: 'chat', task: sc.id, title: 'Conversation: ' + sc.title, text: text.slice(0, 8000), words });
-    T.log('talk'); T.log('words', words); T.undefer('talk:' + sc.id);
-    T.feedbackFlow($('#res', main), { mode: 'talk', task: 'Role-play: ' + sc.title + ' (' + sc.ru + ')', text, words, extra: 'role-play: ' + sc.title }, {
-      label: 'Checking…', onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); },
-      after: host => { const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '20px'; r.innerHTML = '<button class="btn" type="button">new conversation</button>'; r.firstChild.addEventListener('click', () => { talkHome(T.root(main), { open: true }); window.scrollTo(0, 0); }); host.appendChild(r); }
+const roleplay = (main, sc, again, saved) => T.chat(main, {
+  title: sc.title.toLowerCase(), about: sc.ru, opener: sc.opener, rules: rules(sc), topic: sc.title, goal: 10, again,
+  saved, resume: s => ({ view: 'talk', intent: { scenario: sc.id, saved: s } }), defer: { id: 'talk:' + sc.id, view: 'talk', ref: { scenario: sc.id }, title: 'Conversation: ' + sc.title },
+  review: () => ({ attempt: { sub: 'chat', task: sc.id, title: 'Conversation: ' + sc.title }, ask: { task: 'Role-play: ' + sc.title + ' (' + sc.ru + ')', extra: 'role-play: ' + sc.title } })
+});
+const talkHome = main => T.taskHome(main, {
+  title: 'conversation', name: sc => sc.title.toLowerCase(),
+  items: (tab, dom) => { const list = T.byDomain(T.scenarios, dom), last = list.find(x => x.id === T.set().talkLast) || list[T.todayNum() % (list.length || 1)]; return { list, look: s => '<b>' + esc(s.title) + '</b><br><span class="small muted">' + esc(s.ru) + '</span>', first: s => s === last }; },
+  play(host, sc, back) { if (T.set().talkLast !== sc.id) T.saveSettings({ talkLast: sc.id }); this.cur = sc; roleplay(host, sc, () => back.go()); },
+  /* outside the app: the same role-play in the voice mode of Claude, and what came out of it */
+  extra(pane) {
+    pane.insertAdjacentHTML('beforeend', '<details class="more"><summary>talk in another app</summary><p class="small muted">Скопируй задание, вставь его в голосовой режим Claude, а потом вставь сюда запись разговора.</p><div class="row"><button class="btn ghost" type="button" data-voice>copy the task</button></div>' +
+      '<textarea id="trs" placeholder="paste the conversation here…" aria-label="Transcript"></textarea><div class="row"><button class="btn" id="an" type="button">analyse</button></div><div id="anres"></div></details>');
+    let busy = false;
+    $('[data-voice]', pane).addEventListener('click', () => T.copyText(voicePrompt(this.cur || T.scenarios[0])));
+    $('#an', pane).addEventListener('click', () => {
+      const text = $('#trs', pane).value.trim(), words = T.words(text); if (busy) return;
+      if (words < 15) { T.toast('Paste a few lines.'); return; }
+      busy = true; const a = T.addAttempt({ kind: 'talk', sub: 'voice', task: 'voice', title: 'Voice conversation', text: text.slice(0, 8000), words }); T.log('talk');
+      T.feedbackFlow($('#anres', pane), { mode: 'talk', task: 'A conversation practice. The transcript may include the other speaker\'s turns (for example the AI\'s): analyse ONLY the learner\'s turns, and base "better" on the learner\'s turns only.', text, words, extra: 'voice conversation' }, { label: 'Checking…', onResult: fb => { keepFb(a, fb); busy = false; } });
     });
   }
-}
-T.views.talk = { render(main) { const it = T.takeIntent(), sc = it.scenario && (T.scenarios || []).find(x => x.id === it.scenario); if (sc) chat(main, sc); else talkHome(main); }, leave() { if (chatAbort) chatAbort.abort(); } };
+});
+T.views.talk = {
+  render(main) { const it = T.takeIntent(), sc = it.scenario && (T.scenarios || []).find(x => x.id === it.scenario); if (sc) { const s = it.saved; delete it.saved; roleplay(main, sc, () => T.back(() => talkHome(main)), s); } else talkHome(main); },
+  leave() { T.chatStop(); }
+};
 })();

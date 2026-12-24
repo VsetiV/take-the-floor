@@ -6,7 +6,6 @@
 (function () {
 'use strict';
 const T = window.TTF = window.TTF || {};
-const reduce = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const on = () => { try { return !(T.set && T.set().haptics === false); } catch (e) { return true; } };
 
 let lab = null, last = 0;
@@ -38,6 +37,8 @@ document.addEventListener('click', e => {
 }, true);
 
 /* ---------- answer feedback ---------- */
+/* two swings of 9 px that die away */
+const SWAY = Array.from({ length: 29 }, (_, i) => { const t = i / 28 * .46; return { transform: 'translateX(' + (-9 * Math.sin(t * 2 * Math.PI * 4.35) * Math.exp(-6 * t)).toFixed(2) + 'px)' }; });
 const TICK = '<svg class="fx-tick" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false"><path class="k0" d="M4 12.5l5.2 5.3L20 6.5"/><path class="k1" d="M4 12.5l5.2 5.3L20 6.5"/></svg>';
 T.fx = {
   /* right: the tick draws in at the start of el (a .verdict) */
@@ -48,18 +49,27 @@ T.fx = {
     el.insertAdjacentHTML('afterbegin', TICK);
     el.classList.add('fx-okv');
   },
-  /* wrong: el (the answer box) shakes like a wrong iOS password: 3 damped swings, 400 ms, translateX only */
+  /* wrong: the answer sways to both sides and settles, on top of any other movement it is in */
   err(el) {
     T.haptic('err');
     if (!el || !el.animate) return;
-    if (reduce()) { el.animate([{ opacity: 1 }, { opacity: .45 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' }); return; }
-    const k = [0, -10, 8, -6, 4, -2, 0];
-    el.animate(k.map((x, i) => ({ transform: 'translateX(' + x + 'px)', offset: i / (k.length - 1) })), { duration: 400, easing: 'cubic-bezier(.36,.07,.19,.97)' });
+    if (T.calm()) { el.animate([{ opacity: 1 }, { opacity: .45 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' }); return; }
+    el.animate(SWAY, { duration: 460, composite: 'add' });
   }
 };
 
+/* ---------- typography ---------- */
+/* printer's quotes, apostrophes and dots instead of typewriter ones */
+const print = s => s.replace(/\.\.\./g, '…').replace(/"([^"]*)"/g, (m, x) => /[а-яё]/i.test(x) ? '«' + x + '»' : '“' + x + '”').replace(/(^|[\s(«“])'(?=\S)/g, '$1‘').replace(/'/g, '’');
+/* a line never ends with «в», «и», «не» and never begins with a dash, «же», «бы» or three dots */
+const tied = s => { for (let i = 0; i < 2; i++) s = s.replace(/(^|[\s(«„"])([а-яё]{1,2}) (?=\S)/gi, (m, a, w) => /^(бы|ли|же|б|ж)$/i.test(w) ? m : a + w + '\u00a0'); return s.replace(/ (?=(?:[—–]|…|(?:бы|ли|же|б|ж)(?![а-яё])))/gi, '\u00a0'); };
+function typeset(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = root.nodeType === 3 ? root : w.nextNode(); n; n = w.nextNode()) if (/[а-яё—–…'"]|\.\.\./i.test(n.data) && n.parentNode && !/^(TEXTAREA|SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) { const s = tied(print(n.data)); if (s !== n.data) n.data = s; }
+}
+
 /* views need no hooks: a verdict that appears on screen is the signal */
-const seen = new WeakSet();
+const seen = new WeakSet(); /* a still picture of a screen that is leaving repeats nothing */
 function verdict(v) {
   if (seen.has(v)) return; seen.add(v);
   const txt = (v.textContent || '').trim();
@@ -70,12 +80,15 @@ function verdict(v) {
   }
 }
 function scan(n) {
-  if (n.nodeType !== 1) return;
+  if (n.nodeType === 3) return typeset(n);
+  if (n.nodeType !== 1 || n.closest('[inert]')) return;
+  typeset(n);
   if (n.matches && n.matches('.verdict')) verdict(n);
   else if (n.querySelectorAll) n.querySelectorAll('.verdict').forEach(verdict);
 }
-function watch() {
-  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true });
-}
+const fresh = ms => ms.forEach(m => m.addedNodes.forEach(scan)), eye = new MutationObserver(fresh);
+/* what has just been put on the page is set at once: a movement measures the page right after it changes */
+T.fx.now = () => fresh(eye.takeRecords());
+const watch = () => eye.observe(document.body, { childList: true, subtree: true });
 if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);
 })();

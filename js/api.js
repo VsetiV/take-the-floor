@@ -114,15 +114,17 @@ async function call(provider, model, input, o, json) {
   }
   const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key };
   if (provider === 'openrouter') { headers['X-Title'] = 'Take the Floor'; }
-  let res;
-  try { res = await fetch(provider === 'openrouter' ? OR_URL : GROQ_URL, { method: 'POST', headers, body: JSON.stringify(body), signal: o.signal }); }
-  catch (e) {
-    if (e && e.name === 'AbortError') throw { code: 'cancelled' };
-    /* no internet, the provider blocked in this country (needs VPN), or the browser refused the request */
-    throw { code: 'network', provider };
-  }
-  let data = null;
-  try { data = await res.json(); } catch (e) { data = null; }
+  /* a request that hangs (a VPN that has fallen asleep) ends by itself: Groq answers in seconds, the free Kimi may take a minute */
+  const slow = new AbortController(), stop = () => slow.abort(), wait = setTimeout(stop, provider === 'openrouter' ? 90000 : 40000), cancelled = () => !!o.signal && o.signal.aborted;
+  if (cancelled()) stop(); else if (o.signal) o.signal.addEventListener('abort', stop, { once: true });
+  let res, data = null;
+  try {
+    res = await fetch(provider === 'openrouter' ? OR_URL : GROQ_URL, { method: 'POST', headers, body: JSON.stringify(body), signal: slow.signal });
+    try { data = await res.json(); } catch (e) { if (slow.signal.aborted) throw e; }
+  } catch (e) {
+    /* no internet, the provider blocked in this country (needs VPN), no answer in time, or the browser refused the request */
+    throw cancelled() ? { code: 'cancelled' } : { code: 'network', provider };
+  } finally { clearTimeout(wait); }
   if (!res.ok) { if (res.status === 401) T.markKey(provider, true); throw httpError(res.status, data, provider); }
   /* OpenRouter can report an upstream error inside a 200 response */
   if (data && data.error) throw httpError(+data.error.code || 502, data, provider);
@@ -202,7 +204,7 @@ T.aiError = function (e) {
   const t = ({
     daily_limit: 'Дневной лимит запросов к ИИ исчерпан: ' + T.aiLimit() + ' в день. Он обновится завтра, а изменить его можно на странице AI (меню ☰ → AI).',
     unavailable: 'ИИ здесь недоступен.',
-    no_key: 'Разбор, проверка и разговор с ИИ работают по бесплатному ключу Groq. Подключи его на странице AI (меню ☰ → AI): это займёт пару минут и ничего не стоит.',
+    no_key: 'Для разбора и разговора с ИИ нужен бесплатный ключ Groq. Подключить его можно за пару минут.',
     bad_key: or ? 'Ключ OpenRouter не подошёл. Скопируй его на openrouter.ai → Keys заново и целиком: он начинается с sk-or-.' : 'Ключ Groq не подошёл. Скопируй его на console.groq.com → API Keys заново и целиком: он начинается с gsk_.',
     forbidden: who + ' не пускает запрос из этой сети. Включи VPN и повтори: из России ' + who + ' обычно открывается только через VPN.',
     model_unavailable: 'Модель сейчас недоступна у ' + who + '. Выбери другую модель на странице AI.',

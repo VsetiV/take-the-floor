@@ -10,6 +10,8 @@ T.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;'
 T.shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const x = a[i]; a[i] = a[j]; a[j] = x; } return a; };
 T.pick = a => a[Math.floor(Math.random() * a.length)];
 T.uid = p => (p || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+/* «1 word», «5 words» */
+T.count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 T.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 T.plural = (n, one, few, many) => { const m10 = n % 10, m100 = n % 100; if (m10 === 1 && m100 !== 11) return one; if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few; return many; };
 
@@ -343,7 +345,8 @@ const sameWord = (u, t) => hStem(u) === hStem(t) || hBase(u) === hBase(t) || hBa
 T.mask = s => String(s || '').replace(/\.\.\.|…/g, ' … ').split(/\s+/).filter(Boolean).map(w => w === '…' ? w : w.replace(/^([^A-Za-z]*[A-Za-z])(.*)$/, (m, a, b) => a + b.replace(/[A-Za-z]/g, '_'))).join(' ');
 T.hintFor = function (attempt, answers) {
   const ans = (Array.isArray(answers) ? answers : String(answers || '').split('|')).map(a => String(a || '').replace(/\.\.\.|…/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
-  if (!ans.length) return { msg: '', mask: '' };
+  /* the right answer is to leave the gap empty */
+  if (!ans.length) return { msg: 'Не подходит. Подумай, нужно ли здесь слово вообще.', mask: '' };
   const target = T.bestMatch(attempt || '', ans).ans, mask = T.mask(target);
   const A = T.canon(attempt).split(' ').filter(Boolean), B = T.canon(target).split(' ').filter(Boolean);
   if (!A.length) return { msg: 'Подсказка: первые буквы каждого слова.', mask };
@@ -357,6 +360,8 @@ T.hintFor = function (attempt, answers) {
   let j = k; for (; j < d.length && d[j].t !== 'same'; j++) (d[j].t === 'ins' ? ins : del).push(d[j].w);
   const next = j < d.length ? d[j].w : '', u = ins[0], t = del[0];
   const q = w => '«' + w + '»';
+  /* the first letter of an article would be the whole answer */
+  if (B.length === 1 && u && H_ART.has(t)) return { msg: H_ART.has(u) ? 'Нужен другой артикль.' : 'Здесь нужен артикль: a, an или the.', mask: '' };
   let msg;
   if (B.length === 1 && u && t) msg = sameWord(u, t) ? 'Почти: нужна другая форма этого слова.' : 'Это другое слово. Нужное начинается на ' + q(t.charAt(0)) + ', в нём ' + t.length + ' ' + T.plural(t.length, 'буква', 'буквы', 'букв') + '.';
   else if (u && t && H_ART.has(u) && H_ART.has(t)) msg = 'Проверь артикль' + (next ? ' перед ' + q(next) : '') + '.';
@@ -599,7 +604,7 @@ function nextIvl(c, g) {
   return reps === 0 ? 4 : Math.max(ivl + 2, Math.round(ivl * ease * 1.3));
 }
 T.previewIvl = (c, g) => nextIvl(c || { ivl: 0, reps: 0, ease: 2.5 }, g);
-T.ivlLabel = d => d === 0 ? 'now' : d < 30 ? d + ' d' : d < 365 ? Math.round(d / 30) + ' mo' : Math.round(d / 365) + ' y';
+T.ivlLabel = (d, full) => d === 0 ? 'now' : d < 30 ? (full ? T.count(d, 'day') : d + ' d') : d < 365 ? Math.round(d / 30) + ' mo' : Math.round(d / 365) + ' y';
 T.grade = function (id, g) {
   const c = T.S.cards[id]; if (!c) return;
   const iv = nextIvl(c, g);
@@ -675,8 +680,9 @@ T.getResult = key => { const g = (T.S.gram || {})['r_' + String(key).replace(/^o
 T.root = m => (m && m.id === 'run' && m.closest('main')) || m;
 T.domName = d => d === 'pol' ? 'politics' : d === 'gen' ? 'daily life' : 'all topics';
 T.setupShell = function (main, o) {
-  main.innerHTML = '<div class="shell">' + T.hero({ title: o.title }) +
-    '<div class="setbar"><button type="button" class="setline" aria-controls="setbody"><span class="sl-t"></span><span class="sl-s" aria-hidden="true"> · </span><u></u></button></div>' +
+  const hero = T.hero({ title: o.title });
+  main.innerHTML = '<div class="shell' + (/ full /.test(hero) ? ' tab' : '') + '">' + hero +
+    '<div class="setbar"><button type="button" class="setline" aria-controls="setbody"><span class="sl-t"></span><u></u></button></div>' +
     '<div class="setbody" id="setbody">' + (o.body || '') + '</div><div id="run"></div></div>';
   const btn = main.querySelector('.setline'), body = main.querySelector('#setbody'), u = btn.querySelector('u');
   const api = {
@@ -684,7 +690,7 @@ T.setupShell = function (main, o) {
     setLine(t) { btn.querySelector('.sl-t').textContent = t; },
     setOpen(v, quiet) { body.hidden = !v; btn.setAttribute('aria-expanded', String(!!v)); u.textContent = v ? 'done' : 'change'; if (!quiet && o.onToggle) o.onToggle(!!v); }
   };
-  btn.addEventListener('click', () => api.setOpen(body.hidden));
+  btn.addEventListener('click', () => { const go = T.flow(main.firstChild, { out: body.hidden ? null : body }); api.setOpen(body.hidden); go(); });
   api.setLine(o.line || ''); api.setOpen(!!o.open, true);
   return api;
 };

@@ -25,7 +25,7 @@ if (!T.inClaude) {
     }).catch(() => { /* offline mode unavailable */ });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController) return;
-      T.toast && T.toast('Загружена новая версия приложения. Она откроется при следующем запуске.', 5000);
+      T.toast && T.toast('Загружена новая версия приложения. Она откроется при следующем запуске.');
     });
   }
   /* ask the browser not to clear the progress stored on this device */

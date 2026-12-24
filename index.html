@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" translate="no">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; connect-src 'self' https://api.groq.com https://generativelanguage.googleapis.com https://openrouter.ai https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://counter.theconversation.com; media-src 'self' blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; manifest-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
@@ -12,6 +12,17 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+<link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width:420px) and (device-height:912px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="icons/launch/828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="icons/launch/750x1334.png">
 <title>Take the Floor</title>
 <meta name="claude:search" content="Take the Floor: English speaking and writing trainer for a political science student that mixes everyday English with politics, international relations, history and media language. Interpreting drills from Russian, shadowing, timed speaking with AI feedback, 4/3/2 fluency sprints, writing feedback, 36 grammar topics for Russian speakers, grammar drills with instant typo-tolerant checking (tenses, articles, prepositions, passive, reported speech, conditionals, modals, irregular verbs, word formation), synonyms accepted in answers, and spaced repetition of phrases, words and own mistakes with a mistakes log. Word cards and a dictionary from 17,000 words of open word lists, a daily open-licence article and research abstract with tap-to-translate and retelling, a level test from A1 to C2 (grammar, vocabulary, reading, listening, speaking) and speech recognition (free cloud Whisper on Groq or on-device). Role-play conversations from seminars and interviews to cafés, hotels and airports, plus spoken AI conversations on politics, international relations and everyday topics with feedback, within a daily request limit. In the installed app the AI is free (Groq or OpenRouter key).">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -21,6 +32,8 @@
 </head>
 <body>
 <noscript><p style="padding:24px;font:18px system-ui">Take the Floor needs JavaScript.</p></noscript>
+<!-- the first frame, on the screen before the lessons are read: the colour of the home poster and the name, exactly where js/ui.js puts them -->
+<div class="app boot" aria-hidden="true"><aside class="rail"><span class="brand"><b>take the floor</b></span></aside><div class="col"><div class="page" data-cov="blue"><div class="topbar"><span class="brand"><b>take the floor</b></span></div><i>я</i></div></div></div>
 <script src="data/phrases.js"></script>
 <script src="data/phrases-talk1.js"></script>
 <script src="data/phrases-talk2.js"></script>
@@ -79,7 +92,9 @@
 <script src="js/icons.js"></script>
 <script src="js/covers.js"></script>
 <script src="js/fx.js"></script>
+<script src="js/motion.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/parts.js"></script>
 <script src="js/feedback.js"></script>
 <script src="js/v-practice.js"></script>
 <script src="js/v-words.js"></script>

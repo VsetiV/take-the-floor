@@ -3,17 +3,16 @@
 'use strict';
 const T = window.TTF, esc = T.esc, $ = T.$;
 
-/* v3: what the plan is built on (notes/research/methods-v3.md): Nation's four strands, retrieval practice, prompts before answers, task repetition */
+/* what the plan is built on (notes/research/methods-v3.md): Nation's four strands, retrieval practice, prompts before answers, task repetition */
 const METHOD = [
-  ['b', 'Вспоминать', 'Активное вспоминание', 'Карточки и повторение спрашивают: вы сами пишете или говорите ответ, а не узнаёте его. Ошибка — сначала подсказка и вторая попытка, потом ответ. Интервалы растут по результату.'],
-  ['r', 'Take the floor', 'Задание по шагам', 'Подготовка → ответ по таймеру → образец с готовыми блоками → повтор той же темы. Вторая попытка с целью — главный шаг: исправления переходят в речь.'],
-  ['y', '4/3/2', 'Беглость', 'Знакомая тема три раза подряд, каждый раз быстрее. Содержание уже готово, поэтому тренируется скорость. Темп и паузы видны после каждого раунда.'],
-  ['r', 'Chunks', 'Готовые блоки', 'Фразы целиком: собрать из слов, вспомнить по началу и вставить в минутный монолог.'],
-  ['b', 'Interpret', 'Перевод вслух', 'Русская фраза, и сразу по-английски вслух: пассивный запас становится активным.'],
-  ['y', 'Texts', 'Чтение и слушание', 'Статья дня и тексты для повтора за диктором: язык в смысле, а не по частям.'],
-  ['b', 'Баланс', 'Четыре потока', 'В плане дня поровну входа (чтение, слушание), речи, работы над языком и беглости. Внизу видно, сколько минут каждого потока набралось за неделю.']
+  ['Вспоминать, а не узнавать', 'Карточки и повторение спрашивают: ответ нужно написать или сказать. После ошибки сначала подсказка и вторая попытка, потом ответ. Чем лучше результат, тем позже карточка вернётся.'],
+  ['Речь по шагам', 'Подготовка, ответ по таймеру, образец с готовыми фразами, повтор той же темы. Вторая попытка главная: в ней исправления переходят в речь.'],
+  ['Беглость', 'Одна тема три раза подряд, каждый раз быстрее. Содержание уже готово, поэтому тренируется скорость.'],
+  ['Готовые фразы', 'Собрать из слов, вспомнить по началу и вставить в минутный монолог.'],
+  ['Перевод вслух', 'Русская фраза, и сразу по-английски: слова, которые ты понимаешь, становятся словами, которые ты говоришь.'],
+  ['Четыре потока', 'В плане дня поровну чтения и слушания, речи, работы над языком и беглости. Минуты за неделю видны в progress.']
 ];
-const methodHTML = () => '<div class="method">' + METHOD.map((m, i) => '<div class="step"><span class="dot ' + m[0] + '">' + (i + 1) + '</span><div><h3>' + esc(m[1]) + ' · ' + esc(m[2]) + '</h3><p style="margin:0">' + esc(m[3]) + '</p></div></div>').join('') + '</div>';
+const methodHTML = () => METHOD.map(m => '<p><b>' + esc(m[0]) + '.</b> ' + esc(m[1]) + '</p>').join('');
 const seg = (key, opts, val) => '<div class="seg" data-key="' + key + '">' + opts.map(o => '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="' + (String(o[0]) === String(val)) + '">' + esc(o[1]) + '</button>').join('') + '</div>';
 /* v4: rows are a label and a control; descriptions are no longer shown */
 const row = (title, desc, ctrl) => '<div class="prefrow"><div><h3>' + esc(title) + '</h3></div><div>' + ctrl + '</div></div>';
@@ -120,7 +119,7 @@ function strandsHTML() {
   const weak = T.STRAND_KEYS.slice().sort((a, b) => wk[a] - wk[b])[0];
   const EN = { in: ['reading'], out: ['speaking'], lang: ['language'], flu: ['fluency'] };
   return '<section class="strands" aria-label="Balance this week"><p class="kicker">last 7 days</p>' +
-    T.STRAND_KEYS.map(k => '<div class="hbar"><span><b>' + esc(EN[k][0]) + '</b></span><span class="tr"><i class="s-' + k + '" style="width:' + Math.round(wk[k] / max * 100) + '%"></i></span><b>' + wk[k] + '′</b></div>').join('') +
+    T.STRAND_KEYS.map(k => '<div class="hbar"><span><b>' + esc(EN[k][0]) + '</b></span><span class="tr"><i class="s-' + k + '" style="--p:' + (wk[k] / max).toFixed(3) + '"></i></span><b>' + wk[k] + '′</b></div>').join('') +
     (tot >= 30 && wk[weak] / tot < 0.15 ? '<p class="small muted" style="margin:8px 0 0">Least this week: ' + esc(EN[weak][0]) + ', ' + wk[weak] + ' min.</p>' : '') + '</section>';
 }
 T.strandsHTML = strandsHTML;
@@ -131,7 +130,7 @@ T.blocked = kind => { const q = T.set().quiet || ''; return !!q && (q === 'both'
 
 function onboarding(main) {
   /* v4: no questions: 30 minutes, settings live in Settings */
-  document.body.dataset.cov = 'red';
+  T.$('.page').dataset.cov = 'red'; T.state('docked', true);
   main.innerHTML = T.cover('take<br>the floor', 'speak', 'onb') + '<div class="dock"><button class="go" id="start" type="button">start</button><div class="dock-sub"><button class="lnk" id="lvl0" type="button">check my level first</button></div></div>';
   $('#lvl0', main).addEventListener('click', () => { T.saveSettings({ onboarded: true }); T.go('level'); });
   $('#start', main).addEventListener('click', () => { T.saveSettings({ onboarded: true }); T.rerender(); });
@@ -143,7 +142,8 @@ function todayView(main) {
   const all = done === items.length, left = items.filter(x => !x.ok).reduce((a, x) => a + x.min, 0), total = items.reduce((a, x) => a + x.min, 0);
   const label = cur || (done && !all) ? 'continue' : all ? 'once more' : 'start';
   const st = T.streak(), U = T.unit();
-  main.innerHTML = '<section class="home">' + T.hero({ title: 'today' }) +
+  T.state('docked', true);
+  main.innerHTML = '<section class="home' + (items.length > 6 ? ' long' : '') + (items.length > 7 ? ' longer' : '') + '">' + T.hero({ title: 'today' }) +
     '<div class="home-meta">' + (U ? '<a class="un" href="#unit/' + U.id + '">unit ' + Number(T.unitNum(U)) + ', ' + esc(U.title) + '</a>' : '<span></span>') +
     '<span class="mt tnum">' + (all ? 'plan done' : (done ? left + ' of ' + total : total) + ' min') + (st > 0 ? '<span class="sep" aria-hidden="true">·</span><b class="tnum" role="img" aria-label="' + st + ' ' + (st === 1 ? 'day' : 'days') + ' in a row">' + st + '</b>' : '') + '</span></div>' +
     '<div class="planbar" role="img" aria-label="' + done + ' of ' + items.length + ' done"><span class="pb-t" aria-hidden="true"><i id="pbi" style="transform:scaleX(0)"></i></span><b class="tnum" aria-hidden="true">' + done + '/' + items.length + '</b></div>' +
@@ -155,7 +155,7 @@ function todayView(main) {
   const pbi = $('#pbi', main);
   if (pbi) requestAnimationFrame(() => requestAnimationFrame(() => { if (pbi.isConnected) pbi.style.transform = 'scaleX(' + (items.length ? done / items.length : 0) + ')'; }));
   $('#quick', main).addEventListener('click', () => T.session.start({ quick: true }));
-  /* quiet: no listening and no speaking today (the same setting as «can't right now» in settings: '' or 'both') */
+  /* quiet: no listening and no speaking today (the same setting as «skip for now» in settings: '' or 'both') */
   $('#quiet', main).addEventListener('click', () => { T.saveSettings({ quiet: T.set().quiet ? '' : 'both' }); T.rerender(); });
   $('#go', main).addEventListener('click', () => T.session.start());
   $('#ag', main).addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) items[+b.dataset.i].go(); });
@@ -184,44 +184,41 @@ if (T.speakTask && !T.speakTask.wrapped) {
   T.speakTask.wrapped = true;
 }
 
-/* ================= preferences ================= */
+/* ================= settings ================= */
+const GOAL = [['uni', 'study'], ['ielts', 'ielts'], ['general', 'general']], ACCENT = [['en-GB', 'british'], ['en-US', 'american']];
+const name = (list, v) => (list.find(x => x[0] === v) || list[0])[1];
+/* what is set now, in a word: next to the name of a group */
+const NOTE = { practice: s => T.planMinutes(s.minutes) + ' min a day', voice: s => (T.cap.tts ? '' : name(ACCENT, s.accent) + ', ') + s.rate + '×' };
+/* a line for every group; the controls unfold */
 function prefsView(main) {
-  const s = T.set(), tts = !!T.cap.tts;
-  const own = !T.inClaude;
-  main.innerHTML = '<div id="pv">' + T.hero({ title: 'settings' }) +
-    '<section style="margin-bottom:30px"><h2 class="disp">practice</h2>' +
-    row('minutes a day', '', seg('minutes', [[15, '15'], [30, '30'], [45, '45']], T.planMinutes(s.minutes))) +
-    row('can\'t right now', '', seg('quiet', [['', 'all fine'], ['listen', 'listening'], ['speak', 'speaking'], ['both', 'both']], s.quiet || '')) +
-    row('goal', '', seg('goal', [['uni', 'study'], ['ielts', 'IELTS'], ['general', 'general']], s.goal)) +
-    row('material focus', '', seg('focus', [['pol', 'politics'], ['mix', 'mixed'], ['gen', 'daily life']], s.focus)) +
-    row('explanations', '', seg('expl', [['ru', 'ru'], ['en', 'en']], s.expl || 'ru')) +
-    row('explain mistakes', '', seg('explain', [['ru', 'in Russian'], ['en', 'in English']], s.explain)) +
-    row('new cards a day', '', seg('newPerDay', [[4, '4'], [8, '8'], [12, '12'], [16, '16']], s.newPerDay)) + '</section>' +
-    '<section style="margin-bottom:30px" id="claudeSec"><h2 class="disp">' + (own ? 'AI' : 'Claude') + '</h2>' +
-    row(own ? (T.apiKey() ? 'connected, key ' + T.apiKeyHint() : 'not connected') : (T.aiReady() ? 'connected through your Claude account' : 'unavailable right now'),
-      '',
-      '<a class="btn sm" href="#ai">' + (own && !T.apiKey() ? 'connect' : 'open') + '</a>') +
-    '<p class="small muted" style="margin:6px 0 0">' + T.aiUsed() + ' of ' + T.aiLimit() + ' requests today, model ' + esc(T.modelName()) + '</p></section>' +
-    '<section style="margin-bottom:30px"><h2 class="disp">voice</h2>' +
-    row('speak answers automatically', '', sw('autoSpeak', s.autoSpeak, 'speak answers automatically')) +
-    row('vibration on taps', '', sw('haptics', s.haptics !== false, 'vibration on taps')) +
-    (tts ? row('Claude voice', '', seg('voice', [['', 'auto'], ['buttery', 'Buttery'], ['airy', 'Airy'], ['glassy', 'Glassy'], ['rounded', 'Rounded']], s.voice)) : row('accent', '', seg('accent', [['en-GB', 'British'], ['en-US', 'American']], s.accent))) +
-    row('speech speed', '', seg('rate', [[0.8, '0.8×'], [0.9, '0.9×'], [0.95, '0.95×'], [1, '1×'], [1.1, '1.1×']], s.rate)) +
-    '<div class="row" style="margin-top:12px"><button class="btn ghost sm" type="button" id="test">' + T.icon.play + ' test voice</button></div></section>' +
-    (own && T.sttPrefs ? '<section style="margin-bottom:30px" id="sttSec"><h2 class="disp">speech input</h2><div id="stt"></div></section>' : '') +
-    '<section class="card"><p class="kicker">' + (own ? 'install on iPhone and computer' : 'install on computer') + '</p><div id="inst"></div></section>' +
-    '<section class="card"><p class="kicker">' + (own ? 'move progress' : 'sync') + '</p><div id="sync"></div></section>' +
-    '<section class="card"><details class="more"><summary>how it works</summary><div style="margin-top:12px">' + methodHTML() + '</div></details></section>' +
-    '<section class="card"><p class="kicker">level test</p><a class="btn sm" href="#level">take the test</a></section>' +
-    '<section class="card"><p class="kicker">sources</p><p style="margin:0 0 12px">Textbooks, research and dictionaries behind the course.</p><a class="btn sm" href="#refs">references</a></section>' +
-    '<section class="card"><p class="kicker">data</p><div class="row"><button class="btn sm" type="button" id="exp">copy backup</button><button class="btn ghost sm" type="button" id="imp">restore</button><button class="btn ghost sm" type="button" id="rst">reset progress</button></div></section></div>';
+  const s = T.set(), own = !T.inClaude, P = T.pwa || {}, ai = own ? !!T.apiKey() : T.aiReady();
+  main.innerHTML = '<div id="pv">' + T.hero({ title: 'settings' }) + '<div class="uparts">' +
+    T.fold('practice', NOTE.practice(s),
+      row('minutes a day', '', seg('minutes', [[15, '15'], [30, '30'], [45, '45']], T.planMinutes(s.minutes))) +
+      row('skip for now', '', seg('quiet', [['', 'nothing'], ['listen', 'listening'], ['speak', 'speaking'], ['both', 'both']], s.quiet || '')) +
+      row('goal', '', seg('goal', GOAL, s.goal)) +
+      row('topics', '', seg('focus', [['pol', 'politics'], ['mix', 'mixed'], ['gen', 'daily life']], s.focus)) +
+      row('new cards a day', '', seg('newPerDay', [[4, '4'], [8, '8'], [12, '12'], [16, '16']], s.newPerDay)) +
+      row('explanations', '', seg('expl', [['ru', 'in russian'], ['en', 'in english']], s.expl || 'ru'))) +
+    T.fold('voice', NOTE.voice(s),
+      (T.cap.tts ? row('voice', '', seg('voice', [['', 'auto'], ['buttery', 'buttery'], ['airy', 'airy'], ['glassy', 'glassy'], ['rounded', 'rounded']], s.voice)) : row('accent', '', seg('accent', ACCENT, s.accent))) +
+      row('speed', '', seg('rate', [[0.8, '0.8×'], [0.9, '0.9×'], [0.95, '0.95×'], [1, '1×'], [1.1, '1.1×']], s.rate)) +
+      row('say the answers aloud', '', sw('autoSpeak', s.autoSpeak, 'say the answers aloud')) +
+      row('vibration on taps', '', sw('haptics', s.haptics !== false, 'vibration on taps')) +
+      '<button class="btn ghost full" type="button" id="test">' + T.icon.play + ' test the voice</button>') +
+    (own && T.sttPrefs ? T.fold('speech recognition', '', '<div id="stt"></div>') : '') +
+    '<a class="part" href="#ai"><span class="uh"><b class="disp">' + (own ? 'ai' : 'claude') + '</b><small>' + (ai ? 'connected' : 'not connected') + '</small></span></a>' +
+    T.fold('install the app', P.standalone ? 'installed' : '', '<div id="inst"></div>') +
+    T.fold('my progress', '', '<div id="sync"></div><div class="row links"><button class="lnk" type="button" id="exp">copy as text</button><button class="lnk" type="button" id="imp">restore from text</button></div><div class="row links"><button class="lnk" type="button" id="rst">delete everything</button></div>') +
+    T.fold('how it works', '', methodHTML()) + '</div></div>';
 
   $('#pv', main).addEventListener('click', e => {
     const b = e.target.closest('.seg [data-v]');
     if (b) {
       const k = b.parentNode.dataset.key, num = ['minutes', 'newPerDay', 'aiLimit', 'rate'].indexOf(k) >= 0;
-      T.saveSettings({ [k]: num ? +b.dataset.v : b.dataset.v });
+      T.saveSettings(k === 'expl' ? { expl: b.dataset.v, explain: b.dataset.v } : { [k]: num ? +b.dataset.v : b.dataset.v });
       T.$$('button', b.parentNode).forEach(x => x.setAttribute('aria-pressed', x === b));
+      const part = b.closest('.part'), f = NOTE[$('.uh b', part).textContent]; if (f) $('.uh small', part).textContent = f(T.set());
       return;
     }
     const w = e.target.closest('[data-sw]');
@@ -229,13 +226,13 @@ function prefsView(main) {
     if (e.target.closest('#test')) { T.speak('Good afternoon. Today we will discuss the balance of power in Europe after 1815.'); return; }
     if (e.target.closest('#exp')) { T.copyText(T.exportData()); return; }
     if (e.target.closest('#imp')) {
-      T.modal('<h2 class="disp">Restore</h2><p style="margin-top:10px">Paste the backup text. Progress on this device will be replaced.</p><textarea class="big" id="ij" aria-label="Backup"></textarea><div class="row end" style="margin-top:12px"><button class="btn ghost" data-close type="button">cancel</button><button class="btn" id="ido" type="button">restore</button></div>', (box, close) => {
-        $('#ido', box).addEventListener('click', () => { try { T.importData($('#ij', box).value.trim()); close(); T.applyTheme(); T.toast('Progress restored'); T.rerender(); } catch (err) { T.toast('This does not look like a Take the Floor backup.'); } });
+      T.modal('<h2 class="disp">restore</h2><p>Вставь сохранённый текст. Он заменит прогресс на этом устройстве.</p><textarea class="big" id="ij" aria-label="Backup"></textarea><div class="row end"><button class="btn ghost" data-close type="button">cancel</button><button class="btn" id="ido" type="button">restore</button></div>', (box, close) => {
+        $('#ido', box).addEventListener('click', () => { try { T.importData($('#ij', box).value.trim()); close(); T.applyTheme(); T.toast('Progress restored'); T.rerender(); } catch (err) { T.toast('Это не похоже на копию Take the Floor.'); } });
       });
       return;
     }
     if (e.target.closest('#rst')) {
-      T.modal('<h2 class="disp">Reset everything</h2><p style="margin-top:10px">Cards, history, stats and settings will be deleted on all devices. This cannot be undone. Copy a backup first if unsure.</p><div class="row end" style="margin-top:14px"><button class="btn ghost" data-close type="button">cancel</button><button class="btn" id="rdo" type="button">delete progress</button></div>', (box, close) => {
+      T.modal('<h2 class="disp">delete everything?</h2><p>Карточки, история, статистика и настройки удалятся на всех устройствах. Вернуть их нельзя, поэтому сначала сохрани файл.</p><div class="row end"><button class="btn ghost" data-close type="button">cancel</button><button class="btn" id="rdo" type="button">delete</button></div>', (box, close) => {
         $('#rdo', box).addEventListener('click', () => {
           T.resetAll();
           try { localStorage.removeItem('take-the-floor.tutor'); } catch (err) { /* none */ }
@@ -252,18 +249,13 @@ function prefsView(main) {
   if (own) {
     const P = T.pwa || {};
     /* the same address installs on the other device too */
-    const other = () => '<p class="small muted" style="margin:12px 0 0">' + (P.ios
-      ? 'On a computer: open this same address in Microsoft Edge or Google Chrome and install it as an app.'
-      : 'On iPhone: open this same address in Safari, then Share, Add to Home Screen, Add.') +
-      ' Address: <b>' + T.esc(location.origin + location.pathname) + '</b>. Move progress between devices with a file, below.</p>';
+    const other = () => '<p class="small muted">' + (P.ios ? 'На компьютере: открой этот же адрес в Edge или Chrome и установи как приложение.' : 'На iPhone: открой этот же адрес в Safari, нажми «Поделиться» и «На экран Домой».') + ' Адрес: <b>' + esc(location.origin + location.pathname) + '</b></p>';
     const drawPwa = () => {
       if (!inst.isConnected) return;
-      if (P.standalone) inst.innerHTML = '<p style="margin:0">Installed and running as an app. It works offline and updates itself.</p>' + other();
-      else if (!P.web) inst.innerHTML = '<p style="margin:0">This is a local copy. To install the app, open the published Take the Floor address.</p>';
-      else if (P.canPrompt) {
-        inst.innerHTML = '<p>Install as a separate app: its own window and icon, works offline.</p><button class="btn" type="button" id="pins">install app</button>' + other();
-        $('#pins', inst).addEventListener('click', () => { P.prompt().then(drawPwa); });
-      } else inst.innerHTML = '<p style="margin:0">' + P.howTo() + '</p>' + other();
+      if (P.standalone) inst.innerHTML = '<p>Приложение установлено. Оно работает без интернета и обновляется само.</p>' + other();
+      else if (!P.web) inst.innerHTML = '<p>Это локальная копия. Чтобы установить приложение, открой опубликованный адрес Take the Floor.</p>';
+      else if (P.canPrompt) { inst.innerHTML = '<p>Своё окно и значок, работает без интернета.</p><button class="btn full" type="button" id="pins">install</button>' + other(); $('#pins', inst).addEventListener('click', () => { P.prompt().then(drawPwa); }); }
+      else inst.innerHTML = '<p>' + P.howTo() + '</p>' + other();
     };
     drawPwa(); T.viewOn('pwa', drawPwa);
   }
@@ -273,12 +265,12 @@ function prefsView(main) {
     try { state = d && d.install && d.install.state ? await d.install.state() : null; } catch (err) { state = null; }
     if (!inst.isConnected) return;
     if (state === 'available') {
-      inst.innerHTML = '<p>Install as a separate app: its own window and taskbar icon.</p><button class="btn" type="button" id="ins">install on computer</button>';
+      inst.innerHTML = '<p>Своё окно и значок на панели задач.</p><button class="btn full" type="button" id="ins">install on this computer</button>';
       $('#ins', inst).addEventListener('click', () => { try { Promise.resolve(d.install.request()).then(drawInst, () => drawInst()); } catch (err) { drawInst(); } });
     } else if (state === 'installed') {
-      inst.innerHTML = '<p>The app is installed on this computer.</p>' + (d.install.open ? '<button class="btn" type="button" id="opn">open app</button>' : '');
+      inst.innerHTML = '<p>Приложение установлено на этом компьютере.</p>' + (d.install.open ? '<button class="btn full" type="button" id="opn">open the app</button>' : '');
       const o = $('#opn', inst); if (o) o.addEventListener('click', () => { try { d.install.open(); } catch (err) { /* none */ } });
-    } else inst.innerHTML = '<p style="margin:0">To install on Windows, open this page in the Claude desktop app: an install button appears here. On iPhone, open it in the Claude app: progress is shared.</p>';
+    } else inst.innerHTML = '<p>На Windows открой эту страницу в приложении Claude: здесь появится кнопка установки. На iPhone открой её в приложении Claude: прогресс общий.</p>';
   };
   drawInst(); T.viewOn('cap', n => { if (n === 'desktop') drawInst(); });
 
@@ -286,16 +278,16 @@ function prefsView(main) {
   const sy = $('#sync', main);
   const drawSync = () => {
     if (own) {
-      sy.innerHTML = '<p>To continue on another device: save the file here, send it to yourself, then merge it there.</p>' +
-        '<div class="row"><button class="btn sm" type="button" id="fsave">save file</button><button class="btn ghost sm" type="button" id="fmerge">merge file</button></div>';
-      $('#fsave', sy).addEventListener('click', () => { T.saveProgressFile().then(ok => { if (ok) T.toast('Progress file ready'); }); });
+      sy.innerHTML = '<p>Чтобы продолжить на другом устройстве, сохрани файл здесь, отправь его себе и добавь там.</p>' +
+        '<div class="row pair"><button class="btn" type="button" id="fsave">save a file</button><button class="btn ghost" type="button" id="fmerge">add a file</button></div>';
+      $('#fsave', sy).addEventListener('click', () => { T.saveProgressFile().then(ok => { if (ok) T.toast('the file is ready'); }); });
       $('#fmerge', sy).addEventListener('click', () => T.pickProgressFile(txt => {
-        try { const n = T.mergeData(txt); T.applyTheme(); T.toast('Done: ' + n + ' records merged'); T.rerender(); } catch (err) { T.toast('This is not a Take the Floor progress file.'); }
+        try { const n = T.mergeData(txt); T.applyTheme(); T.toast('added: ' + n); T.rerender(); } catch (err) { T.toast('Это не файл прогресса Take the Floor.'); }
       }));
       return;
     }
     const st = T.sync.state;
-    sy.innerHTML = '<p style="margin:0 0 10px">' + (st === 'on' ? 'Progress is saved in your Claude account and is the same on computer and iPhone.' : st === 'connecting' ? 'Connecting to Claude storage…' : esc(T.sync.note || 'Progress is stored only on this device. Sync works when the app is open in Claude.')) + '</p>' +
+    sy.innerHTML = '<p style="margin:0 0 10px">' + (st === 'on' ? 'Прогресс хранится в твоём аккаунте Claude, он общий для компьютера и iPhone.' : st === 'connecting' ? 'Подключаюсь к хранилищу Claude…' : esc(T.sync.note || 'Прогресс хранится только на этом устройстве. Общим он становится, когда приложение открыто в Claude.')) + '</p>' +
       (st === 'on' ? '<button class="btn ghost sm" type="button" id="syn">sync now</button>' : '');
     const b = $('#syn', sy); if (b) b.addEventListener('click', () => { T.sync.refresh().then(() => T.toast('Done')); });
   };
