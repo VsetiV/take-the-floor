@@ -244,8 +244,8 @@ function wordPop(word) {
   wordPop.at = Date.now(); mark(wordAt.range);
   const w = T.lookupWord(word), en = w ? w[0] : word.toLowerCase(), st = !w ? '' : (T.S.wk || {})[w[0]] ? 'known' : T.S.cards['wd:' + w[0]] ? 'learning' : '';
   const html = '<div class="khead"><h2 class="disp" lang="en">' + esc(en) + '</h2>' + T.sayIcon(en) + '<button type="button" class="btn ghost icon" data-x aria-label="Close">' + T.icon.close + '</button></div>' +
-    (w ? '<p>' + esc(w[1]) + ' <span class="small muted">' + esc(T.posLabel(w[2])) + (st ? ', ' + st : '') + '</span></p>' : '<p class="muted">not in the word base</p>') +
-    (st ? '' : '<div class="row">' + (w ? '<button type="button" class="btn" data-l>learn</button><button type="button" class="btn ghost" data-k>I know it</button>' : '<button type="button" class="btn" data-m>save to my words</button>') + '</div>');
+    (w ? '<p>' + esc(w[1]) + ' <span class="small muted">' + esc(T.posLabel(w[2])) + (st ? ', ' + st : '') + '</span></p>' : '<p class="muted">Not in the word base</p>') +
+    (st ? '' : '<div class="row">' + (w ? '<button type="button" class="btn" data-l>Learn</button><button type="button" class="btn ghost" data-k>I know it</button>' : '<button type="button" class="btn" data-m>Save to my words</button>') + '</div>');
   if (pop && pop.isConnected && !pop.dataset.gone) T.motion.relay(pop, html);
   else {
     const el = pop = document.createElement('div'); el.className = 'wpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Word translation'); el.innerHTML = html;
@@ -258,9 +258,9 @@ function wordPop(word) {
   if (over > 0) { window.scrollBy({ top: over, behavior: T.calm() ? 'auto' : 'smooth' }); }
   pop.onclick = e => {
     const b = e.target.closest('button'), d = b && b.dataset; if (!b || d.say != null) return;
-    if (d.l != null) { T.ensureCard('wd:' + w[0], 'word'); T.log('wnew'); T.toast('in review: ' + w[0]); }
-    if (d.k != null) { T.markKnown(w[0], true); T.toast('marked as known'); }
-    if (d.m != null) { T.addPhrase(word, ''); T.toast('saved'); }
+    if (d.l != null) { T.ensureCard('wd:' + w[0], 'word'); T.log('wnew'); T.toast('In review: ' + w[0]); }
+    if (d.k != null) { T.markKnown(w[0], true); T.toast('Marked as known'); }
+    if (d.m != null) { T.addPhrase(word, ''); T.toast('Saved'); }
     closePop();
   };
 }
@@ -286,7 +286,7 @@ const KINDS = { articles: x => x.kind !== 'abstract', research: x => x.kind === 
 const from = x => x.kind === 'abstract' ? (x.journal || x.feed || 'research') : x.source;
 /* the article of the day, and under it the library: articles, research, the app's own short texts; read ones go to the end */
 function listView(main) {
-  main.innerHTML = T.hero({ title: 'read' }) + '<div id="day"><div class="stage">' + T.skel(7) + '</div></div><section id="more" hidden><div class="tabs" role="tablist">' + ['articles', 'research', 'short texts'].map((k, i) => '<button role="tab" type="button" data-k="' + k + '" aria-selected="' + !i + '">' + k + '</button>').join('') + '</div><div id="lst"></div></section>';
+  main.innerHTML = T.hero({ title: 'read' }) + '<div id="day"><div class="stage">' + T.skel(7) + '</div></div><section id="more" hidden><div class="tabs" role="tablist">' + ['articles', 'research', 'short texts'].map((k, i) => '<button role="tab" type="button" data-k="' + k + '" aria-selected="' + !i + '">' + T.cap1(k) + '</button>').join('') + '</div><div id="lst"></div></section>';
   const D = $('#day', main), M = $('#more', main), lst = $('#lst', main); let L = null, kind = 'articles';
   $('.tabs', M).addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === kind) return; kind = b.dataset.k; T.$$('.tabs button', M).forEach(x => x.setAttribute('aria-selected', x === b)); const go = T.flow(lst); list(); go(); });
   const born = performance.now();
@@ -298,24 +298,24 @@ function listView(main) {
   function day(next) {
     if (L.none) { D.innerHTML = '<div class="note r">Статьи не загрузились. Проверь интернет.</div>'; return; }
     const { a, pct } = T.readingOfDay(L); if (!a) { D.innerHTML = ''; return; }
-    const url = '#texts/' + encodeURIComponent(a.id), done = isRead(a.id), html = '<article class="stage artcard"><p class="kicker">article of the day</p><h2 class="disp" lang="en"><a href="' + url + '">' + esc(a.title) + '</a></h2>' + (a.dek ? '<p class="dek" lang="en">' + esc(a.dek) + '</p>' : '') +
-      '<p class="small muted">' + esc(a.source) + ', ' + minutes(a.words) + (pct ? ', ' + pct + '% known words' : '') + '</p><div class="row" id="acts"><a class="btn" href="' + url + '">' + (done ? 'open again' : 'read') + '</a></div><div class="row links"><button type="button" class="lnk" id="another">another article</button></div></article>';
+    const url = '#texts/' + encodeURIComponent(a.id), done = isRead(a.id), html = '<article class="stage artcard"><p class="kicker">Article of the day</p><h2 class="disp" lang="en"><a href="' + url + '">' + esc(a.title) + '</a></h2>' + (a.dek ? '<p class="dek" lang="en">' + esc(a.dek) + '</p>' : '') +
+      '<p class="small muted">' + esc(a.source) + ', ' + minutes(a.words) + (pct ? ', ' + pct + '% known words' : '') + '</p><div class="row" id="acts"><a class="btn" href="' + url + '">' + (done ? 'Open again' : 'Read') + '</a></div><div class="row links"><button type="button" class="lnk" id="another">Another article</button></div></article>';
     if (next) T.swap(D, html); else D.innerHTML = html;
     const b = $('#another', D.firstChild);
     b.addEventListener('click', async () => {
       b.disabled = true; b.textContent = 'looking…';
       const n = await T.anotherArticle(L).catch(() => null); if (!b.isConnected) return;
-      if (n) { day(true); list(); } else { b.disabled = false; b.textContent = 'another article'; T.toast('no more unread articles'); }
+      if (n) { day(true); list(); } else { b.disabled = false; b.textContent = 'Another article'; T.toast('No more unread articles'); }
     });
   }
   function list() {
     lst.innerHTML = '';
-    const row = (id, title, sub) => { const pct = T.getResult(id); return '<a class="li tile" href="#texts/' + encodeURIComponent(id) + '"><span class="tx"><b lang="en">' + esc(title) + '</b><br><span class="small muted">' + esc(sub) + '</span></span>' + (pct != null ? T.pctHTML(pct) : isRead(id) ? '<span class="when">read</span>' : '') + '</a>'; };
+    const row = (id, title, sub) => { const pct = T.getResult(id); return '<a class="li tile" href="#texts/' + encodeURIComponent(id) + '"><span class="tx"><b lang="en">' + esc(title) + '</b><br><span class="small muted">' + esc(sub) + '</span></span>' + (pct != null ? T.pctHTML(pct) : isRead(id) ? '<span class="when">Read</span>' : '') + '</a>'; };
     const unread = id => isRead(id) ? 1 : 0;
     if (!KINDS[kind]) return T.moreList(lst, T.modernTexts().slice().sort((x, y) => unread('own-' + x.id) - unread('own-' + y.id)), t => row('own-' + t.id, t.title, (t.ru || '') + ', ' + (t.s || []).length + ' sentences'));
     /* new ones first; at the head of the research its abstract of the day */
     const { a, r } = T.readingOfDay(L), first = x => (r && x.id === r.id ? 0 : 1), all = L.items.filter(x => KINDS[kind](x) && !(a && x.id === a.id)).sort((x, y) => unread(x.id) - unread(y.id) || first(x) - first(y) || String(y.date).localeCompare(String(x.date)));
-    if (all.length) T.moreList(lst, all, x => row(x.id, x.title, from(x) + ', ' + fmtDay(x.date) + (x.kind === 'abstract' ? '' : ', ' + minutes(x.words)))); else lst.innerHTML = '<div class="empty">nothing here yet</div>';
+    if (all.length) T.moreList(lst, all, x => row(x.id, x.title, from(x) + ', ' + fmtDay(x.date) + (x.kind === 'abstract' ? '' : ', ' + minutes(x.words)))); else lst.innerHTML = '<div class="empty">Nothing here yet</div>';
     lst.insertAdjacentHTML('beforeend', '<p class="small muted lic">The Conversation (CC BY-ND 4.0, articles unchanged), Global Voices (CC BY 3.0), abstracts of research articles under CC BY (OpenAlex data).' + (L.updated ? ' Updated ' + fmtDay(L.updated) + '.' : '') + '</p>');
   }
 }
@@ -348,13 +348,13 @@ function fold(body) {
   const rest = cut < 0 ? 0 : kids.slice(cut).reduce((a, k) => a + T.words(k.textContent), 0);
   if (rest < 150) return;
   kids.slice(cut).forEach(k => { k.hidden = true; });
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost full'; b.id = 'readon'; b.textContent = 'read on, ' + rest + ' words';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost full'; b.id = 'readon'; b.textContent = 'Read on, ' + rest + ' words';
   b.addEventListener('click', () => { kids.slice(cut).forEach(k => { k.hidden = false; T.rise(k, 0); }); b.remove(); });
   body.after(b);
 }
 /* the text that is on the screen now, without the folded part */
 const shownText = body => Array.from(body.querySelectorAll('p,h2,h3,h4,li,blockquote')).filter(p => !p.querySelector('p,li') && !p.closest('[hidden]')).map(p => p.textContent.trim()).filter(Boolean);
-const BACK = '<div class="row headrow"><a class="lnk back" href="#texts">← all texts</a>';
+const BACK = '<div class="row headrow"><a class="lnk back" href="#texts">← All texts</a>';
 const head = (words, kick, title, dek, more) => BACK + '<p class="kicker">' + minutes(words) + '</p></div>' +
   '<article class="article" lang="en"><p class="kicker">' + kick + '</p><h1 class="disp arttitle">' + esc(title) + '</h1>' + (dek ? '<p class="dek">' + esc(dek) + '</p>' : '') + (more || '') + '<div id="ctl"></div><div class="artbody" id="body"></div></article>';
 /* what is known about the article is there at once, its text comes a moment later */
@@ -427,25 +427,25 @@ async function questions(body, it, id, words) {
   return qs;
 }
 async function quiz(box, body, it, id, words, read) {
-  const later = '<div class="row links"><button type="button" class="lnk" id="done">' + (isRead(id) ? 'read ✓' : 'mark as read') + '</button></div>';
+  const later = '<div class="row links"><button type="button" class="lnk" id="done">' + (isRead(id) ? 'Read ✓' : 'Mark as read') + '</button></div>';
   box.addEventListener('click', e => { if (e.target.closest('#done')) read(); });
-  box.innerHTML = '<div class="stage">' + (!it.checks && T.aiReady() ? T.thinking('preparing questions') : '') + later + '</div>';
+  box.innerHTML = '<div class="stage">' + (!it.checks && T.aiReady() ? T.thinking('Preparing questions') : '') + later + '</div>';
   const qs = await questions(body, it, id, words); if (!box.isConnected) return;
   if (!qs.length) return;
   let right = 0; ask(0);
   function ask(i) {
-    const x = qs[i], sheet = T.swap(box, '<div class="stage qz"><p class="kicker">check, ' + (i + 1) + ' of ' + qs.length + '</p>' + T.prompt(x.q) + (x.from ? '<blockquote lang="en">' + esc(x.from) + '</blockquote>' : '') + '<div class="opts" lang="en">' + x.o.map((o, k) => '<button type="button" class="opt" data-k="' + k + '">' + esc(o) + '</button>').join('') + '</div><div id="out"></div>' + (i ? '' : later) + '</div>', { still: !i });
+    const x = qs[i], sheet = T.swap(box, '<div class="stage qz"><p class="kicker">Check, ' + (i + 1) + ' of ' + qs.length + '</p>' + T.prompt(x.q) + (x.from ? '<blockquote lang="en">' + esc(x.from) + '</blockquote>' : '') + '<div class="opts" lang="en">' + x.o.map((o, k) => '<button type="button" class="opt" data-k="' + k + '">' + esc(o) + '</button>').join('') + '</div><div id="out"></div>' + (i ? '' : later) + '</div>', { still: !i });
     $('.opts', sheet).addEventListener('click', e => {
       const b = e.target.closest('[data-k]'); if (!b || b.disabled) return;
       const ok = +b.dataset.k === x.a, links = $('.links', sheet), go = T.flow(sheet, { out: links }); if (ok) right++; else b.classList.add('bad');
       T.$$('.opt', sheet).forEach((o, k) => { o.disabled = true; if (k === x.a) o.classList.add('good'); }); if (links) links.remove();
-      $('#out', sheet).innerHTML = T.nextRow(i + 1 < qs.length ? 'next' : 'result'); go(); T.see($('#out', sheet)); T.aim($('#nx', sheet));
+      $('#out', sheet).innerHTML = T.nextRow(i + 1 < qs.length ? 'Next' : 'Result'); go(); T.see($('#out', sheet)); T.aim($('#nx', sheet));
       $('#nx', sheet).addEventListener('click', () => i + 1 < qs.length ? ask(i + 1) : end());
     });
   }
   function end() {
     const pct = Math.round(right / qs.length * 100); T.setResult(id, pct); read();
-    T.swap(box, '<div class="stage last"><p class="kicker">result</p><p class="disp big">' + right + ' of ' + qs.length + '</p><div class="row" id="acts"><a class="btn back" href="#texts">more texts</a></div></div>');
+    T.swap(box, '<div class="stage last"><p class="kicker">Result</p><p class="disp big">' + right + ' of ' + qs.length + '</p><div class="row" id="acts"><a class="btn back" href="#texts">More texts</a></div></div>');
   }
 }
 
@@ -454,7 +454,7 @@ function wire(main, body, it, id) {
   const ctl = $('#ctl', main), after = $('#after', main), opened = Date.now();
   if (T.canSpeak()) {
     ctl.innerHTML = '<button type="button" class="btn ghost" id="play"></button>';
-    const btn = $('#play', ctl), look = on => { btn.innerHTML = (on ? T.icon.stop : T.icon.play) + (on ? ' stop' : ' listen'); ctl.classList.toggle('on', on); }; let playing = false; look(false);
+    const btn = $('#play', ctl), look = on => { btn.innerHTML = (on ? T.icon.stop : T.icon.play) + (on ? ' Stop' : ' Listen'); ctl.classList.toggle('on', on); }; let playing = false; look(false);
     btn.addEventListener('click', async () => {
       if (playing) { playing = false; T.stopSpeak(); return; }
       playing = true; look(true);
@@ -477,10 +477,10 @@ function wire(main, body, it, id) {
     if (w && /[A-Za-z]{2,}/.test(w)) wordPop(w); else closePop();
   });
   const words = newWords(shownText(body).join(' '), 12);
-  const read = () => { if (markRead(Object.assign({ id }, it))) T.toast('read ✓'); const d = $('#done', after); if (d) d.textContent = 'read ✓'; };
-  after.innerHTML = (it.keys && it.keys.length ? '<p class="kicker">key words</p><p class="keys" lang="en">' + it.keys.map(esc).join(', ') + '</p>' : '') + '<div id="qz"></div>' + (words.length ? '<h2 class="disp">new words</h2><div id="nw"></div>' : '');
-  if (words.length) T.moreList($('#nw', after), words, w => '<div class="li"><span class="tx"><b lang="en">' + esc(w[0]) + '</b><br><span class="small muted">' + esc(w[1]) + '</span></span>' + T.sayIcon(w[0]) + '<button type="button" class="btn ghost icon" data-learn="' + esc(w[0]) + '" aria-label="learn: ' + esc(w[0]) + '">' + T.icon.plus + '</button></div>', 6);
-  after.addEventListener('click', e => { const b = e.target.closest('[data-learn]'); if (!b) return; T.ensureCard('wd:' + b.dataset.learn, 'word'); T.log('wnew'); b.innerHTML = '✓'; b.disabled = true; T.toast('in review: ' + b.dataset.learn); });
+  const read = () => { if (markRead(Object.assign({ id }, it))) T.toast('Read ✓'); const d = $('#done', after); if (d) d.textContent = 'Read ✓'; };
+  after.innerHTML = (it.keys && it.keys.length ? '<p class="kicker">Key words</p><p class="keys" lang="en">' + it.keys.map(esc).join(', ') + '</p>' : '') + '<div id="qz"></div>' + (words.length ? '<h2 class="disp">New words</h2><div id="nw"></div>' : '');
+  if (words.length) T.moreList($('#nw', after), words, w => '<div class="li"><span class="tx"><b lang="en">' + esc(w[0]) + '</b><br><span class="small muted">' + esc(w[1]) + '</span></span>' + T.sayIcon(w[0]) + '<button type="button" class="btn ghost icon" data-learn="' + esc(w[0]) + '" aria-label="Learn: ' + esc(w[0]) + '">' + T.icon.plus + '</button></div>', 6);
+  after.addEventListener('click', e => { const b = e.target.closest('[data-learn]'); if (!b) return; T.ensureCard('wd:' + b.dataset.learn, 'word'); T.log('wnew'); b.innerHTML = '✓'; b.disabled = true; T.toast('In review: ' + b.dataset.learn); });
   quiz($('#qz', after), body, it, id, words, read);
   if ('IntersectionObserver' in window && !isRead(id)) {
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && Date.now() - opened > Math.min(90e3, parseInt(minutes(it.words)) * 25e3)) { read(); io.disconnect(); } }));

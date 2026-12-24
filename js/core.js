@@ -377,7 +377,7 @@ T.hintFor = function (attempt, answers) {
   if (segs > 1) msg += ' Мест с ошибками: ' + segs + '.';
   return { msg, mask: B.length === 1 || segs > 2 ? mask : '' };
 };
-T.hintHTML = h => h && (h.msg || h.mask) ? '<div class="hintbox" role="status"><b>hint.</b> ' + T.esc(h.msg || '') + (h.mask ? ' <span class="mask" lang="en">' + T.esc(h.mask) + '</span>' : '') + '<br><span class="small muted">Попробуй ещё раз — ответ откроется после второй попытки.</span></div>' : '';
+T.hintHTML = h => h && (h.msg || h.mask) ? '<div class="hintbox" role="status"><b>Hint.</b> ' + T.esc(h.msg || '') + (h.mask ? ' <span class="mask" lang="en">' + T.esc(h.mask) + '</span>' : '') + '<br><span class="small muted">Попробуй ещё раз — ответ откроется после второй попытки.</span></div>' : '';
 /* chunks: is a ready-made phrase ("In my view, ...", "to strike a deal") used in what was said? Its parts must appear in order;
    the first word may change its ending (strike / strikes / striking). */
 T.chunkUsed = function (text, phrase) {
@@ -667,7 +667,7 @@ T.pickFresh = function (list, isDone, salt) {
   const src = tiers.find(t => t.length) || list;
   return salt == null ? T.pick(src) : src[0];
 };
-T.domainSeg = () => { const cur = T.set().domain || ''; return '<div class="seg dom" role="group" aria-label="Topic">' + [['', 'all topics'], ['pol', 'politics'], ['gen', 'daily life']].map(d => '<button type="button" data-dom="' + d[0] + '" aria-pressed="' + (d[0] === cur) + '">' + d[1] + '</button>').join('') + '</div>'; };
+T.domainSeg = () => { const cur = T.set().domain || ''; return '<div class="seg dom" role="group" aria-label="Topic">' + [['', 'All topics'], ['pol', 'Politics'], ['gen', 'Daily life']].map(d => '<button type="button" data-dom="' + d[0] + '" aria-pressed="' + (d[0] === cur) + '">' + d[1] + '</button>').join('') + '</div>'; };
 /* host: an element holding T.domainSeg(); redraw: called after the setting changes */
 T.onDomain = (host, redraw) => host.addEventListener('click', e => { const b = e.target.closest('[data-dom]'); if (!b) return; e.stopPropagation(); T.saveSettings({ domain: b.dataset.dom }); redraw(); });
 /* plain percent results: muted below 80, ink from 80 */
@@ -676,19 +676,19 @@ T.pctHTML = (pct, cls) => pct == null ? '' : '<span class="pct ' + (pct >= 80 ? 
 T.setResult = function (key, pct) { const k = 'r_' + String(key).replace(/^own-/, ''), g = T.S.gram[k] || {}; T.S.gram[k] = { best: Math.max(g.best || 0, Math.round(pct)), pct: Math.round(pct), last: Date.now(), n: (g.n || 0) + 1 }; T.touch('gram'); };
 T.getResult = key => { const g = (T.S.gram || {})['r_' + String(key).replace(/^own-/, '')]; return g && g.n ? g.best : null; };
 /* exercise first, settings second: the task fills #run at once; the settings sit behind one muted line ("politics · b1 · change").
-   o: {title, line, body (html), open, onToggle(open)}. Returns {host, body, setLine(text), setOpen(bool)} */
+   o: {title, top (html under the poster), line, body (html), open, onToggle(open)}. Returns {host, body, setLine(text), setOpen(bool)} */
 T.root = m => (m && m.id === 'run' && m.closest('main')) || m;
-T.domName = d => d === 'pol' ? 'politics' : d === 'gen' ? 'daily life' : 'all topics';
+T.domName = d => d === 'pol' ? 'Politics' : d === 'gen' ? 'Daily life' : 'All topics';
 T.setupShell = function (main, o) {
   const hero = T.hero({ title: o.title });
-  main.innerHTML = '<div class="shell' + (/ full /.test(hero) ? ' tab' : '') + '">' + hero +
+  main.innerHTML = '<div class="shell' + (/ full /.test(hero) ? ' tab' : '') + '">' + hero + (o.top || '') +
     '<div class="setbar"><button type="button" class="setline" aria-controls="setbody"><span class="sl-t"></span><u></u></button></div>' +
     '<div class="setbody" id="setbody">' + (o.body || '') + '</div><div id="run"></div></div>';
   const btn = main.querySelector('.setline'), body = main.querySelector('#setbody'), u = btn.querySelector('u');
   const api = {
     host: main.querySelector('#run'), body,
-    setLine(t) { btn.querySelector('.sl-t').textContent = t; },
-    setOpen(v, quiet) { body.hidden = !v; btn.setAttribute('aria-expanded', String(!!v)); u.textContent = v ? 'done' : 'change'; if (!quiet && o.onToggle) o.onToggle(!!v); }
+    setLine(t) { btn.querySelector('.sl-t').textContent = T.label(t); },
+    setOpen(v, quiet) { body.hidden = !v; btn.setAttribute('aria-expanded', String(!!v)); u.textContent = v ? 'Done' : 'Change'; if (!quiet && o.onToggle) o.onToggle(!!v); }
   };
   btn.addEventListener('click', () => { const go = T.flow(main.firstChild, { out: body.hidden ? null : body }); api.setOpen(body.hidden); go(); });
   api.setLine(o.line || ''); api.setOpen(!!o.open, true);
@@ -703,6 +703,13 @@ T.introduceNew = function () {
   return added;
 };
 T.newLeftToday = () => Math.max(0, (+T.set().newPerDay || 8) - (T.day().intro || 0));
+/* how many cards today's review holds: the plan, the menu, the dictionary and the review itself all show this one number.
+   A big backlog is cut to 40 a day (60 on long days), the rest waits for tomorrow; what has been reviewed today counts */
+T.reviewCap = () => T.planMinutes(T.set().minutes) >= 45 ? 60 : 40;
+T.reviewToday = () => {
+  const t0 = new Date().setHours(0, 0, 0, 0), seen = Object.values(T.S.cards).filter(x => (x.last || 0) >= t0 && (x.created || 0) < t0).length, room = T.newLeftToday();
+  return Math.min(T.due().length + (room ? Math.min(room, T.wordOrder().filter(id => !T.S.cards[id]).length) : 0), Math.max(0, T.reviewCap() - seen));
+};
 
 /* user-made cards: mistakes and saved phrases */
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
@@ -795,10 +802,10 @@ T.unitTries = (id, key) => ((((T.S.units || {})[id] || {}).q || {})[key] || {}).
 /* the next question: the one answered least, in order, so the first comes back after all five for a comparison */
 T.unitQuestion = u => {
   const n = u.qs.map((q, i) => T.unitTries(u.id, 'q' + (i + 1))), i = n.indexOf(Math.min(...n)), q = u.qs[i];
-  return { kind: q.limit >= 90 ? 'long' : 'q', id: 'unit-' + u.id + (i ? '-q' + (i + 1) : ''), unit: u.id, label: 'unit ' + Number(T.unitNum(u)) + ' · question ' + (i + 1) + ' of ' + u.qs.length, prompt: q.q, limit: q.limit, prep: 30, ielts: !!q.ielts };
+  return { kind: q.limit >= 90 ? 'long' : 'q', id: 'unit-' + u.id + (i ? '-q' + (i + 1) : ''), unit: u.id, label: 'Unit ' + Number(T.unitNum(u)) + ' · question ' + (i + 1) + ' of ' + u.qs.length, prompt: q.q, limit: q.limit, prep: 30, ielts: !!q.ielts };
 };
 T.unitTask = u => {
-  const t = u.task, o = { id: 'unit-' + u.id + '-t', label: 'unit ' + Number(T.unitNum(u)) + ' · task', prompt: t.prompt, points: t.points, model: t.a };
+  const t = u.task, o = { id: 'unit-' + u.id + '-t', label: 'Unit ' + Number(T.unitNum(u)) + ' · task', prompt: t.prompt, points: t.points, model: t.a };
   return t.type === 'write' ? Object.assign(o, { kind: 'para', words: t.words }) : Object.assign(o, { kind: t.limit >= 90 ? 'long' : 'q', limit: t.limit, prep: 45, interpret: t.type === 'interpret' });
 };
 T.startUnitTask = u => T.start(u.task.type === 'write' ? 'write' : 'speak', { task: T.unitTask(u) });

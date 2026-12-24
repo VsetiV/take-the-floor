@@ -4,7 +4,7 @@
 window.TTF = window.TTF || {};
 TTF.drills = TTF.drills || [];
 TTF.drills.push(
-{id:"g9d1", title:"Comparison and agreement", ru:"twice as … as, the more … the more, the police are, news is", color:"red", topics:["g9cmp","g9agr"], ins:"Вставьте нужное слово или форму", items:[
+{id:"g9d1", title:"Comparison and agreement", ru:"twice as … as, the more … the more, the police are, news is", color:"red", topics:["g9cmp","g9agr"], ins:"Вставь нужное слово или форму", items:[
 ["gap","Rents here are ___ as high as in the capital. (вдвое ниже)","half","half as high as — вдвое ниже."],
 ["gap","The company's profit is ___ times as large as last year's. (втрое)","three","three times as large as — втрое."],
 ["gap","The ___ you wait, the harder it gets.","longer|more","The longer … the harder."],
@@ -21,7 +21,7 @@ TTF.drills.push(
 ["mc","Everyone ___ here for the conference.","is|are|were",0,"Everyone — единственное число."]
 ]},
 
-{id:"g9d2", title:"Get-passive, reflexives, negation", ru:"got arrested, each other, nobody knows, hardly any", color:"blue", topics:["g9gp","g9rfl","g9neg"], ins:"Вставьте или поправьте", items:[
+{id:"g9d2", title:"Get-passive, reflexives, negation", ru:"got arrested, each other, nobody knows, hardly any", color:"blue", topics:["g9gp","g9rfl","g9neg"], ins:"Вставь или поправь", items:[
 ["gap","Two protesters ___ (get/arrest) outside the embassy yesterday.","got arrested","Событие — get + V3."],
 ["gap","I don't want to ___ (get) involved in this dispute.","get","get involved — вмешаться."],
 ["gap","They ___ (get/marry) in Prague last year.","got married","got married — поженились."],
@@ -38,7 +38,7 @@ TTF.drills.push(
 ["gap","He doesn't work here ___ ___ . (больше не)","any more|anymore","not … any more."]
 ]},
 
-{id:"g9d3", title:"Numbers, -ing, prevent … from", ru:"the number of is, rose by, look forward to doing, prevent from doing", color:"yellow", topics:["g9num","g9ing","g9prv"], ins:"Вставьте нужную форму", items:[
+{id:"g9d3", title:"Numbers, -ing, prevent … from", ru:"the number of is, rose by, look forward to doing, prevent from doing", color:"yellow", topics:["g9num","g9ing","g9prv"], ins:"Вставь нужную форму", items:[
 ["gap","The number of voters ___ (fall) every year.","is falling|falls|has fallen|has been falling","The number of — единственное число."],
 ["gap","A number of countries ___ (refuse) to sign.","have refused|refused|are refusing","A number of — множественное число."],
 ["gap","Prices ___ (rise) by three per cent last year.","rose","rise — без дополнения."],
@@ -55,7 +55,7 @@ TTF.drills.push(
 ["gap","Thank you for ___ (help) me.","helping","thank for + -ing."]
 ]},
 
-{id:"g9d4", title:"Prepositions: nouns, adjectives, time", ru:"impact on, depends on, married to, since / for / by / until", color:"red", topics:["g9npr","g9adp","g9tpr"], ins:"Вставьте предлог", items:[
+{id:"g9d4", title:"Prepositions: nouns, adjectives, time", ru:"impact on, depends on, married to, since / for / by / until", color:"red", topics:["g9npr","g9adp","g9tpr"], ins:"Вставь предлог", items:[
 ["gap","The ban ___ imports hurt local farmers.","on","ban on."],
 ["gap","There is no simple solution ___ this conflict.","to","solution to."],
 ["gap","The war had a serious impact ___ trade.","on","impact on."],
@@ -73,7 +73,7 @@ TTF.drills.push(
 ["gap","As soon as the results ___ (come) in, I'll call you.","come","Present вместо будущего."]
 ]},
 
-{id:"g9d5", title:"Relative clauses, articles, such a", ru:"all that, many of whom, President Macron, such an idea, half the", color:"blue", topics:["g9rel","g9ar2","g9pre"], ins:"Вставьте нужное слово (— если ничего не нужно)", items:[
+{id:"g9d5", title:"Relative clauses, articles, such a", ru:"all that, many of whom, President Macron, such an idea, half the", color:"blue", topics:["g9rel","g9ar2","g9pre"], ins:"Вставь нужное слово (— если ничего не нужно)", items:[
 ["gap","That is all ___ I know.","that|—","all + that (или ничего: all I know), но не what."],
 ["gap","Six members, ___ of whom are lawyers, signed.","four|three|five|two|six|all|none|most|many|some|several","Количество + of whom."],
 ["gap","He lost, ___ surprised nobody.","which","Which — о всей мысли."],
@@ -90,7 +90,7 @@ TTF.drills.push(
 ["mc","The meeting lasted ___ .","half an hour|an half hour|the half hour",0,"half an hour."]
 ]},
 
-{id:"g9d6", title:"Formal duties and past modals", ru:"be required to, have the right to, needn't have, can't have, must have", color:"yellow", topics:["g9sem","g9mod"], ins:"Вставьте нужное слово или форму", items:[
+{id:"g9d6", title:"Formal duties and past modals", ru:"be required to, have the right to, needn't have, can't have, must have", color:"yellow", topics:["g9sem","g9mod"], ins:"Вставь нужное слово или форму", items:[
 ["gap","All states are ___ to submit reports.","required|obliged","are required / obliged to."],
 ["gap","Every citizen has ___ right to vote.","the","the right to."],
 ["gap","Diplomats are exempt ___ taxes.","from","exempt from."],
@@ -107,7 +107,7 @@ TTF.drills.push(
 ["mc","He ___ the file — it was not his department.","can't have seen|mustn't have seen|needn't see",0,"Отрицание догадки — can't have."]
 ]},
 
-{id:"g9d7", title:"Phrasal verbs and noun compounds", ru:"turn it down, put up with it, a five-year plan, the Minister's speech", color:"blue", topics:["g9phv","g9ncm"], ins:"Вставьте или соберите", items:[
+{id:"g9d7", title:"Phrasal verbs and noun compounds", ru:"turn it down, put up with it, a five-year plan, the Minister's speech", color:"blue", topics:["g9phv","g9ncm"], ins:"Вставь или собери", items:[
 ["ord","She put it off until next week.","Местоимение — внутри разделяемого глагола."],
 ["ord","The senator turned it down.","turn it down."],
 ["ord","We came up with a new plan.","come up with — три части."],

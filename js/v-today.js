@@ -15,7 +15,7 @@ const METHOD = [
 const methodHTML = () => METHOD.map(m => '<p><b>' + esc(m[0]) + '.</b> ' + esc(m[1]) + '</p>').join('');
 const seg = (key, opts, val) => '<div class="seg" data-key="' + key + '">' + opts.map(o => '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="' + (String(o[0]) === String(val)) + '">' + esc(o[1]) + '</button>').join('') + '</div>';
 /* v4: rows are a label and a control; descriptions are no longer shown */
-const row = (title, desc, ctrl) => '<div class="prefrow"><div><h3>' + esc(title) + '</h3></div><div>' + ctrl + '</div></div>';
+const row = (title, desc, ctrl) => '<div class="prefrow"><div><h3>' + esc(T.cap1(title)) + '</h3></div><div>' + ctrl + '</div></div>';
 const sw = (key, on, label) => '<button type="button" class="switch" role="switch" data-sw="' + key + '" aria-checked="' + !!on + '" aria-label="' + esc(label || key) + '"></button>';
 T.prefUI = { seg, row, sw };
 T.applyTheme = () => { document.documentElement.removeAttribute('data-theme'); };
@@ -39,14 +39,11 @@ function levelItem() {
   if (lt ? !(ask === td && lt.d === td) : ask && ask !== td) return null;
   return { s: 'lang', t: 'level test', d: 'Грамматика и слова: с какого юнита начать', min: 6, ok: !!lt, go: () => { if (ask !== td) T.saveSettings({ ltAsk: td }); T.start('level', { parts: ['grammar', 'vocab'] }); }, col: 'b' };
 }
-const IELTS = ' <span class="ielts">ielts</span>';
+const IELTS = ' <span class="ielts">IELTS</span>';
 function agenda() {
   const U = T.unit(); if (U) T.startUnit(U.id);
   const s = T.set(), m = T.planMinutes(s.minutes), c = T.day().c || {}, dn0 = T.todayNum(), odd = dn0 % 2 === 1;
-  const newAvail = Math.min(T.newLeftToday(), T.wordOrder().filter(id => !T.S.cards[id]).length);
-  /* the portion for one day: what has been reviewed today counts, the rest of a big backlog waits for tomorrow */
-  const t0 = new Date().setHours(0, 0, 0, 0), seen = Object.values(T.S.cards).filter(x => (x.last || 0) >= t0 && (x.created || 0) < t0).length;
-  const rv = Math.min(T.due().length, Math.max(0, (m >= 45 ? 60 : 40) - seen)) + newAvail;
+  const rv = T.reviewToday();
   const review = { s: 'lang', t: 'review', d: rv ? rv + ' ' + T.plural(rv, 'карточка', 'карточки', 'карточек') + ': вспомнить и сказать или написать самому' : 'Всё повторено', min: T.clamp(Math.round(rv / 3), 2, m >= 45 ? 8 : 5), ok: rv === 0, go: () => T.go('review'), col: 'b' };
   const nw = m >= 45 ? 15 : 10;
   const words = { s: 'lang', t: 'new words', d: nw + ' слов: по русскому переводу вспомнить английское слово', min: Math.max(3, Math.round(nw / 3)), ok: (c.wseen || 0) >= nw, go: () => T.go('cards'), col: 'b' };
@@ -66,7 +63,7 @@ function agenda() {
   if (U) { speak.d = (m >= 30 ? 'Два вопроса' : 'Вопрос') + ' по теме юнита: подготовка, ответ, образец, повтор'; speak.ielts = T.unitQuestion(U).ielts; }
   const ug = U ? T.unitGrammar(U).map(id => T.topicById[id]).filter(Boolean) : [], wt = ug.find(g => ((T.S.gram || {})[g.id] || {}).best < 85 || !(T.S.gram || {})[g.id]) || (T.weakTopic && T.weakTopic()) || ug[0];
   const gItem = wt ? { s: 'lang', t: 'grammar', sub: wt && wt.title, d: wt.title + ': правило, ловушки, упражнения', min: 6, ok: (c.grammar || 0) >= 1, go: () => T.start('grammar', { topic: wt.id }), col: 'b' } : null;
-  const wItem = { s: 'out', t: 'writing', d: 'Абзац на 80–130 слов: разбор, сами исправляете, новая версия', min: 12, ok: (c.write || 0) >= 1, go: () => T.start('write', { kind: 'para' }), col: 'y' };
+  const wItem = { s: 'out', t: 'writing', d: 'Абзац на 80–130 слов: разбор, сам исправляешь, новая версия', min: 12, ok: (c.write || 0) >= 1, go: () => T.start('write', { kind: 'para' }), col: 'y' };
   const dr = T.drillPick && T.drillPick(), dn = m >= 45 ? 20 : 10;
   const dItem = dr ? { s: 'lang', t: 'drill', sub: dr && dr.title, d: dr.title + ': ' + dn + ' заданий, после ошибки подсказка', min: m >= 45 ? 7 : 4, ok: (c.drills || 0) >= 1, go: () => T.start('drills', { set: dr.id, n: dn }), col: 'y' } : null;
   const talk = { s: 'out', t: 'ai talk', d: 'Ролевая ситуация или свободный чат', min: 6, ok: (c.talk || 0) + (c.tutor || 0) >= 1, go: () => T.go('talk'), col: 'b' };
@@ -102,7 +99,7 @@ function agenda() {
     const d = x.view && T.deferred().filter(mine).filter(y => !T.blocked(y.kind))[0];
     if (x.view && T.deferred().some(mine)) {
       x.ok = false;
-      if (d) { x.d = 'skipped: ' + d.title; x.go = () => T.openDeferred(d); }
+      if (d) { x.d = 'Skipped: ' + d.title; x.go = () => T.openDeferred(d); }
     }
   });
   const q = T.set().quiet || '';
@@ -118,8 +115,8 @@ function strandsHTML() {
   const wk = T.strandMinutes(7), tot = T.STRAND_KEYS.reduce((n, k) => n + wk[k], 0), max = Math.max(1, ...T.STRAND_KEYS.map(k => wk[k]));
   const weak = T.STRAND_KEYS.slice().sort((a, b) => wk[a] - wk[b])[0];
   const EN = { in: ['reading'], out: ['speaking'], lang: ['language'], flu: ['fluency'] };
-  return '<section class="strands" aria-label="Balance this week"><p class="kicker">last 7 days</p>' +
-    T.STRAND_KEYS.map(k => '<div class="hbar"><span><b>' + esc(EN[k][0]) + '</b></span><span class="tr"><i class="s-' + k + '" style="--p:' + (wk[k] / max).toFixed(3) + '"></i></span><b>' + wk[k] + '′</b></div>').join('') +
+  return '<section class="strands" aria-label="Balance this week"><p class="kicker">Last 7 days</p>' +
+    T.STRAND_KEYS.map(k => '<div class="hbar"><span><b>' + esc(T.cap1(EN[k][0])) + '</b></span><span class="tr"><i class="s-' + k + '" style="--p:' + (wk[k] / max).toFixed(3) + '"></i></span><b>' + wk[k] + '′</b></div>').join('') +
     (tot >= 30 && wk[weak] / tot < 0.15 ? '<p class="small muted" style="margin:8px 0 0">Least this week: ' + esc(EN[weak][0]) + ', ' + wk[weak] + ' min.</p>' : '') + '</section>';
 }
 T.strandsHTML = strandsHTML;
@@ -131,7 +128,7 @@ T.blocked = kind => { const q = T.set().quiet || ''; return !!q && (q === 'both'
 function onboarding(main) {
   /* v4: no questions: 30 minutes, settings live in Settings */
   T.$('.page').dataset.cov = 'red'; T.state('docked', true);
-  main.innerHTML = T.cover('take<br>the floor', 'speak', 'onb') + '<div class="dock"><button class="go" id="start" type="button">start</button><div class="dock-sub"><button class="lnk" id="lvl0" type="button">check my level first</button></div></div>';
+  main.innerHTML = T.cover('take<br>the floor', 'speak', 'onb') + '<div class="dock"><button class="go" id="start" type="button">Start</button><div class="dock-sub"><button class="lnk" id="lvl0" type="button">Check my level first</button></div></div>';
   $('#lvl0', main).addEventListener('click', () => { T.saveSettings({ onboarded: true }); T.go('level'); });
   $('#start', main).addEventListener('click', () => { T.saveSettings({ onboarded: true }); T.rerender(); });
 }
@@ -140,17 +137,17 @@ function todayView(main) {
   if (!T.set().onboarded) return onboarding(main);
   const items = agenda(), done = items.filter(x => x.ok).length, cur = T.session && T.session.cur();
   const all = done === items.length, left = items.filter(x => !x.ok).reduce((a, x) => a + x.min, 0), total = items.reduce((a, x) => a + x.min, 0);
-  const label = cur || (done && !all) ? 'continue' : all ? 'once more' : 'start';
+  const label = cur || (done && !all) ? 'Continue' : all ? 'Once more' : 'Start';
   const st = T.streak(), U = T.unit();
   T.state('docked', true);
   main.innerHTML = '<section class="home' + (items.length > 6 ? ' long' : '') + (items.length > 7 ? ' longer' : '') + '">' + T.hero({ title: 'today' }) +
-    '<div class="home-meta">' + (U ? '<a class="un" href="#unit/' + U.id + '">unit ' + Number(T.unitNum(U)) + ', ' + esc(U.title) + '</a>' : '<span></span>') +
-    '<span class="mt tnum">' + (all ? 'plan done' : (done ? left + ' of ' + total : total) + ' min') + (st > 0 ? '<span class="sep" aria-hidden="true">·</span><b class="tnum" role="img" aria-label="' + st + ' ' + (st === 1 ? 'day' : 'days') + ' in a row">' + st + '</b>' : '') + '</span></div>' +
+    '<div class="home-meta">' + (U ? '<a class="un" href="#unit/' + U.id + '">Unit ' + Number(T.unitNum(U)) + ', ' + esc(T.label(U.title)) + '</a>' : '<span></span>') +
+    '<span class="mt tnum">' + (all ? 'Plan done' : (done ? left + ' of ' + total : total) + ' min') + (st > 0 ? '<span class="sep" aria-hidden="true">·</span><b class="tnum">' + st + (st === 1 ? ' day' : ' days') + '</b>' : '') + '</span></div>' +
     '<div class="planbar" role="img" aria-label="' + done + ' of ' + items.length + ' done"><span class="pb-t" aria-hidden="true"><i id="pbi" style="transform:scaleX(0)"></i></span><b class="tnum" aria-hidden="true">' + done + '/' + items.length + '</b></div>' +
-    '<ol class="agenda" id="ag">' + items.map((x, i) => '<li class="it' + (x.ok ? ' ok' : '') + (cur && cur.keys[cur.i] === x.t ? ' now' : '') + '" data-c="' + (x.col || '') + '"><button type="button" data-i="' + i + '"><span class="n tnum">' + (i + 1) + '</span><span class="tx">' + esc(x.t) + (x.suf ? ' <span class="suf">' + esc(x.suf) + '</span>' : '') + (x.ielts ? IELTS : '') + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><span class="mn"' + (x.ok ? ' aria-label="done"' : '') + '>' + (x.ok ? '✓' : x.min + ' min') + '</span></button></li>').join('') + '</ol>' +
+    '<ol class="agenda" id="ag">' + items.map((x, i) => '<li class="it' + (x.ok ? ' ok' : '') + (cur && cur.keys[cur.i] === x.t ? ' now' : '') + '" data-c="' + (x.col || '') + '"><button type="button" data-i="' + i + '"><span class="n tnum">' + (i + 1) + '</span><span class="tx">' + esc(T.label(x.t)) + (x.suf ? ' <span class="suf">' + esc(x.suf) + '</span>' : '') + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><span class="mn"' + (x.ok ? ' aria-label="Done"' : '') + '>' + (x.ok ? '✓' : x.min + ' min') + '</span></button></li>').join('') + '</ol>' +
     '<div id="defq"></div><div id="notes"></div></section>' +
     '<div class="dock"><button class="go" id="go" type="button">' + label + '</button>' +
-    '<div class="dock-sub"><button class="lnk" id="quick" type="button">quick · 10 min</button><button class="lnk qt" id="quiet" type="button" aria-pressed="' + !!T.set().quiet + '"><i aria-hidden="true"></i>quiet</button></div></div>';
+    '<div class="dock-sub"><button class="lnk" id="quick" type="button">Quick · 10 min</button><button class="lnk qt" id="quiet" type="button" aria-pressed="' + !!T.set().quiet + '"><i aria-hidden="true"></i>No speaking today</button></div></div>';
   /* v4.2: a thin ink bar above the plan fills with done / total (scaleX, one frame after paint so it grows) */
   const pbi = $('#pbi', main);
   if (pbi) requestAnimationFrame(() => requestAnimationFrame(() => { if (pbi.isConnected) pbi.style.transform = 'scaleX(' + (items.length ? done / items.length : 0) + ')'; }));
@@ -162,7 +159,7 @@ function todayView(main) {
   /* deferred tasks: one compact line */
   const defq = $('#defq', main), D = T.deferred(), okD = D.filter(d => !T.blocked(d.kind));
   if (D.length) {
-    defq.innerHTML = '<div class="defline"><span>skipped: <b class="tnum">' + D.length + '</b></span>' + (okD.length ? '<button type="button" class="btn sm" id="defgo">do it</button>' : '') + '<a class="btn sm ghost" href="#skipped">list</a></div>';
+    defq.innerHTML = '<div class="defline"><span>Skipped: <b class="tnum">' + D.length + '</b></span>' + (okD.length ? '<button type="button" class="btn sm" id="defgo">Do it</button>' : '') + '<a class="btn sm ghost" href="#skipped">List</a></div>';
     const g = $('#defgo', defq); if (g) g.addEventListener('click', () => T.openDeferred(okD[0]));
   }
   /* only what needs action: AI errors and sync problems */
@@ -185,7 +182,7 @@ if (T.speakTask && !T.speakTask.wrapped) {
 }
 
 /* ================= settings ================= */
-const GOAL = [['uni', 'study'], ['ielts', 'ielts'], ['general', 'general']], ACCENT = [['en-GB', 'british'], ['en-US', 'american']];
+const GOAL = [['uni', 'Study'], ['ielts', 'IELTS'], ['general', 'General']], ACCENT = [['en-GB', 'British'], ['en-US', 'American']];
 const name = (list, v) => (list.find(x => x[0] === v) || list[0])[1];
 /* what is set now, in a word: next to the name of a group */
 const NOTE = { practice: s => T.planMinutes(s.minutes) + ' min a day', voice: s => (T.cap.tts ? '' : name(ACCENT, s.accent) + ', ') + s.rate + '×' };
@@ -195,21 +192,21 @@ function prefsView(main) {
   main.innerHTML = '<div id="pv">' + T.hero({ title: 'settings' }) + '<div class="uparts">' +
     T.fold('practice', NOTE.practice(s),
       row('minutes a day', '', seg('minutes', [[15, '15'], [30, '30'], [45, '45']], T.planMinutes(s.minutes))) +
-      row('skip for now', '', seg('quiet', [['', 'nothing'], ['listen', 'listening'], ['speak', 'speaking'], ['both', 'both']], s.quiet || '')) +
+      row('not today', '', seg('quiet', [['', 'Nothing'], ['listen', 'Listening'], ['speak', 'Speaking'], ['both', 'Both']], s.quiet || '')) +
       row('goal', '', seg('goal', GOAL, s.goal)) +
-      row('topics', '', seg('focus', [['pol', 'politics'], ['mix', 'mixed'], ['gen', 'daily life']], s.focus)) +
+      row('topics', '', seg('focus', [['pol', 'Politics'], ['mix', 'Mixed'], ['gen', 'Daily life']], s.focus)) +
       row('new cards a day', '', seg('newPerDay', [[4, '4'], [8, '8'], [12, '12'], [16, '16']], s.newPerDay)) +
-      row('explanations', '', seg('expl', [['ru', 'in russian'], ['en', 'in english']], s.expl || 'ru'))) +
+      row('explanations', '', seg('expl', [['ru', 'In Russian'], ['en', 'In English']], s.expl || 'ru'))) +
     T.fold('voice', NOTE.voice(s),
-      (T.cap.tts ? row('voice', '', seg('voice', [['', 'auto'], ['buttery', 'buttery'], ['airy', 'airy'], ['glassy', 'glassy'], ['rounded', 'rounded']], s.voice)) : row('accent', '', seg('accent', ACCENT, s.accent))) +
+      (T.cap.tts ? row('voice', '', seg('voice', [['', 'Auto'], ['buttery', 'Buttery'], ['airy', 'Airy'], ['glassy', 'Glassy'], ['rounded', 'Rounded']], s.voice)) : row('accent', '', seg('accent', ACCENT, s.accent))) +
       row('speed', '', seg('rate', [[0.8, '0.8×'], [0.9, '0.9×'], [0.95, '0.95×'], [1, '1×'], [1.1, '1.1×']], s.rate)) +
       row('say the answers aloud', '', sw('autoSpeak', s.autoSpeak, 'say the answers aloud')) +
       row('vibration on taps', '', sw('haptics', s.haptics !== false, 'vibration on taps')) +
-      '<button class="btn ghost full" type="button" id="test">' + T.icon.play + ' test the voice</button>') +
+      '<button class="btn ghost full" type="button" id="test">' + T.icon.play + ' Test the voice</button>') +
     (own && T.sttPrefs ? T.fold('speech recognition', '', '<div id="stt"></div>') : '') +
-    '<a class="part" href="#ai"><span class="uh"><b class="disp">' + (own ? 'ai' : 'claude') + '</b><small>' + (ai ? 'connected' : 'not connected') + '</small></span></a>' +
-    T.fold('install the app', P.standalone ? 'installed' : '', '<div id="inst"></div>') +
-    T.fold('my progress', '', '<div id="sync"></div><div class="row links"><button class="lnk" type="button" id="exp">copy as text</button><button class="lnk" type="button" id="imp">restore from text</button></div><div class="row links"><button class="lnk" type="button" id="rst">delete everything</button></div>') +
+    '<a class="part" href="#ai"><span class="uh"><b class="disp">' + (own ? 'AI' : 'Claude') + '</b><small>' + (ai ? 'Connected' : 'Not connected') + '</small></span></a>' +
+    T.fold('install the app', P.standalone ? 'Installed' : '', '<div id="inst"></div>') +
+    T.fold('my progress', '', '<div id="sync"></div><div class="row links"><button class="lnk" type="button" id="exp">Copy as text</button><button class="lnk" type="button" id="imp">Restore from text</button></div><div class="row links"><button class="lnk red" type="button" id="rst">Delete everything</button></div>') +
     T.fold('how it works', '', methodHTML()) + '</div></div>';
 
   $('#pv', main).addEventListener('click', e => {
@@ -218,7 +215,7 @@ function prefsView(main) {
       const k = b.parentNode.dataset.key, num = ['minutes', 'newPerDay', 'aiLimit', 'rate'].indexOf(k) >= 0;
       T.saveSettings(k === 'expl' ? { expl: b.dataset.v, explain: b.dataset.v } : { [k]: num ? +b.dataset.v : b.dataset.v });
       T.$$('button', b.parentNode).forEach(x => x.setAttribute('aria-pressed', x === b));
-      const part = b.closest('.part'), f = NOTE[$('.uh b', part).textContent]; if (f) $('.uh small', part).textContent = f(T.set());
+      const part = b.closest('.part'), f = NOTE[$('.uh b', part).textContent.toLowerCase()]; if (f) $('.uh small', part).textContent = f(T.set());
       return;
     }
     const w = e.target.closest('[data-sw]');
@@ -226,13 +223,13 @@ function prefsView(main) {
     if (e.target.closest('#test')) { T.speak('Good afternoon. Today we will discuss the balance of power in Europe after 1815.'); return; }
     if (e.target.closest('#exp')) { T.copyText(T.exportData()); return; }
     if (e.target.closest('#imp')) {
-      T.modal('<h2 class="disp">restore</h2><p>Вставь сохранённый текст. Он заменит прогресс на этом устройстве.</p><textarea class="big" id="ij" aria-label="Backup"></textarea><div class="row end"><button class="btn ghost" data-close type="button">cancel</button><button class="btn" id="ido" type="button">restore</button></div>', (box, close) => {
+      T.modal('<h2 class="disp">Restore</h2><p>Вставь сохранённый текст. Он заменит прогресс на этом устройстве.</p><textarea class="big" id="ij" aria-label="Backup"></textarea><div class="row end"><button class="btn ghost" data-close type="button">Cancel</button><button class="btn" id="ido" type="button">Restore</button></div>', (box, close) => {
         $('#ido', box).addEventListener('click', () => { try { T.importData($('#ij', box).value.trim()); close(); T.applyTheme(); T.toast('Progress restored'); T.rerender(); } catch (err) { T.toast('Это не похоже на копию Take the Floor.'); } });
       });
       return;
     }
     if (e.target.closest('#rst')) {
-      T.modal('<h2 class="disp">delete everything?</h2><p>Карточки, история, статистика и настройки удалятся на всех устройствах. Вернуть их нельзя, поэтому сначала сохрани файл.</p><div class="row end"><button class="btn ghost" data-close type="button">cancel</button><button class="btn" id="rdo" type="button">delete</button></div>', (box, close) => {
+      T.modal('<h2 class="disp">Delete everything?</h2><p>Карточки, история, статистика и настройки удалятся на всех устройствах. Вернуть их нельзя, поэтому сначала сохрани файл.</p><div class="row end"><button class="btn ghost" data-close type="button">Cancel</button><button class="btn danger" id="rdo" type="button">Delete</button></div>', (box, close) => {
         $('#rdo', box).addEventListener('click', () => {
           T.resetAll();
           try { localStorage.removeItem('take-the-floor.tutor'); } catch (err) { /* none */ }
@@ -254,7 +251,7 @@ function prefsView(main) {
       if (!inst.isConnected) return;
       if (P.standalone) inst.innerHTML = '<p>Приложение установлено. Оно работает без интернета и обновляется само.</p>' + other();
       else if (!P.web) inst.innerHTML = '<p>Это локальная копия. Чтобы установить приложение, открой опубликованный адрес Take the Floor.</p>';
-      else if (P.canPrompt) { inst.innerHTML = '<p>Своё окно и значок, работает без интернета.</p><button class="btn full" type="button" id="pins">install</button>' + other(); $('#pins', inst).addEventListener('click', () => { P.prompt().then(drawPwa); }); }
+      else if (P.canPrompt) { inst.innerHTML = '<p>Своё окно и значок, работает без интернета.</p><button class="btn full" type="button" id="pins">Install</button>' + other(); $('#pins', inst).addEventListener('click', () => { P.prompt().then(drawPwa); }); }
       else inst.innerHTML = '<p>' + P.howTo() + '</p>' + other();
     };
     drawPwa(); T.viewOn('pwa', drawPwa);
@@ -265,10 +262,10 @@ function prefsView(main) {
     try { state = d && d.install && d.install.state ? await d.install.state() : null; } catch (err) { state = null; }
     if (!inst.isConnected) return;
     if (state === 'available') {
-      inst.innerHTML = '<p>Своё окно и значок на панели задач.</p><button class="btn full" type="button" id="ins">install on this computer</button>';
+      inst.innerHTML = '<p>Своё окно и значок на панели задач.</p><button class="btn full" type="button" id="ins">Install on this computer</button>';
       $('#ins', inst).addEventListener('click', () => { try { Promise.resolve(d.install.request()).then(drawInst, () => drawInst()); } catch (err) { drawInst(); } });
     } else if (state === 'installed') {
-      inst.innerHTML = '<p>Приложение установлено на этом компьютере.</p>' + (d.install.open ? '<button class="btn full" type="button" id="opn">open the app</button>' : '');
+      inst.innerHTML = '<p>Приложение установлено на этом компьютере.</p>' + (d.install.open ? '<button class="btn full" type="button" id="opn">Open the app</button>' : '');
       const o = $('#opn', inst); if (o) o.addEventListener('click', () => { try { d.install.open(); } catch (err) { /* none */ } });
     } else inst.innerHTML = '<p>На Windows открой эту страницу в приложении Claude: здесь появится кнопка установки. На iPhone открой её в приложении Claude: прогресс общий.</p>';
   };
@@ -279,16 +276,16 @@ function prefsView(main) {
   const drawSync = () => {
     if (own) {
       sy.innerHTML = '<p>Чтобы продолжить на другом устройстве, сохрани файл здесь, отправь его себе и добавь там.</p>' +
-        '<div class="row pair"><button class="btn" type="button" id="fsave">save a file</button><button class="btn ghost" type="button" id="fmerge">add a file</button></div>';
-      $('#fsave', sy).addEventListener('click', () => { T.saveProgressFile().then(ok => { if (ok) T.toast('the file is ready'); }); });
+        '<div class="row pair"><button class="btn" type="button" id="fsave">Save a file</button><button class="btn ghost" type="button" id="fmerge">Add a file</button></div>';
+      $('#fsave', sy).addEventListener('click', () => { T.saveProgressFile().then(ok => { if (ok) T.toast('The file is ready'); }); });
       $('#fmerge', sy).addEventListener('click', () => T.pickProgressFile(txt => {
-        try { const n = T.mergeData(txt); T.applyTheme(); T.toast('added: ' + n); T.rerender(); } catch (err) { T.toast('Это не файл прогресса Take the Floor.'); }
+        try { const n = T.mergeData(txt); T.applyTheme(); T.toast('Added: ' + n); T.rerender(); } catch (err) { T.toast('Это не файл прогресса Take the Floor.'); }
       }));
       return;
     }
     const st = T.sync.state;
     sy.innerHTML = '<p style="margin:0 0 10px">' + (st === 'on' ? 'Прогресс хранится в твоём аккаунте Claude, он общий для компьютера и iPhone.' : st === 'connecting' ? 'Подключаюсь к хранилищу Claude…' : esc(T.sync.note || 'Прогресс хранится только на этом устройстве. Общим он становится, когда приложение открыто в Claude.')) + '</p>' +
-      (st === 'on' ? '<button class="btn ghost sm" type="button" id="syn">sync now</button>' : '');
+      (st === 'on' ? '<button class="btn ghost sm" type="button" id="syn">Sync now</button>' : '');
     const b = $('#syn', sy); if (b) b.addEventListener('click', () => { T.sync.refresh().then(() => T.toast('Done')); });
   };
   drawSync(); T.viewOn('sync', drawSync);

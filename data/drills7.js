@@ -4,7 +4,7 @@
 window.TTF = window.TTF || {};
 TTF.drills = TTF.drills || [];
 TTF.drills.push(
-{id:"g11d1", title:"Nationalities", ru:"a Dane / the Danes, the Swiss, the Dutch, a Briton / the British", color:"red", topics:["g11nat"], ins:"Вставьте нужное слово", items:[
+{id:"g11d1", title:"Nationalities", ru:"a Dane / the Danes, the Swiss, the Dutch, a Briton / the British", color:"red", topics:["g11nat"], ins:"Вставь нужное слово", items:[
 ["gap","Denmark → Danish → a ___ (человек)","Dane","a Dane."],
 ["gap","Sweden → Swedish → a ___ (человек)","Swede","a Swede."],
 ["gap","Finland → Finnish → a ___ (человек)","Finn","a Finn."],
@@ -23,10 +23,10 @@ TTF.drills.push(
 ["mc","Which is correct?","The Swedes speak Swedish.|The Swedes speak Swede.|The Swedes speak Sweden.",0,"язык — Swedish."],
 ["mc","Which is correct?","Two Japanese joined us.|Two Japaneses joined us.|Two Japans joined us.",0,"-ese не принимает -s."],
 ["mc","The ___ have a long maritime history.","Portuguese|Portugueses|Portugals",0,"the Portuguese."],
-["tx","He is a Dutch.","He is Dutch.|He is a Dutchman.|He is a Dutch man.|He is a Dutch person.","Dutch — прилагательное; человек — a Dutchman.","Исправьте ошибку"]
+["tx","He is a Dutch.","He is Dutch.|He is a Dutchman.|He is a Dutch man.|He is a Dutch person.","Dutch — прилагательное; человек — a Dutchman.","Исправь ошибку"]
 ]},
 
-{id:"g11d2", title:"Word formation for politics", ru:"-ism / -ist, -ise / -isation, -ity, -ment, -ance / -ence", color:"blue", topics:["g11wf"], ins:"Образуйте нужное слово", items:[
+{id:"g11d2", title:"Word formation for politics", ru:"-ism / -ist, -ise / -isation, -ity, -ment, -ance / -ence", color:"blue", topics:["g11wf"], ins:"Образуй нужное слово", items:[
 ["gap","socialism → a ___ (человек)","socialist","-ism → -ist."],
 ["gap","nationalism → a ___ (человек)","nationalist","-ist."],
 ["gap","terrorism → a ___ (человек)","terrorist","-ist."],
@@ -48,7 +48,7 @@ TTF.drills.push(
 ["mc","Where is the stress in 'democratic'?","democRATic|DEmocratic|deMOcratic",0,"перед -ic: democRATic."]
 ]},
 
-{id:"g11d3", title:"Negative prefixes", ru:"un-, in- / im- / il- / ir-, dis-, non-", color:"yellow", topics:["g11neg"], ins:"Вставьте приставку или слово", items:[
+{id:"g11d3", title:"Negative prefixes", ru:"un-, in- / im- / il- / ir-, dis-, non-", color:"yellow", topics:["g11neg"], ins:"Вставь приставку или слово", items:[
 ["gap","___legal decision (незаконное)","il","il- перед l."],
 ["gap","___regular trains (нерегулярные)","ir","ir- перед r."],
 ["gap","___possible (невозможно)","im","im- перед p."],
@@ -70,7 +70,7 @@ TTF.drills.push(
 ["mc","Many young people are ___. (вне политики)","apolitical|dispolitical|inpolitical",0,"apolitical."]
 ]},
 
-{id:"g11d4", title:"Headlinese", ru:"как читать газетные заголовки", color:"red", topics:["g11head"], ins:"Прочитайте заголовок и выберите смысл", items:[
+{id:"g11d4", title:"Headlinese", ru:"как читать газетные заголовки", color:"red", topics:["g11head"], ins:"Прочитай заголовок и выбери смысл", items:[
 ["mc","'PM to visit Beijing' means the PM ___.","will visit Beijing|visited Beijing|has visited Beijing",0,"to + глагол — будущее."],
 ["mc","'Prices rise again' means prices ___.","have risen|will rise|used to rise",0,"Present Simple в заголовке — недавнее событие."],
 ["mc","'Five rescued from boat' means five people ___.","have been rescued|have rescued a boat|will be rescued",0,"rescued — спасены, без be."],
@@ -85,14 +85,14 @@ TTF.drills.push(
 ["gap","'Government to ___ tax' (отменить; короткое слово из заголовков)","axe|scrap","axe, scrap."],
 ["gap","'Minister to ___' (уйти в отставку; короткое слово)","quit|resign","quit, resign."],
 ["gap","'MPs back ___ into lobbying' (расследование; короткое слово)","probe|inquiry","probe, inquiry."],
-["tx","Headline: Mayor apologises for delays","The mayor has apologised for the delays.|The mayor has apologized for the delays.|The mayor has apologised for delays.|The mayor has apologized for delays.|The mayor apologised for the delays.|The mayor apologized for the delays.|A mayor has apologised for the delays.|A mayor has apologized for the delays.","Артикли и время возвращаем.","Напишите заголовок полным предложением"],
-["tx","Headline: President to visit India","The president will visit India.|The president is to visit India.|The president is going to visit India.|The president is visiting India.","to + глагол — will.","Напишите заголовок полным предложением"],
-["tx","Headline: Three injured in train crash","Three people have been injured in a train crash.|Three people were injured in a train crash.|Three people have been injured in the train crash.|Three people were injured in the train crash.","Страдательный залог без be.","Напишите заголовок полным предложением"],
-["tx","Headline: Prices rising, wages flat","Prices are rising, and wages are flat.|Prices are rising and wages are flat.|Prices are rising but wages are flat.|Prices are rising, but wages are flat.|Prices are rising while wages are flat.|Prices are rising, while wages are flat.","-ing → are + -ing.","Напишите заголовок полным предложением"],
-["tx","Headline: Law passed despite protests","The law has been passed despite protests.|The law was passed despite protests.|The law has been passed despite the protests.|The law was passed despite the protests.","Причастие без be.","Напишите заголовок полным предложением"]
+["tx","Headline: Mayor apologises for delays","The mayor has apologised for the delays.|The mayor has apologized for the delays.|The mayor has apologised for delays.|The mayor has apologized for delays.|The mayor apologised for the delays.|The mayor apologized for the delays.|A mayor has apologised for the delays.|A mayor has apologized for the delays.","Артикли и время возвращаем.","Напиши заголовок полным предложением"],
+["tx","Headline: President to visit India","The president will visit India.|The president is to visit India.|The president is going to visit India.|The president is visiting India.","to + глагол — will.","Напиши заголовок полным предложением"],
+["tx","Headline: Three injured in train crash","Three people have been injured in a train crash.|Three people were injured in a train crash.|Three people have been injured in the train crash.|Three people were injured in the train crash.","Страдательный залог без be.","Напиши заголовок полным предложением"],
+["tx","Headline: Prices rising, wages flat","Prices are rising, and wages are flat.|Prices are rising and wages are flat.|Prices are rising but wages are flat.|Prices are rising, but wages are flat.|Prices are rising while wages are flat.|Prices are rising, while wages are flat.","-ing → are + -ing.","Напиши заголовок полным предложением"],
+["tx","Headline: Law passed despite protests","The law has been passed despite protests.|The law was passed despite protests.|The law has been passed despite the protests.|The law was passed despite the protests.","Причастие без be.","Напиши заголовок полным предложением"]
 ]},
 
-{id:"g11d5", title:"Collocations of political verbs", ru:"impose sanctions, adopt a resolution, hold an election, ratify a treaty, break off talks", color:"blue", topics:["g11col"], ins:"Вставьте нужный глагол", items:[
+{id:"g11d5", title:"Collocations of political verbs", ru:"impose sanctions, adopt a resolution, hold an election, ratify a treaty, break off talks", color:"blue", topics:["g11col"], ins:"Вставь нужный глагол", items:[
 ["gap","Both countries agreed to ___ the sanctions. (снять)","lift|remove","lift sanctions; наложить — impose sanctions."],
 ["gap","The US agreed to ___ sanctions on oil. (снять)","lift","lift sanctions."],
 ["gap","Sanctions were ___ after the deal. (смягчены)","eased","ease sanctions."],
@@ -115,7 +115,7 @@ TTF.drills.push(
 ["mc","Talks ___ after the leaders met in Vienna.","resumed|returned|recovered",0,"resume talks."]
 ]},
 
-{id:"g11d6", title:"Phrasal verbs with look", ru:"look into, look up to, look forward to, look back on", color:"yellow", topics:["g11look"], ins:"Вставьте частицу или выберите глагол", items:[
+{id:"g11d6", title:"Phrasal verbs with look", ru:"look into, look up to, look forward to, look back on", color:"yellow", topics:["g11look"], ins:"Вставь частицу или выбери глагол", items:[
 ["gap","The committee will look ___ the allegations. (изучит)","into","look into."],
 ["gap","A commission will look ___ the causes of the crash. (изучит)","into","look into."],
 ["gap","Students look ___ to their professor. (уважают)","up","look up to."],

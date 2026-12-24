@@ -13,7 +13,7 @@ T.finger = () => matchMedia('(pointer:coarse)').matches;
 
 /* ---------- springs ---------- */
 /* [response in seconds, damping]: damping 1 lands softly, less than 1 goes a little past the end first */
-const SPRING = { page: [.46, 1], snap: [.28, 1], live: [.52, .74], toss: [.38, .84] };
+const SPRING = { page: [.46, 1], snap: [.28, 1], live: [.52, .74], toss: [.38, .84], fly: [.3, .86] };
 const FRAME = 1 / 60, ready = new Map();
 /* v: the speed at the start, in distances per second; p[i] is the place after i frames, 0 = start, 1 = end */
 function bake(spring, v) {
@@ -109,7 +109,7 @@ function morph(old, now, wait) {
       if (!a || !a.width || !b.width || !a.height || !b.height) { el.style.transformOrigin = GROW[f][0]; list.push(play(el, p => ({ transform: GROW[f][1](p) }), 'page')); return; }
       const x = a.left - b.left, y = a.top - b.top, w = a.width / b.width, h = a.height / b.height;
       /* k: 1 at the old place, 0 at the new one */
-      const go = (n, x, y, w, h, k, keep) => { n.style.transformOrigin = '0 0'; list.push(play(n, p => ({ transform: 'translate(' + (x * k(p)).toFixed(2) + 'px,' + (y * k(p)).toFixed(2) + 'px) scale(' + (1 + (w - 1) * k(p)).toFixed(4) + ',' + (1 + (h - 1) * k(p)).toFixed(4) + ')' }), 'live', { keep })); };
+      const go = (n, x, y, w, h, k, keep) => { n.style.transformOrigin = '0 0'; list.push(play(n, p => ({ transform: 'translate(' + (x * k(p)).toFixed(2) + 'px,' + (y * k(p)).toFixed(2) + 'px) scale(' + (1 + (w - 1) * k(p)).toFixed(4) + ',' + (1 + (h - 1) * k(p)).toFixed(4) + ')' }), 'fly', { keep })); };
       go(el, x, y, w, h, p => 1 - p); go(was[i], -x, -y, 1 / w, 1 / h, p => p, true);
     });
   });
@@ -117,8 +117,8 @@ function morph(old, now, wait) {
     all('.ob', old).forEach(ob => list.push(play(ob, p => lift(ob, H * p, turnOf(ob) + 5 * p), [.3, 1], { keep: true })));
     list.push(play($('.plate', old), p => ({ transform: 'translateX(' + (-101 * p).toFixed(2) + '%)' }), [.24, 1], { keep: true }));
   }
-  all('.ob', now).forEach((ob, i) => list.push(play(ob, p => lift(ob, H * (1 - p), turnOf(ob) - 7 * (1 - p)), 'live', { delay: (old ? 40 : wait || 0) + i * 40 })));
-  list.push(play($('.plate', now), p => ({ transform: 'translateX(' + (-101 * (1 - p)).toFixed(2) + '%)' }), [.4, 1], { delay: old ? 60 : 0 }));
+  all('.ob', now).forEach((ob, i) => list.push(play(ob, p => lift(ob, H * (1 - p), turnOf(ob) - 7 * (1 - p)), 'fly', { delay: (old ? 20 : wait || 0) + i * 20 })));
+  list.push(play($('.plate', now), p => ({ transform: 'translateX(' + (-101 * (1 - p)).toFixed(2) + '%)' }), [.3, 1], { delay: old ? 30 : 0 }));
   return list;
 }
 
@@ -145,7 +145,8 @@ function rest(page) {
 /* the name and the menu button stand still while the pages move: each bar shows them only as far as its own page reaches (css), so the edge of the page just passes over them */
 const hold = (root, x) => all('.topbar>*,.stepbar>*', root).map(e => play(e, p => ({ transform: 'translateX(' + (-x(p)).toFixed(2) + 'px)' }), 'page'));
 
-T.turn = function (dir, draw) {
+T.turn = function (dir, redraw) {
+  const draw = () => { redraw(); T.dress(); };
   const page = T.$('.page'); if (T.unsaid) T.leave();
   if (!page || dir === 'none' || document.hidden || !page.animate) { clear(); return draw(); }
   if (T.calm()) dir = 'soft'; else if (wide.matches && dir !== 'soft') dir = 'fade';
@@ -228,7 +229,7 @@ T.swap = function (host, html, o) {
   o = o || {};
   const old = host.firstElementChild, a = old && old.getBoundingClientRect(), h = host.getBoundingClientRect(), anim = old && a.height && !o.still;
   const off = anim && !T.calm() ? twin(old) : null, scroll = old && brace();
-  host.style.minHeight = ''; host.innerHTML = html; settle();
+  host.style.minHeight = ''; host.innerHTML = html; T.place(host); settle();
   /* the page stays where it is, so from question to question only the sheets move; it goes back only as far as to the head of the new sheet */
   if (scroll) {
     const above = host.previousElementSibling, page = T.$('.page'), y = Math.max(0, Math.min(window.scrollY, Math.round((above && above.matches('.runhead') ? topOf(above) + 6 : topOf(host) - 8) - T.headH())));
@@ -250,6 +251,9 @@ T.swap = function (host, html, o) {
   ]);
   return now;
 };
+/* where the pile of sheets begins, for css: every sheet of an exercise ends at the same line above the bar, so the main key does not jump from task to task */
+T.place = host => { host = host || T.$('#main #stage'); if (host && host.id === 'stage') { const y = Math.round(topOf(host)); if (y > 0) host.style.setProperty('--at', y + 'px'); } };
+window.addEventListener('resize', () => T.place());
 /* how much of the screen the bars at the top take */
 T.headH = () => all('.page>.topbar,.page>.stepbar', document).reduce((n, e) => n + e.offsetHeight, 0);
 
@@ -335,7 +339,7 @@ T.see = function (el) {
   if (!el || !el.isConnected) return;
   /* the keyboard of a phone lies over the page: the window stays as tall as it was, only the seen part of it gets smaller */
   const top = el.getBoundingClientRect().top - where(el).at, /* where it will be, not where it glides from */
-    bar = T.$('.tabbar'), seen = window.visualViewport, foot = (typed() ? seen ? seen.offsetTop + seen.height : window.innerHeight : bar && bar.offsetHeight ? bar.offsetTop : window.innerHeight) - 16;
+    bar = T.$('.tabbar'), seen = window.visualViewport, foot = (typed() ? seen ? seen.offsetTop + seen.height : window.innerHeight : bar && bar.offsetHeight && !document.body.matches('.insess:not(.hascont)') ? bar.offsetTop : window.innerHeight) - 16;
   /* what comes first stays below the head of the page: the thing itself, or the field that is being typed in */
   const by = Math.min(top + el.offsetHeight - foot, (typed() ? Math.min(top, document.activeElement.getBoundingClientRect().top) : top) - T.headH() - 16);
   if (by <= 0) return;

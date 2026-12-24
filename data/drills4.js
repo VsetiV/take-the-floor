@@ -4,7 +4,7 @@
 window.TTF = window.TTF || {};
 TTF.drills = TTF.drills || [];
 TTF.drills.push(
-{id:"pcd", title:"Participles, reduced clauses, nouns", ru:"Причастные обороты, сокращённые определительные, номинализация", color:"blue", topics:["ptc","rrc","nom"], ins:"Вставьте нужную форму", items:[
+{id:"pcd", title:"Participles, reduced clauses, nouns", ru:"Причастные обороты, сокращённые определительные, номинализация", color:"blue", topics:["ptc","rrc","nom"], ins:"Вставь нужную форму", items:[
 ["gap","___ (finish) the report, she sent it to the editor.","Having finished","Закончила раньше, чем отправила: having + V3."],
 ["gap","___ (not/want) to argue, he changed the subject.","Not wanting","Отрицание: not + -ing."],
 ["gap","Before ___ (sign) the contract, read it carefully.","signing","После before — -ing."],
@@ -17,11 +17,11 @@ TTF.drills.push(
 ["mc","There has been a sharp rise ___ the number of refugees.","of|in|for",1,"a rise in."],
 ["gap","We need a solution ___ the housing crisis.","to","a solution to."],
 ["gap","The ___ (decide) to raise taxes was unpopular.","decision","decide — decision."],
-["tx","Because the government failed, there were protests.","The government's failure led to protests.|The failure of the government led to protests.|The failure of the government caused protests.|The government's failure caused protests.|The government's failure resulted in protests.","Глагол → существительное: failure.","Перепишите с существительным вместо глагола"],
-["tx","The minister refused to comment, and this surprised reporters.","The minister's refusal to comment surprised (the) reporters.","refuse → refusal.","Перепишите с существительным вместо глагола"],
+["tx","Because the government failed, there were protests.","The government's failure led to protests.|The failure of the government led to protests.|The failure of the government caused protests.|The government's failure caused protests.|The government's failure resulted in protests.","Глагол → существительное: failure.","Перепиши с существительным вместо глагола"],
+["tx","The minister refused to comment, and this surprised reporters.","The minister's refusal to comment surprised (the) reporters.","refuse → refusal.","Перепиши с существительным вместо глагола"],
 ["ord","Having lost the vote, the government resigned.","Причастный оборот: Having + V3, и дальше главное предложение."]
 ]},
-{id:"mfd", title:"Mandative, formal phrases, hedging", ru:"Сослагательное после требований, формальные обороты, смягчение", color:"red", topics:["mand","fprep","hedg"], ins:"Выберите или вставьте", items:[
+{id:"mfd", title:"Mandative, formal phrases, hedging", ru:"Сослагательное после требований, формальные обороты, смягчение", color:"red", topics:["mand","fprep","hedg"], ins:"Выбери или вставь", items:[
 ["gap","The union demanded that he ___ (resign).","resign|should resign","demand that + базовая форма."],
 ["gap","It is essential that she ___ (be) informed.","be","It is essential that + be."],
 ["gap","I suggest that we ___ (not/vote) today.","not vote|should not vote","Отрицание: not + V."],
@@ -38,7 +38,7 @@ TTF.drills.push(
 ["tx","All voters hate this policy.","Many voters seem to hate this policy.|Many voters seem to dislike this policy.|Many voters appear to dislike this policy.|Many voters appear to hate this policy.|Many voters tend to dislike this policy.|Many voters may well dislike this policy.|Most voters seem to dislike this policy.|Most voters seem to hate this policy.","Смягчаем обобщение.","Смягчите утверждение"],
 ["tx","The report proves that the law is wrong.","The report suggests (that) the law may be wrong.|The report suggests (that) the law is wrong.|The report suggests (that) the law might be wrong.|The report indicates (that) the law may be wrong.","prove → suggest, is → may be.","Смягчите утверждение"]
 ]},
-{id:"cld", title:"Cleft, emphasis, ellipsis", ru:"Выделение, эмфатическое do, замена и пропуск", color:"yellow", topics:["clft","emph","ell"], ins:"Вставьте пропущенное", items:[
+{id:"cld", title:"Cleft, emphasis, ellipsis", ru:"Выделение, эмфатическое do, замена и пропуск", color:"yellow", topics:["clft","emph","ell"], ins:"Вставь пропущенное", items:[
 ["gap","It was the budget ___ caused the crisis.","that|which","It was … that …"],
 ["gap","What we need ___ a clear plan.","is","What … is …"],
 ["gap","It was not ___ midnight that the results came in.","until","It was not until … that …"],
@@ -51,11 +51,11 @@ TTF.drills.push(
 ["gap","Will they sign? — I hope ___.","so","I hope so."],
 ["gap","Those who wish to go may do ___ now.","so","do so."],
 ["gap","I prefer the old plan to the new ___.","one","the new one."],
-["tx","We need a plan.","What we need is a plan.","Выделяем частью с what: What we need is a plan.","Выделите главное: What … is …"],
-["tx","The war ended in 1945, not 1944.","It was in 1945 that the war ended.|It was in 1945, not 1944, that the war ended.","It was … that …","Выделите год: It was … that …"],
+["tx","We need a plan.","What we need is a plan.","Выделяем частью с what: What we need is a plan.","Выдели главное: What … is …"],
+["tx","The war ended in 1945, not 1944.","It was in 1945 that the war ended.|It was in 1945, not 1944, that the war ended.","It was … that …","Выдели год: It was … that …"],
 ["ord","What he did was ask for help.","What he did was + глагол."]
 ]},
-{id:"rfd", title:"Referencing, -ever words, politeness", ru:"Ссылки, whatever / however, вежливые просьбы", color:"red", topics:["refr","wev","pol"], ins:"Вставьте или выберите", items:[
+{id:"rfd", title:"Referencing, -ever words, politeness", ru:"Ссылки, whatever / however, вежливые просьбы", color:"red", topics:["refr","wev","pol"], ins:"Вставь или выбери", items:[
 ["gap","The economy of China is larger than ___ of Japan.","that","that of — вместо повтора существительного."],
 ["gap","Our laws are stricter than ___ of our neighbours.","those","laws — мн. число: those of."],
 ["mc","___ measures are unlikely to work.","Such|Such a|Such an",0,"Такие меры: such + мн. число."],
@@ -68,15 +68,15 @@ TTF.drills.push(
 ["gap","I was wondering ___ you could help me.","if","I was wondering if…"],
 ["gap","I'd be ___ if you could reply soon.","grateful","I'd be grateful if…"],
 ["mc","I'm afraid I ___ come on Friday.","didn't can|can't|am not can",1,"I'm afraid I can't."],
-["tx","Give me the file.","Could you give me the file(, please)?|Could I have the file(, please)?|Would you give me the file(, please)?|Could you pass me the file(, please)?|Would you mind giving me the file?|Could you send me the file(, please)?","Просьба — вопрос с could / would.","Сделайте просьбу вежливой"],
-["tx","I want that you help me.","I'd like you to help me.|I would like you to help me.|Could you help me(, please)?|I want you to help me.|Would you help me(, please)?","want somebody to do; вежливее — Could you / I'd like.","Исправьте ошибку и сделайте просьбу вежливой"],
+["tx","Give me the file.","Could you give me the file(, please)?|Could I have the file(, please)?|Would you give me the file(, please)?|Could you pass me the file(, please)?|Would you mind giving me the file?|Could you send me the file(, please)?","Просьба — вопрос с could / would.","Сделай просьбу вежливой"],
+["tx","I want that you help me.","I'd like you to help me.|I would like you to help me.|Could you help me(, please)?|I want you to help me.|Would you help me(, please)?","want somebody to do; вежливее — Could you / I'd like.","Исправь ошибку и сделай просьбу вежливой"],
 ["ord","Could I just add one point?","Вежливое вмешательство: Could I just add…?"]
 ]},
-{id:"cid", title:"Conditional inversion and conjunctions", ru:"Had we known…, Should you need…, provided that, unless, in case", color:"blue", topics:["cinv","cnd2"], ins:"Вставьте нужное слово или форму", items:[
+{id:"cid", title:"Conditional inversion and conjunctions", ru:"Had we known…, Should you need…, provided that, unless, in case", color:"blue", topics:["cinv","cnd2"], ins:"Вставь нужное слово или форму", items:[
 ["gap","___ we known the facts, we would have acted differently.","Had","Had we known = If we had known."],
 ["gap","___ it not for his help, I would have failed.","Were","Were it not for…"],
 ["gap","___ you need help, please call the office.","Should","Should you need…"],
-["mc","If I would have known, I would have come. Исправьте: ___.","If I had known|If I knew|If I will know",0,"После if — Past Perfect, would только в главной части."],
+["mc","If I would have known, I would have come. Исправь: ___.","If I had known|If I knew|If I will know",0,"После if — Past Perfect, would только в главной части."],
 ["gap","Had she not ___ (call), we would have missed it.","called","Had she not called…"],
 ["mc","___ the talks fail, sanctions will follow.","Should|Would|Will",0,"Should + подлежащее = «вдруг»."],
 ["gap","We'll sign ___ that the text is changed.","provided|providing","provided (providing) that."],
@@ -85,11 +85,11 @@ TTF.drills.push(
 ["gap","Sign now. ___ , the offer will expire.","Otherwise","Otherwise — иначе."],
 ["mc","If the minister ___ to resign, the party would split.","was|were|is",1,"If + were to."],
 ["gap","But ___ the loan, the firm would have closed.","for","but for + сущ."],
-["tx","If the talks fail, we will leave.","Should the talks fail, we will leave.","Инверсия: Should + подлежащее.","Перепишите без if: инверсия"],
-["tx","If we hadn't had your support, we would have lost.","Had we not had your support, we would have lost.|Had it not been for your support, we would have lost.","Had we not …","Перепишите без if: инверсия"],
+["tx","If the talks fail, we will leave.","Should the talks fail, we will leave.","Инверсия: Should + подлежащее.","Перепиши без if: инверсия"],
+["tx","If we hadn't had your support, we would have lost.","Had we not had your support, we would have lost.|Had it not been for your support, we would have lost.","Had we not …","Перепиши без if: инверсия"],
 ["ord","Were it not for the aid, we would fail.","Were it not for + сущ.; в главной — would."]
 ]},
-{id:"afd", title:"As if, it's time, future in the past", ru:"Нереальное сейчас, would rather, was going to, was about to", color:"yellow", topics:["asif","fitp"], ins:"Выберите или вставьте форму", items:[
+{id:"afd", title:"As if, it's time, future in the past", ru:"Нереальное сейчас, would rather, was going to, was about to", color:"yellow", topics:["asif","fitp"], ins:"Выбери или вставь форму", items:[
 ["gap","It's time he ___ (stop) blaming others.","stopped","It's time + Past."],
 ["mc","I'd rather you ___ the truth.","tell|told|to tell",1,"would rather + Past."],
 ["gap","He talks as if he ___ (know) everything.","knew","as if + Past: нереально."],
@@ -101,11 +101,11 @@ TTF.drills.push(
 ["mc","She knew the press ___ ask about it.","will|would|is",1,"Из прошлого: would."],
 ["gap","We were just about ___ (sign) when he arrived.","to sign","about to + V."],
 ["mc","He looks as if he ___ ill — see how pale he is.","be|is|would be",1,"Похоже на правду: as if + Present."],
-["tx","He promised: I will call tomorrow.","He promised (that) he would call the next day.|He promised (that) he would call the following day.|He promised (that) he would call tomorrow.|He promised to call the next day.|He promised to call tomorrow.","Будущее в прошедшем — would.","Передайте в косвенной речи"],
-["tx","I regret that you did not tell me earlier.","I'd rather you had told me earlier.|I would rather you had told me earlier.|I'd rather you'd told me earlier.","would rather + Past Perfect: о прошлом.","Начните с I'd rather"],
+["tx","He promised: I will call tomorrow.","He promised (that) he would call the next day.|He promised (that) he would call the following day.|He promised (that) he would call tomorrow.|He promised to call the next day.|He promised to call tomorrow.","Будущее в прошедшем — would.","Передай в косвенной речи"],
+["tx","I regret that you did not tell me earlier.","I'd rather you had told me earlier.|I would rather you had told me earlier.|I'd rather you'd told me earlier.","would rather + Past Perfect: о прошлом.","Начни с I'd rather"],
 ["ord","It's time we made a decision.","It's time + подлежащее + Past."]
 ]},
-{id:"bdd", title:"Be set to, have yet to, collocations", ru:"Новостные формулы и устойчивые сочетания", color:"red", topics:["bset","dlx"], ins:"Выберите или вставьте", items:[
+{id:"bdd", title:"Be set to, have yet to, collocations", ru:"Новостные формулы и устойчивые сочетания", color:"red", topics:["bset","dlx"], ins:"Выбери или вставь", items:[
 ["gap","The minister is ___ to arrive on Monday.","due|set|expected|scheduled","due to — по расписанию (подходят и set, expected, scheduled)."],
 ["mc","The party is ___ to win the election.","poised|yet|through",0,"poised to — вот-вот."],
 ["gap","The government has ___ to respond.","yet","has yet to respond."],
@@ -118,8 +118,8 @@ TTF.drills.push(
 ["gap","The UN plays an important ___ in peacekeeping.","role|part","play a role."],
 ["gap","We must ___ (make) a decision by Friday.","make|take","make a decision."],
 ["mc","Western states put ___ on the regime.","pressure|force|power",0,"put pressure on."],
-["tx","The ministry has not published the figures yet.","The ministry has yet to publish the figures.","has yet to + V.","Перепишите с has yet to"],
-["tx","Many states have not ratified the treaty yet.","Many states have yet to ratify the treaty.|Many countries have yet to ratify the treaty.","have yet to + V.","Перепишите с have yet to"],
+["tx","The ministry has not published the figures yet.","The ministry has yet to publish the figures.","has yet to + V.","Перепиши с has yet to"],
+["tx","Many states have not ratified the treaty yet.","Many states have yet to ratify the treaty.|Many countries have yet to ratify the treaty.","have yet to + V.","Перепиши с have yet to"],
 ["ord","The decision gave rise to protests.","give rise to — порождать, вызывать."]
 ]}
 );

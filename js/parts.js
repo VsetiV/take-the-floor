@@ -9,12 +9,13 @@ const T = window.TTF, esc = T.esc, $ = T.$;
    Without a title (it is on the poster already) «finish» comes with the first answer, or at once with now.
    Returns the place for the sheets, at(text, part) for the count and the line, and begun(yes) for the first answer */
 T.run = function (main, title, finish, now, label) {
-  main.innerHTML = (title ? '<h1 class="kicker">' + esc(title) + '</h1>' : '') + '<div class="runhead"><div class="prog"><i id="pg"></i></div><span id="cnt" class="tnum"></span><button class="lnk" id="quit" type="button"' + (!title && !now ? ' hidden' : '') + '>' + (label || 'finish') + '</button></div><div id="stage"></div>';
+  const here = (T.navItems.find(n => n[0] === location.hash.slice(1).split('/')[0]) || [])[1]; /* the name of the section is in the header (in a session, in its bar) and is not written twice */
+  main.innerHTML = (title ? '<h1 class="' + (here && here.toLowerCase() === String(title).toLowerCase() ? 'vh' : 'kicker') + '">' + esc(T.label(title)) + '</h1>' : '') + '<div class="runhead"><div class="prog"><i id="pg"></i></div><span id="cnt" class="tnum"></span><button class="lnk" id="quit" type="button"' + (!title && !now ? ' hidden' : '') + '>' + (label || 'Finish') + '</button></div><div id="stage"></div>';
   const [bar, pg, cnt, quit, stage] = ['.prog', '#pg', '#cnt', '#quit', '#stage'].map(s => T.$(s, main));
   quit.addEventListener('click', finish);
   return {
     stage,
-    at(text, part) { cnt.textContent = text; pg.style.setProperty('--p', part); },
+    at(text, part) { cnt.textContent = T.cap1(text); pg.style.setProperty('--p', part); },
     begun(yes) {
       if (quit.hidden === (yes === false)) return;
       const w = bar.offsetWidth; quit.hidden = yes === false; if (T.calm()) return;
@@ -24,8 +25,8 @@ T.run = function (main, title, finish, now, label) {
   };
 };
 /* the answer: right or wrong and the button that says it aloud; below it the explanation, and at the thumb one button */
-T.verdict = (cls, text, say) => '<div class="verdict ' + cls + '">' + text + (say ? T.sayIcon(say, 'listen') : '') + '</div>';
-T.nextRow = label => '<div class="row"><button class="btn" type="button" id="nx">' + (label || 'next') + '</button></div>';
+T.verdict = (cls, text, say) => '<div class="verdict ' + cls + '">' + text.replace(/^([✓✗] )?([a-z])/, (m, a, b) => (a || '') + b.toUpperCase()) + (say ? T.sayIcon(say, 'Listen') : '') + '</div>';
+T.nextRow = label => '<div class="row"><button class="btn" type="button" id="nx">' + (label || 'Next') + '</button></div>';
 /* the question of an exercise; the longer it is, the smaller it is set */
 T.prompt = (text, ru) => '<p class="prompt' + (String(text).length > 160 ? ' xlong' : String(text).length > 110 ? ' long' : String(text).length > 62 ? ' mid' : '') + '"' + (ru ? '' : ' lang="en"') + '>' + esc(text) + '</p>';
 /* words to put in order. A tapped one flies from the tray into the line and leaves its place empty, so the others stay where they are;
@@ -91,19 +92,19 @@ T.pair = (en, ru, end) => '<div class="li"><span class="tx"><b lang="en">' + esc
 /* the last sheet of a run: what came out of it and what to do next; under it, what was missed.
    o: {big, note, acts: [[label, address or what to do], …]: the first is the black key, the others are links, list: {title, items, row}} */
 T.lastSheet = function (head, o) {
-  const acts = o.acts.filter(Boolean), L = o.list, act = (a, i) => { const c = i ? 'lnk' : 'btn'; return typeof a[1] === 'string' ? '<a class="' + c + '" href="' + a[1] + '">' + esc(a[0]) + '</a>' : '<button type="button" class="' + c + '" data-do="' + i + '">' + esc(a[0]) + '</button>'; };
+  const acts = o.acts.filter(Boolean), L = o.list, act = (a, i) => { const c = i ? 'lnk' : 'btn'; return typeof a[1] === 'string' ? '<a class="' + c + '" href="' + a[1] + '">' + esc(T.cap1(a[0])) + '</a>' : '<button type="button" class="' + c + '" data-do="' + i + '">' + esc(T.cap1(a[0])) + '</button>'; };
   head.at('', 1); head.begun(false);
-  const sheet = T.swap(head.stage, '<div class="stage last"><p class="kicker">result</p><p class="disp big">' + o.big + '</p>' + (o.note ? '<p class="muted">' + esc(o.note) + '</p>' : '') +
+  const sheet = T.swap(head.stage, '<div class="stage last"><p class="kicker">Result</p><p class="disp big">' + o.big + '</p>' + (o.note ? '<p class="muted">' + esc(o.note) + '</p>' : '') +
     '<div class="row" id="acts">' + act(acts[0], 0) + '</div>' + (acts[1] ? '<div class="row links">' + acts.slice(1).map((a, i) => act(a, i + 1)).join('') + '</div>' : '') + '</div>');
   sheet.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) acts[+b.dataset.do][1](); });
   T.aim($('.btn', sheet));
-  if (L && L.items.length) { const s = document.createElement('section'); s.className = 'missed'; s.innerHTML = '<h2 class="disp">' + esc(L.title) + '</h2>'; head.stage.after(s); T.moreList(s, L.items, L.row); T.rise(s); }
+  if (L && L.items.length) { const s = document.createElement('section'); s.className = 'missed'; s.innerHTML = '<h2 class="disp">' + esc(T.cap1(L.title)) + '</h2>'; head.stage.after(s); T.moreList(s, L.items, L.row); T.rise(s); }
   return sheet;
 };
 /* a part of a page that unfolds: its name, a word about it, what is inside */
-T.fold = (title, note, body, open) => '<details class="part"' + (open ? ' open' : '') + '><summary><span class="uh"><b class="disp" role="heading" aria-level="2">' + esc(title) + '</b>' + (note ? '<small>' + esc(note) + '</small>' : '') + '</span></summary><div>' + body + '</div></details>';
+T.fold = (title, note, body, open) => '<details class="part"' + (open ? ' open' : '') + '><summary><span class="uh"><b class="disp" role="heading" aria-level="2">' + esc(T.label(title)) + '</b>' + (note ? '<small>' + esc(T.cap1(note)) + '</small>' : '') + '</span></summary><div>' + body + '</div></details>';
 /* something is on its way: lines of text that are not there yet */
-T.skel = n => '<div class="skel" role="status" aria-label="loading">' + '<i></i>'.repeat(n) + '</div>';
+T.skel = n => '<div class="skel" role="status" aria-label="Loading">' + '<i></i>'.repeat(n) + '</div>';
 /* what was said into T.speakBox, in numbers; words a minute need at least ten seconds */
 T.measure = box => { const text = box.text, sec = Math.max(1, box.seconds), words = T.words(text); return { text, sec, words, wpm: sec >= 10 ? Math.round(words / (sec / 60)) : null, pauses: box.pauses }; };
 /* the numbers of one spoken answer in a row: {sec, words, wpm, pauses:{n,sec}|null}; prev = the earlier answer to compare with */
@@ -111,7 +112,7 @@ T.fluStats = function (x, prev) {
   prev = prev || {};
   const cells = [['time', T.fmtTime(x.sec)], ['words', x.words, prev.words], ['a minute', x.wpm, prev.wpm], ['pauses', x.pauses && x.pauses.n, prev.pauses && prev.pauses.n, true]].filter(c => c[1] != null);
   return '<div class="stats line">' + cells.map(([name, v, was, less]) => { const d = was == null ? 0 : v - was;
-    return '<div class="stat"><div class="num">' + v + '</div><p>' + name + (d ? ' <span class="' + ((d < 0) === !!less ? 'up' : 'muted') + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '</span>' : '') + '</p></div>'; }).join('') + '</div>' +
+    return '<div class="stat"><div class="num">' + v + '</div><p>' + T.cap1(name) + (d ? ' <span class="' + ((d < 0) === !!less ? 'up' : 'muted') + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '</span>' : '') + '</p></div>'; }).join('') + '</div>' +
     (x.wpm ? '<p class="small muted tempo">' + (x.wpm < 80 ? 'Темп пока медленный, цель: от 100 слов в минуту.' : x.wpm < 110 ? 'Хороший темп.' : 'Бегло.') + '</p>' : '');
 };
 /* a run that goes on in the same place gets the last sheet of the one before: the first swap takes it off the pile. back: {label, go} */
@@ -137,7 +138,7 @@ T.taskHome = function (main, o) {
     body: (o.tabs ? '<div class="tabs" role="tablist">' + o.tabs.map(t => '<button role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>').join('') + '</div>' : '') + '<div id="domh">' + T.domainSeg() + '</div><div id="pane"></div>' });
   const host = sh.host, domh = $('#domh', main);
   const play = t => { cur = t; sh.setLine(line()); o.play(host, t, back, tab); };
-  const back = { label: 'another topic', go: () => play(next()) };
+  const back = { label: 'Another topic', go: () => play(next()) };
   /* chosen from the list: a new screen, back at its beginning */
   const choose = t => T.next(() => { host.innerHTML = ''; sh.setOpen(false); play(t); });
   function fill() {
@@ -148,7 +149,7 @@ T.taskHome = function (main, o) {
     T.moreList(p, list, (t, i) => { const m = mark && mark(t); return '<button type="button" class="li tile" data-i="' + i + '"><span class="tx">' + look(t) + '</span>' + (m ? '<span class="when">' + esc(m) + '</span>' : '') + '</button>'; });
     if (o.extra) o.extra(p, tab);
     p.onclick = e => { const b = e.target.closest('[data-i]'); if (b) choose(list[+b.dataset.i]); else if (o.tap) o.tap(e); };
-    if (list.length) play(next()); else host.innerHTML = '<div class="empty">no tasks here yet</div>';
+    if (list.length) play(next()); else host.innerHTML = '<div class="empty">No tasks here yet</div>';
   }
   const redraw = () => { const go = T.flow(sh.body); fill(); go(); };
   if (o.tabs) $('.tabs', main).addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === tab) return; tab = b.dataset.tab; T.$$('.tabs button', main).forEach(x => x.setAttribute('aria-selected', x === b)); redraw(); });
@@ -187,19 +188,20 @@ T.chat = function (main, o) {
     else { const b = bubble('me', '<p lang="en">' + esc(m.content) + '</p>'); if (m.fix) note(b, m.fix); }
   });
   count();
-  if (!o.saved) say(o.opener);
-  if (!T.aiReady()) { /* nothing can be answered yet: the way to switch the AI on stands in place of the field */
-    const n = document.createElement('div'); n.className = 'note b'; n.innerHTML = '<p>' + esc(T.aiBlockMsg()) + '</p>' + (!T.inClaude && T.aiBlock() === 'no_key' ? '<div class="row"><a class="btn" href="#ai">connect for free</a></div>' : ''); stage.append(n); return;
+  if (!T.aiReady()) { /* nobody can answer yet, and that is said before the talk starts: switch the AI on, or speak without it */
+    const n = document.createElement('div'), key = !T.inClaude && T.aiBlock() === 'no_key'; n.className = 'note b';
+    n.innerHTML = '<p>' + esc(T.aiBlockMsg()) + '</p><div class="row">' + (key ? '<a class="btn" href="#ai">Connect for free</a>' : '') + '<a class="btn' + (key ? ' ghost' : '') + '" href="#speak">Speak without AI</a></div>'; log.before(n); return;
   }
+  if (!o.saved) say(o.opener);
 
   const inp = document.createElement('div'); inp.className = 'composer'; inp.id = 'inp'; stage.append(inp); stage.classList.add('talking');
   stage.style.setProperty('--at', Math.round(stage.getBoundingClientRect().top + window.scrollY) + 'px');
-  const box = T.answerBox(inp, { placeholder: 'your reply in english', onEnter: send, autofocus: false, defer: Object.assign({}, o.defer, { then: () => { T.chatStop(); T.stopSpeak(); o.again(); } }),
+  const box = T.answerBox(inp, { placeholder: 'Your reply in English', onEnter: send, autofocus: false, defer: Object.assign({}, o.defer, { then: () => { T.chatStop(); T.stopSpeak(); o.again(); } }),
     onSpoken: () => setTimeout(() => { const d = T.cap.dictation; if (!busy && !ended && !(d && d.active())) send(); }, 60) });
   if (o.resume) T.unsaid = () => mine.length && !ended ? o.resume({ msgs, mine }) : null;
   const mic = $('.mic', inp), go = document.createElement('button'), links = $('.defer', inp).parentNode, v = document.createElement('button');
-  go.type = v.type = 'button'; go.className = 'btn icon'; go.id = 'send'; go.setAttribute('aria-label', 'send'); go.innerHTML = T.icon.up; mic.after(go);
-  v.className = 'lnk defer'; const sound = () => { v.innerHTML = 'ai voice: ' + (voice ? 'on' : 'off'); v.setAttribute('aria-pressed', voice); }; sound(); if (T.canSpeak()) links.prepend(v);
+  go.type = v.type = 'button'; go.className = 'btn icon'; go.id = 'send'; go.setAttribute('aria-label', 'Send'); go.innerHTML = T.icon.up; mic.after(go);
+  v.className = 'lnk defer'; const sound = () => { v.innerHTML = 'AI voice: ' + (voice ? 'on' : 'off'); v.setAttribute('aria-pressed', voice); }; sound(); if (T.canSpeak()) links.prepend(v);
   v.addEventListener('click', () => { voice = !voice; try { localStorage.setItem(VOICE, voice ? 'on' : 'off'); } catch (e) { /* private mode */ } if (!voice) T.stopSpeak(); sound(); });
   /* the microphone gives way to the arrow once something is typed */
   const face = () => { const some = !!box.ta.value.trim() && !mic.classList.contains('on'); inp.classList.toggle('typed', some); };
@@ -242,7 +244,7 @@ T.chat = function (main, o) {
     const text = mine.join('\n'), words = T.words(text), r = o.review(mine, words), a = T.addAttempt(Object.assign({ kind: 'talk', text: text.slice(0, 8000), words }, r.attempt));
     T.log('talk'); T.log('words', words); if (o.keep) o.keep(msgs, mine, true);
     const res = document.createElement('div'), go = T.flow(stage, { out: inp }); res.className = 'stage task'; res.id = 'res'; inp.remove(); stage.classList.remove('talking'); stage.append(res);
-    res.innerHTML = '<div id="fb"></div><div class="row" id="acts"><button class="btn" type="button" id="again">new conversation</button></div>'; go();
+    res.innerHTML = '<div id="fb"></div><div class="row" id="acts"><button class="btn" type="button" id="again">New conversation</button></div>'; go();
     $('#again', res).addEventListener('click', () => { T.chatStop(); o.again(); });
     T.feedbackFlow($('#fb', res), Object.assign({ mode: 'talk', text, words }, r.ask), { label: 'Reviewing the conversation…', onResult: fb => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); } });
     T.see(res);

@@ -5,7 +5,7 @@ window.TTF = window.TTF || {};
 TTF.grammar = TTF.grammar || [];
 TTF.grammar.push(
 {id:"pas2", title:"Passive: harder cases", ru:"Пассив: два дополнения, глаголы с предлогом, by и with", color:"blue",
- lead:"Базовый пассив вы знаете. Здесь случаи, где русскоязычные ошибаются: «мне предложили работу», «о детях заботятся», «город был покрыт снегом», «не люблю, когда меня перебивают».",
+ lead:"Базовый пассив ты знаешь. Здесь случаи, где русскоязычные ошибаются: «мне предложили работу», «о детях заботятся», «город был покрыт снегом», «не люблю, когда меня перебивают».",
  sec:[
   ["Два дополнения: I was given …","У глаголов give, offer, send, show, tell, promise, award два дополнения. В пассиве подлежащим обычно становится человек: She was offered a job. Можно и наоборот, но с to: A job was offered to her.",[["The minister was given a warm welcome.","Министру оказали тёплый приём."],["I was told to wait outside.","Мне сказали подождать снаружи."],["She was awarded the Nobel Prize.","Ей присудили Нобелевскую премию."]]],
   ["Глагол с предлогом: предлог остаётся","look after, listen to, laugh at, deal with, refer to, speak to — в пассиве предлог сохраняется сразу после глагола.",[["The problem is being dealt with.","Проблемой занимаются."],["Children here are well looked after.","О детях здесь хорошо заботятся."],["He hates being laughed at.","Он терпеть не может, когда над ним смеются."]]],

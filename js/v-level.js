@@ -7,12 +7,12 @@
 const T = window.TTF, esc = T.esc, $ = T.$;
 const L6 = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 /* id, name, minutes, where to train it */
-const PARTS = [['grammar', 'grammar', 5, '#grammar', 'grammar topics'], ['vocab', 'vocabulary', 3, '#cards', 'cards every day'], ['reading', 'reading', 5, '#texts', 'article of the day'],
-  ['listening', 'listening', 4, '#shadow', 'echo'], ['speaking', 'speaking', 3, '#speak', 'speaking tasks']];
+const PARTS = [['grammar', 'Grammar', 5, '#grammar', 'grammar topics'], ['vocab', 'Vocabulary', 3, '#cards', 'cards every day'], ['reading', 'Reading', 5, '#texts', 'article of the day'],
+  ['listening', 'Listening', 4, '#shadow', 'echo'], ['speaking', 'Speaking', 3, '#speak', 'speaking tasks']];
 const partOf = id => PARTS.find(p => p[0] === id), nameOf = id => partOf(id)[1], date = d => String(d || '').split('-').reverse().join('.');
 const AI = () => T.inClaude ? 'Claude' : 'AI';
 const D = () => TTF.levelTest || {};
-const gapHTML = q => esc(q).replace(/_{2,}/g, '<span class="blank" role="img" aria-label="gap">&nbsp;</span>');
+const gapHTML = q => esc(q).replace(/_{2,}/g, '<span class="blank" role="img" aria-label="Gap">&nbsp;</span>');
 const SPK = { A1: 1, A2: 2, 'A2+': 2.5, B1: 3, 'B1+': 3.5, B2: 4, 'B2+': 4.5, C1: 5, 'C1+': 5.5, C2: 6 };
 
 function score(ans) {
@@ -34,13 +34,13 @@ function intro(main) {
   const last = T.set().levelTest, mute = !T.canSpeak(), pick = {};
   PARTS.forEach(p => { pick[p[0]] = p[0] !== 'listening' || !mute; });
   main.innerHTML = T.hero({ title: 'level test' }) + '<div class="stage task">' +
-    (last ? '<div class="fbhead"><b class="disp">' + esc(String(last.o).replace('below ', '<')) + '</b><p><span class="small muted">last result, ' + esc(date(last.d)) + '</span><br>' + PARTS.filter(p => last.s && last.s[p[0]]).map(p => p[1] + ' ' + esc(last.s[p[0]])).join(', ') + '</p></div>' : '') +
+    (last ? '<div class="fbhead"><b class="disp">' + esc(String(last.o).replace('below ', '<')) + '</b><p><span class="small muted">Last result, ' + esc(date(last.d)) + '</span><br>' + PARTS.filter(p => last.s && last.s[p[0]]).map(p => p[1] + ' ' + esc(last.s[p[0]])).join(', ') + '</p></div>' : '') +
     '<div class="picks" id="parts" role="group" aria-label="Test parts">' + PARTS.map(p => '<button type="button" data-p="' + p[0] + '"' + (p[0] === 'listening' && mute ? ' disabled' : '') + '><i></i><span>' + p[1] + '</span><small>' + p[2] + ' min</small></button>').join('') + '</div>' + (mute ? '<p class="small muted">На этом устройстве нет озвучки, поэтому аудирования не будет.</p>' : '') +
-    '<div class="row pace" id="acts"><b id="mins"></b><button type="button" class="btn" id="go">start test</button></div></div>';
+    '<div class="row pace" id="acts"><b id="mins"></b><button type="button" class="btn" id="go">Start test</button></div></div>';
   const draw = () => {
     const on = PARTS.filter(p => pick[p[0]]);
     T.$$('#parts button', main).forEach(b => b.setAttribute('aria-pressed', pick[b.dataset.p]));
-    $('#mins', main).textContent = on.length ? on.reduce((n, p) => n + p[2], 0) + ' min' : 'pick a part';
+    $('#mins', main).textContent = on.length ? on.reduce((n, p) => n + p[2], 0) + ' min' : 'Pick a part';
     $('#go', main).disabled = !on.length;
   };
   $('#parts', main).addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; pick[b.dataset.p] = !pick[b.dataset.p]; draw(); });
@@ -53,7 +53,7 @@ function run(main, parts) {
   const st = { parts, i: 0, ans: { grammar: [], vocab: [], reading: [], listening: [] }, speak: [], skipped: {} };
   const items = p => D()[p] || [], size = p => p === 'reading' ? items(p).reduce((n, r) => n + r.qs.length, 0) : items(p).length;
   const part = () => parts[st.i], all = parts.reduce((n, p) => n + size(p), 0);
-  const head = T.run(main, 'level test', skip, true, 'skip part'), stage = head.stage;
+  const head = T.run(main, 'level test', skip, true, 'Skip part'), stage = head.stage;
   const ASK = { grammar: pickOne, vocab: pickOne, reading, listening, speaking };
 
   function next() {
@@ -70,7 +70,7 @@ function run(main, parts) {
 
   /* options in random order, chosen by a tap or by a number; the second tap of a double one does not answer the next question */
   const mix = list => T.shuffle(list.map((x, j) => j));
-  const optsHTML = (list, order, more) => '<div class="opts" lang="en">' + order.map((j, n) => '<button type="button" class="opt" data-j="' + j + '"><span class="tag o">' + (n + 1) + '</span>' + esc(list[j]) + '</button>').join('') + '</div><div class="row links"><button type="button" class="lnk" data-j="-1">don\'t know</button>' + (more || '') + '</div>';
+  const optsHTML = (list, order, more) => '<div class="opts" lang="en">' + order.map((j, n) => '<button type="button" class="opt" data-j="' + j + '"><span class="tag o">' + (n + 1) + '</span>' + esc(list[j]) + '</button>').join('') + '</div><div class="row links"><button type="button" class="lnk" data-j="-1">Don\'t know</button>' + (more || '') + '</div>';
   function choose(box, order, then) {
     const born = performance.now(); let done = false;
     const take = j => { if (done || performance.now() - born < 250) return; done = true; $('[data-j="' + j + '"]', box).setAttribute('aria-pressed', 'true'); then(j); };
@@ -111,7 +111,7 @@ function run(main, parts) {
   function listening(k) {
     const list = items('listening'), it = list[k]; if (!it) return forward();
     const order = mix(it[3]); let plays = 0; at(k);
-    const s = sheet('<p class="prompt" lang="en">' + esc(it[2]) + '</p><button type="button" class="btn full" id="pl">' + T.icon.play + '<span>listen</span></button>' + optsHTML(it[3], order, T.deferBtn('listen')));
+    const s = sheet('<p class="prompt" lang="en">' + esc(it[2]) + '</p><button type="button" class="btn full" id="pl">' + T.icon.play + '<span>Listen</span></button>' + optsHTML(it[3], order, T.deferBtn('listen')));
     const pl = $('#pl', s), play = () => { if (plays >= 2) return; plays++; pl.classList.add('ghost'); pl.lastChild.textContent = 'once more'; pl.disabled = plays >= 2; T.speak(it[1], { rate: 0.95 }); };
     pl.addEventListener('click', play); T.deferBind(s, 'listen', defer(skip));
     choose(s, order, j => {
@@ -123,7 +123,7 @@ function run(main, parts) {
   function speaking(k) {
     const t = items('speaking')[k]; if (!t) return forward();
     at(k);
-    const s = sheet(T.prompt(t.prompt) + '<p class="small muted">' + esc(t.ru) + '</p><div id="sb"></div><div class="row" id="acts"><button type="button" class="btn" id="sd">done</button></div>');
+    const s = sheet(T.prompt(t.prompt) + '<p class="small muted">' + esc(t.ru) + '</p><div id="sb"></div><div class="row" id="acts"><button type="button" class="btn" id="sd">Done</button></div>');
     const box = T.speakBox($('#sb', s), { limit: t.sec, again: true, defer: defer(skip) }); let fin = false;
     $('#sd', s).addEventListener('click', async () => {
       if (fin || !await T.halt(box) || !s.isConnected) return;
@@ -139,7 +139,7 @@ function results(main, st) {
   const s = {}, lab = {}, quiz = PARTS.map(p => p[0]).filter(p => p !== 'speaking');
   quiz.forEach(p => { if (!st.skipped[p] && st.ans[p].length) { s[p] = score(st.ans[p]); lab[p] = T.levelLabel(s[p]); } });
   const spoken = st.speak;
-  /* parts not taken this time keep their last result, so one part can be retaken on its own */
+  /* parts not taken this time keep their Last result, so one part can be retaken on its own */
   const prev = T.set().levelTest || {}, prevN = prev.n || {}, prevS = prev.s || {};
   const merged = () => Object.assign({}, prevN, s), kept = () => Object.keys(prevN).filter(k => s[k] == null && prevS[k]);
   const overall = () => { const n = merged(), v = Object.keys(n).map(k => n[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
@@ -155,11 +155,11 @@ function results(main, st) {
     const weak = partOf(Object.keys(s).sort((a, b) => s[a] - s[b])[0]), mine = PARTS.filter(p => lab[p[0]] || (p[0] === 'speaking' && spoken.length)), old = kept();
     $('.hero .disp', main).textContent = title();
     $('#sum', main).innerHTML = (mine.length ? '<div class="hbars">' + mine.map(p => '<div class="hbar"><span>' + p[1] + '</span><span class="tr"><i style="--p:' + ((s[p[0]] || 0) / 6).toFixed(3) + '"></i></span><b>' + esc(String(lab[p[0]] || (T.aiReady() ? '…' : '—')).replace('below ', '<')) + '</b></div>').join('') + '</div>' : '') +
-      (old.length ? '<p class="small muted">from ' + esc(date(prev.d)) + ': ' + old.map(k => nameOf(k) + ' ' + esc(prevS[k])).join(', ') + '</p>' : '') +
+      (old.length ? '<p class="small muted">From ' + esc(date(prev.d)) + ': ' + old.map(k => nameOf(k) + ' ' + esc(prevS[k])).join(', ') + '</p>' : '') +
       (weak && Object.keys(s).length > 1 ? '<div class="note">Слабее всего: ' + weak[1] + '. <a href="' + weak[3] + '">' + weak[4] + '</a></div>' : '');
   };
-  main.innerHTML = T.hero({ title: title() }) + '<div class="stage task"><div id="sum"></div><div class="row" id="acts"><a class="btn" href="#today">back to plan</a></div><div class="row links"><button type="button" class="lnk" id="again">take it again</button></div></div>' +
-    (spoken.length ? '<div class="card"><h2 class="disp">speaking</h2><div id="spfb"></div></div>' : '') + '<section id="rev"></section>';
+  main.innerHTML = T.hero({ title: title() }) + '<div class="stage task"><div id="sum"></div><div class="row" id="acts"><a class="btn" href="#today">Back to plan</a></div><div class="row links"><button type="button" class="lnk" id="again">Take it again</button></div></div>' +
+    (spoken.length ? '<div class="card"><h2 class="disp">Speaking</h2><div id="spfb"></div></div>' : '') + '<section id="rev"></section>';
   draw(); save(); T.log('level');
   if (!st.skipped.listening && st.ans.listening.length) T.undefer('level:listening');
   if (spoken.length) T.undefer('level:speaking');
@@ -173,8 +173,8 @@ function results(main, st) {
   }
   const wrong = [].concat(...quiz.map(p => st.ans[p].filter(a => !a.ok).map(a => Object.assign({ p }, a))));
   if (!wrong.length) return;
-  $('#rev', main).innerHTML = '<h2 class="disp">mistakes</h2>';
-  T.moreList($('#rev', main), wrong, a => '<div class="li"><span class="tx"><span class="small muted">' + nameOf(a.p) + ', ' + a.lv.toLowerCase() + '</span><br><span lang="en">' + gapHTML(a.q) + '</span><br>' +
+  $('#rev', main).innerHTML = '<h2 class="disp">Mistakes</h2>';
+  T.moreList($('#rev', main), wrong, a => '<div class="li"><span class="tx"><span class="small muted">' + nameOf(a.p) + ', ' + a.lv + '</span><br><span lang="en">' + gapHTML(a.q) + '</span><br>' +
     (a.pick ? '<del lang="en">' + esc(a.pick) + '</del> ' : '') + '<ins lang="en">' + esc(a.right) + '</ins>' + (a.why ? '<br><span class="small">' + esc(a.why) + '</span>' : '') + '</span></div>');
 }
 })();

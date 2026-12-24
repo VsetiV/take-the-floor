@@ -9,16 +9,16 @@ const LINK_CATS = ['st', 'cc', 'ce', 'ev', 'hd', 'cn'];
 const keepFb = (a, fb) => { a.level = fb.level; a.scores = fb.scores; a.fb = fb; T.touch('attempts', a.id); };
 
 /* ================= Writing ================= */
-const TABS = [['para', 'paragraph'], ['essay', 'essay'], ['free', 'own text']];
+const TABS = [['para', 'Paragraph'], ['essay', 'Essay'], ['free', 'Own text']];
 const writeHome = (main, tab) => T.taskHome(main, {
   title: 'writing', tabs: TABS, tab: tab || 'para', plain: ['free'],
   panes: { free(pane, play) {
-    pane.innerHTML = '<label class="lab" for="ft">about the text</label><input type="text" id="ft" placeholder="e.g. email to my professor"><div class="row"><button class="btn" id="go" type="button">open editor</button></div>';
+    pane.innerHTML = '<label class="lab" for="ft">About the text</label><input type="text" id="ft" placeholder="E.g. email to my professor"><div class="row"><button class="btn" id="go" type="button">Open editor</button></div>';
     $('#go', pane).addEventListener('click', () => play({ id: 'free', kind: 'free', prompt: $('#ft', pane).value.trim() || 'Free writing: improve this text.', words: [0, 0] }));
   } },
   items(tab, dom) {
     const tries = {}; T.attemptsList('write').forEach(a => { tries[a.task] = (tries[a.task] || 0) + 1; });
-    return { list: T.byDomain(T.writing.filter(w => w.kind === tab), dom), look: w => esc(w.prompt), done: w => tries[w.id], mark: w => getDraft(w.id) ? 'draft' : tries[w.id] ? tries[w.id] + '×' : '', first: w => getDraft(w.id) };
+    return { list: T.byDomain(T.writing.filter(w => w.kind === tab), dom), look: w => esc(w.prompt), done: w => tries[w.id], mark: w => getDraft(w.id) ? 'Draft' : tries[w.id] ? tries[w.id] + '×' : '', first: w => getDraft(w.id) };
   },
   play: (host, w, back) => editor(host, w, back)
 });
@@ -30,11 +30,11 @@ function editor(main, task, back, text, version, fixes) {
   /* emails and everyday paragraphs get message and conversation phrases instead of academic linkers */
   const links = (task.g ? ['tl', 'ex', 'fi', 'cc', 'ce', 'cn'] : LINK_CATS).flatMap(c => T.shuffle((T.phrases || []).filter(p => p[1] === c)).slice(0, 2));
   head.at(version > 1 ? 'version ' + version : 'write', version > 1 ? .5 : 0);
-  const sheet = T.swap(stage, '<div class="stage task wr"><p class="kicker">' + ({ para: 'paragraph', essay: 'essay', free: 'own text' }[task.kind]) + (min ? ' · ' + min + '–' + max + ' words' : '') + '</p>' + T.prompt(task.prompt) +
-    (fixes.length ? '<div id="fixes">' + fixes.map((e, i) => '<div class="edit" data-fi="' + i + '"><div class="w"><span class="fxst" aria-hidden="true">○</span> <mark>' + esc(e.wrong) + '</mark><span class="fx" hidden> <ins>' + esc(e.right) + '</ins></span></div><div class="why">' + esc(e.why || '') + '</div><button class="lnk" type="button" data-show>show</button></div>').join('') + '</div>' : '') +
-    '<textarea id="tx" placeholder="write here in english…" aria-label="Your text" spellcheck="false"></textarea><p class="count" id="wc" role="status"></p>' +
+  const sheet = T.swap(stage, '<div class="stage task wr"><p class="kicker">' + ({ para: 'Paragraph', essay: 'Essay', free: 'Own text' }[task.kind]) + (min ? ' · ' + min + '–' + max + ' words' : '') + '</p>' + T.prompt(task.prompt) +
+    (fixes.length ? '<div id="fixes">' + fixes.map((e, i) => '<div class="edit" data-fi="' + i + '"><div class="w"><span class="fxst" aria-hidden="true">○</span> <mark>' + esc(e.wrong) + '</mark><span class="fx" hidden> <ins>' + esc(e.right) + '</ins></span></div><div class="why">' + esc(e.why || '') + '</div><button class="lnk" type="button" data-show>Show</button></div>').join('') + '</div>' : '') +
+    '<textarea id="tx" placeholder="Write here in English…" aria-label="Your text" spellcheck="false"></textarea><p class="count" id="wc" role="status"></p>' +
     '<div class="chips line" id="links" role="group" aria-label="Phrases that link ideas">' + links.map((p, i) => '<button type="button" class="chip" data-h="' + i + '" title="' + esc(p[3]) + '">' + esc(p[2]) + '</button>').join('') + '</div>' +
-    '<div class="row" id="acts"><button class="btn" id="chk" type="button">check</button></div></div>');
+    '<div class="row" id="acts"><button class="btn" id="chk" type="button">Check</button></div></div>');
   const ta = $('#tx', sheet), wc = $('#wc', sheet), fx = $('#fixes', sheet); let timer = null;
   ta.value = text || getDraft(task.id);
   const count = () => {
@@ -59,8 +59,8 @@ function editor(main, task, back, text, version, fixes) {
     done = true; clearTimeout(timer); setDraft(task.id, ta.value);
     const a = T.addAttempt({ kind: 'write', sub: task.kind, task: task.id, title: String(task.prompt).slice(0, 160), text: own.slice(0, 8000), words, v: version }); let last = null;
     T.log('write'); T.log('wwords', words); head.at('feedback', version > 1 ? 1 : .5);
-    const res = T.swap(stage, '<div class="stage task"><p class="kicker">' + esc(task.prompt) + '</p><div id="fb"></div>' + (task.model ? '<section><h2 class="disp">sample</h2><div class="better" lang="en">' + esc(task.model) + '</div></section>' : '') +
-      '<div class="row" id="acts"><button class="btn" type="button" data-rw>rewrite</button></div><div class="row links"><button class="lnk" type="button" data-nw>' + esc(back.label) + '</button></div></div>');
+    const res = T.swap(stage, '<div class="stage task"><p class="kicker">' + esc(task.prompt) + '</p><div id="fb"></div>' + (task.model ? '<section><h2 class="disp">Sample</h2><div class="better" lang="en">' + esc(task.model) + '</div></section>' : '') +
+      '<div class="row" id="acts"><button class="btn" type="button" data-rw>Rewrite</button></div><div class="row links"><button class="lnk" type="button" data-nw>' + esc(back.label) + '</button></div></div>');
     /* also when the check has failed: the text stays and can be rewritten */
     $('[data-rw]', res).addEventListener('click', () => editor(main, task, back, own, version + 1, last ? last.edits : []));
     $('[data-nw]', res).addEventListener('click', () => back.go());
@@ -70,7 +70,7 @@ function editor(main, task, back, text, version, fixes) {
 }
 T.views.write = {
   render(main) {
-    const it = T.takeIntent(), other = tab => ({ label: 'another topic', go: () => T.back(() => writeHome(main, tab)) });
+    const it = T.takeIntent(), other = tab => ({ label: 'Another topic', go: () => T.back(() => writeHome(main, tab)) });
     if (it.task && it.task.words) return editor(main, it.task, other('para'));
     if (it.kind) { const done = {}; T.attemptsList('write').forEach(a => { done[a.task] = 1; }); return editor(main, T.pickFresh(T.writing.filter(w => w.kind === it.kind), w => done[w.id]), other(it.kind)); }
     writeHome(main);
@@ -96,18 +96,18 @@ function rules(sc) {
 }
 
 const roleplay = (main, sc, again, saved) => T.chat(main, {
-  title: sc.title.toLowerCase(), about: sc.ru, opener: sc.opener, rules: rules(sc), topic: sc.title, goal: 10, again,
+  title: sc.title, about: sc.ru, opener: sc.opener, rules: rules(sc), topic: sc.title, goal: 10, again,
   saved, resume: s => ({ view: 'talk', intent: { scenario: sc.id, saved: s } }), defer: { id: 'talk:' + sc.id, view: 'talk', ref: { scenario: sc.id }, title: 'Conversation: ' + sc.title },
   review: () => ({ attempt: { sub: 'chat', task: sc.id, title: 'Conversation: ' + sc.title }, ask: { task: 'Role-play: ' + sc.title + ' (' + sc.ru + ')', extra: 'role-play: ' + sc.title } })
 });
 const talkHome = main => T.taskHome(main, {
-  title: 'conversation', name: sc => sc.title.toLowerCase(),
+  title: 'conversation', name: sc => sc.title,
   items: (tab, dom) => { const list = T.byDomain(T.scenarios, dom), last = list.find(x => x.id === T.set().talkLast) || list[T.todayNum() % (list.length || 1)]; return { list, look: s => '<b>' + esc(s.title) + '</b><br><span class="small muted">' + esc(s.ru) + '</span>', first: s => s === last }; },
   play(host, sc, back) { if (T.set().talkLast !== sc.id) T.saveSettings({ talkLast: sc.id }); this.cur = sc; roleplay(host, sc, () => back.go()); },
   /* outside the app: the same role-play in the voice mode of Claude, and what came out of it */
   extra(pane) {
-    pane.insertAdjacentHTML('beforeend', '<details class="more"><summary>talk in another app</summary><p class="small muted">Скопируй задание, вставь его в голосовой режим Claude, а потом вставь сюда запись разговора.</p><div class="row"><button class="btn ghost" type="button" data-voice>copy the task</button></div>' +
-      '<textarea id="trs" placeholder="paste the conversation here…" aria-label="Transcript"></textarea><div class="row"><button class="btn" id="an" type="button">analyse</button></div><div id="anres"></div></details>');
+    pane.insertAdjacentHTML('beforeend', '<details class="more"><summary>Talk in another app</summary><p class="small muted">Скопируй задание, вставь его в голосовой режим Claude, а потом вставь сюда запись разговора.</p><div class="row"><button class="btn ghost" type="button" data-voice>Copy the task</button></div>' +
+      '<textarea id="trs" placeholder="Paste the conversation here…" aria-label="Transcript"></textarea><div class="row"><button class="btn" id="an" type="button">Analyse</button></div><div id="anres"></div></details>');
     let busy = false;
     $('[data-voice]', pane).addEventListener('click', () => T.copyText(voicePrompt(this.cur || T.scenarios[0])));
     $('#an', pane).addEventListener('click', () => {

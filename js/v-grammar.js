@@ -6,7 +6,7 @@ const NONE = ['—', '-', '–'];
 const AI = () => T.inClaude ? 'Claude' : 'AI';
 const gram = id => (T.S.gram || {})[id] || {};
 function saveGram(id, patch) { T.S.gram[id] = Object.assign({}, T.S.gram[id] || {}, patch); T.touch('gram'); }
-const gapHTML = q => esc(q).replace(/_{2,}/g, '<span class="blank" role="img" aria-label="gap">&nbsp;</span>');
+const gapHTML = q => esc(q).replace(/_{2,}/g, '<span class="blank" role="img" aria-label="Gap">&nbsp;</span>');
 function fill(q, opt) {
   q = q.replace(/(_{2,})\s*\([^)]*\)/, '$1'); /* the hint in brackets belongs to the task */
   let s = NONE.indexOf(String(opt).trim()) >= 0 || !String(opt).trim() ? q.replace(/_{2,}\s?/, '') : q.replace(/_{2,}/, opt);
@@ -43,12 +43,12 @@ let level = '';
 function home(main) {
   const G = T.grammar || [], rec = weakest()[0], s = rec ? gram(rec.id) : {}, diagDone = G.some(g => gram(g.id).diag !== undefined);
   if (!level) level = rec ? lvOf(rec.id) : LEVELS[0];
-  main.innerHTML = T.hero({ title: 'grammar' }) + '<div id="g">' + (rec ? '<div class="stage task"><p class="kicker">' + (s.n ? 'go on' : 'next') + '</p><h2 class="disp">' + esc(rec.title) + '</h2><p class="muted">' + esc(rec.ru) + '</p><div class="row" id="acts"><button type="button" class="btn" data-t="' + rec.id + '">open</button></div></div>' : '') +
-    '<div class="tabs" role="tablist">' + LEVELS.map(L => '<button role="tab" type="button" data-l="' + L + '" aria-selected="' + (L === level) + '">' + L.toLowerCase() + '</button>').join('') + '</div><div id="tps" class="low"></div>' +
-    '<div class="row headrow end"><p class="small muted">' + G.length + ' questions, 20 min</p><button class="lnk" id="diag" type="button">' + (diagDone ? 'test all topics again' : 'test all topics') + '</button></div></div>';
+  main.innerHTML = T.hero({ title: 'grammar' }) + '<div id="g">' + (rec ? '<div class="stage task"><p class="kicker">' + (s.n ? 'Go on' : 'Next') + '</p><h2 class="disp">' + esc(rec.title) + '</h2><p class="muted">' + esc(rec.ru) + '</p><div class="row" id="acts"><button type="button" class="btn" data-t="' + rec.id + '">Open</button></div></div>' : '') +
+    '<div class="tabs" role="tablist">' + LEVELS.map(L => '<button role="tab" type="button" data-l="' + L + '" aria-selected="' + (L === level) + '">' + L + '</button>').join('') + '</div><div id="tps" class="low"></div>' +
+    '<div class="row headrow end"><p class="small muted">' + G.length + ' questions, 20 min</p><button class="lnk" id="diag" type="button">' + (diagDone ? 'Test all topics again' : 'Test all topics') + '</button></div></div>';
   const list = $('#tps', main);
   const fill = () => { const gs = G.filter(g => lvOf(g.id) === level); list.innerHTML = ''; T.moreList(list, gs, (g, i) => { const s = gram(g.id);
-    return '<button type="button" class="li tile" data-t="' + g.id + '"><span class="num">' + (i + 1) + '</span><span class="tx"><b lang="en">' + esc(g.title) + '</b><br><span class="small muted">' + esc(g.ru) + '</span></span>' + (s.n ? T.pctHTML(s.best || 0) : s.diag === false ? '<span class="when">weak</span>' : '') + '</button>'; }, 10); };
+    return '<button type="button" class="li tile" data-t="' + g.id + '"><span class="num">' + (i + 1) + '</span><span class="tx"><b lang="en">' + esc(g.title) + '</b><br><span class="small muted">' + esc(g.ru) + '</span></span>' + (s.n ? T.pctHTML(s.best || 0) : s.diag === false ? '<span class="when">Weak</span>' : '') + '</button>'; }, 10); };
   fill();
   $('#g', main).addEventListener('click', e => {
     const l = e.target.closest('[data-l]'), b = e.target.closest('[data-t]');
@@ -63,13 +63,13 @@ function home(main) {
 function topicPage(main, tp) {
   const s = gram(tp.id), en = T.set().expl === 'en' && tp.en && tp.en.sec ? tp.en : null, lead = en ? en.lead : tp.lead, secs = en ? en.sec.map((x, i) => [x[0], x[1], (tp.sec[i] || [])[2]]) : tp.sec;
   const link = (id, t, note, data) => '<button type="button" class="li tile"' + (id ? ' id="' + id + '"' : '') + (data ? ' data-drill="' + data + '"' : '') + '><span class="tx"><b>' + esc(t) + '</b><br><span class="small muted">' + esc(note) + '</span></span></button>';
-  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← all topics</button><p class="kicker">grammar, ' + lvOf(tp.id).toLowerCase() + '</p></div>' +
+  main.innerHTML = '<div class="row headrow"><button class="lnk back" id="back" type="button">← All topics</button><p class="kicker">Grammar, ' + lvOf(tp.id) + '</p></div>' +
     '<div class="stage task"><div class="khead"><h1 class="disp" lang="en">' + esc(tp.title) + '</h1>' + (s.n ? T.pctHTML(s.best || 0) : '') + '</div>' + (lead ? '<p id="lead">' + esc(lead) + '</p>' : '') + '<div class="row" id="acts"><button class="btn" id="prac" type="button">' + tp.ex.length + ' exercises</button></div></div>' +
     '<div class="uparts">' + secs.map((x, i) => T.fold(x[0], '', '<p>' + esc(x[1]) + '</p>' + (x[2] && x[2].length ? '<div class="list">' + x[2].map(e => T.pair(e[0], e[1])).join('') + '</div>' : ''), !i)).join('') +
     (tp.traps && tp.traps.length ? T.fold('traps', '', tp.traps.map(t => '<div class="edit"><div class="w"><del>' + esc(t[0]) + '</del> <ins>' + esc(t[1]) + '</ins></div><div class="why">' + esc(t[2]) + '</div></div>').join('')) : '') +
-    T.fold('more practice', '', '<div class="list low">' + link('intr', 'interpret', '8 phrases on this topic') + (T.drillsFor ? T.drillsFor(tp.id) : []).map(d => link('', d.title, 'drill', d.id)).join('') + link('more', '8 new exercises', 'made by ' + AI()) + '</div>') + '</div>';
+    T.fold('more practice', '', '<div class="list low">' + link('intr', 'Interpret', '8 phrases on this topic') + (T.drillsFor ? T.drillsFor(tp.id) : []).map(d => link('', d.title, 'Drill', d.id)).join('') + link('more', '8 new exercises', 'Made by ' + AI()) + '</div>') + '</div>';
   T.$$('[data-drill]', main).forEach(b => b.addEventListener('click', () => T.start('drills', { set: b.dataset.drill })));
-  const back = { label: 'back to the topic', go: () => topicPage(main, tp) };
+  const back = { label: 'Back to the topic', go: () => topicPage(main, tp) };
   $('#back', main).addEventListener('click', () => T.back(() => home(main)));
   $('#prac', main).addEventListener('click', () => T.open(() => runEx(main, T.shuffle(tp.ex).map(ex => ({ ex, topic: tp.id })), { title: tp.title, back, topic: tp.id })));
   $('#more', main).addEventListener('click', e => moreEx(main, tp, back, e.currentTarget));
@@ -88,14 +88,14 @@ function runEx(main, items, opts) {
     const order = kind === 'mc' ? T.shuffle(ex[2].map((o, k) => k)) : [];
     run.at((i + 1) + ' / ' + items.length, i / items.length);
     let h = '<div class="stage' + (kind === 'mc' ? '' : ' task') + '">' + (opts.mixed ? '<span class="tag" style="margin-bottom:12px;display:inline-block">' + esc(tp.title || '') + '</span>' : '');
-    if (kind === 'mc') h += '<p class="kicker">choose</p><p class="prompt">' + gapHTML(ex[1]) + '</p><div class="opts">' + order.map((k, n) => '<button type="button" class="opt" data-o="' + k + '"><span class="tag o">' + (n + 1) + '</span> ' + esc(ex[2][k] === '—' ? '— (nothing)' : ex[2][k]) + '</button>').join('') + '</div>';
-    else if (kind === 'gap') h += '<p class="kicker">fill the gap</p><p class="prompt">' + gapHTML(ex[1]) + '</p><input type="text" id="gi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Missing word">';
-    else h += '<p class="kicker">' + (kind === 'fix' ? 'fix the mistake' : 'translate') + '</p><p class="prompt">' + esc(ex[1]) + '</p><div id="ab"></div>';
-    if (kind !== 'mc') h += '<div class="row" id="acts"><button class="btn" id="chk" type="button">check</button><button class="btn ghost" id="skip" type="button">skip</button></div>';
+    if (kind === 'mc') h += '<p class="kicker">Выбери</p><p class="prompt">' + gapHTML(ex[1]) + '</p><div class="opts">' + order.map((k, n) => '<button type="button" class="opt" data-o="' + k + '"><span class="tag o">' + (n + 1) + '</span> ' + esc(ex[2][k] === '—' ? '— (nothing)' : ex[2][k]) + '</button>').join('') + '</div>';
+    else if (kind === 'gap') h += '<p class="kicker">Вставь пропущенное</p><p class="prompt">' + gapHTML(ex[1]) + '</p><input type="text" id="gi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Missing word">';
+    else h += '<p class="kicker">' + (kind === 'fix' ? 'Исправь ошибку' : 'Переведи') + '</p><p class="prompt">' + esc(ex[1]) + '</p><div id="ab"></div>';
+    if (kind !== 'mc') h += '<div class="row" id="acts"><button class="btn" id="chk" type="button">Check</button><button class="btn ghost" id="skip" type="button">Skip</button></div>';
     h += '<div id="out"></div></div>';
     const sheet = T.swap(stage, h);
     let box = null, done = false, grow = null;
-    if (kind === 'fix' || kind === 'tr') { box = T.answerBox($('#ab', stage), { onEnter: () => check(false), placeholder: kind === 'fix' ? 'corrected sentence' : 'your translation' }); if (kind === 'fix') box.text = ex[1]; }
+    if (kind === 'fix' || kind === 'tr') { box = T.answerBox($('#ab', stage), { onEnter: () => check(false), placeholder: kind === 'fix' ? 'Corrected sentence' : 'Your translation' }); if (kind === 'fix') box.text = ex[1]; }
     if (kind === 'gap') { const gi = $('#gi', stage); gi.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(false); } }); if (!T.finger()) gi.focus(); }
     if (kind === 'mc') {
       $('.opts', stage).addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b && !done) check(false, +b.dataset.o); });
@@ -199,7 +199,7 @@ function validEx(x) {
 }
 async function moreEx(main, tp, back, btn) {
   if (!T.aiReady()) { T.toast(T.aiBlockMsg()); return; }
-  const label = btn.innerHTML; btn.disabled = true; $('b', btn).textContent = 'writing them…';
+  const label = btn.innerHTML; btn.disabled = true; $('b', btn).textContent = 'Writing them…';
   const L = T.explainLang();
   const p = 'Create 8 new grammar exercises for a Russian-speaking B1 student of political science on this English topic: ' + tp.title + ' (' + tp.ru + ').\n' +
     'Mix contexts: about half from politics, history and international relations, half from everyday life (study, work, travel, friends, shopping, plans). Mix the four formats below, at least one of each. Make the traps typical for Russian speakers.\nReturn only a JSON array. Each item is one of:\n' +

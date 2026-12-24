@@ -50,8 +50,8 @@ function hbars(rows, unit) {
   const max = unit === '%' ? 100 : Math.max(1, ...rows.map(r => r.v));
   return '<div class="hbars">' + rows.map(r => '<div class="hbar"><span>' + esc(r.k) + '</span><span class="tr"><i style="--p:' + Math.max(.02, r.v / max).toFixed(3) + '"></i></span><b>' + esc(r.v + (unit || '')) + '</b></div>').join('') + '</div>';
 }
-const table = (head, rows) => '<details class="more"><summary>table</summary><div class="tscroll"><table class="t"><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></details>';
-const section = (title, body) => '<section class="sec"><h2 class="disp">' + title + '</h2>' + body + '</section>';
+const table = (head, rows) => '<details class="more"><summary>Table</summary><div class="tscroll"><table class="t"><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></details>';
+const section = (title, body) => '<section class="sec"><h2 class="disp">' + T.cap1(title) + '</h2>' + body + '</section>';
 
 /* ---------- the path: how long to the next levels ---------- */
 /* Cumulative guided learning hours from zero (Cambridge English "guided learning hours": about 200 to A2, 350 to B1, 500-600 to B2,
@@ -71,11 +71,11 @@ function pathHTML() {
   const start = hoursOf(e.lv) + (e.plus && i0 < 5 ? (hoursOf(LVS[i0 + 1]) - hoursOf(e.lv)) / 2 : 0);
   const rows = ['B2', 'C1', 'C2'].map(t => {
     const need = hoursOf(t) - start;
-    if (LVS.indexOf(t) <= i0) return '<div class="prow"><span class="disp lv">' + t.toLowerCase() + '</span><span class="muted pv">reached</span></div>';
+    if (LVS.indexOf(t) <= i0) return '<div class="prow"><span class="disp lv">' + t + '</span><span class="muted pv">Reached</span></div>';
     const sessions = Math.max(1, Math.round(need * 60 / min)), months = Math.max(1, Math.round(sessions / 26)); /* ≈26 practice days a month */
-    return '<div class="prow"><span class="disp lv">' + t.toLowerCase() + '</span><span class="pv"><b class="disp">≈' + sessions + '</b><span class="muted"> sessions</span></span><span class="pv"><b class="disp">≈' + months + '</b><span class="muted"> ' + (months === 1 ? 'month' : 'months') + '</span></span></div>';
+    return '<div class="prow"><span class="disp lv">' + t + '</span><span class="pv"><b class="disp">≈' + sessions + '</b><span class="muted"> sessions</span></span><span class="pv"><b class="disp">≈' + months + '</b><span class="muted"> ' + (months === 1 ? 'month' : 'months') + '</span></span></div>';
   }).join('');
-  return '<section class="sec path"><p class="kicker">from ' + esc(e.label.toLowerCase()) + (e.known ? '' : ' (not tested yet)') + ', ' + min + ' min a day</p>' + rows + '</section>';
+  return '<section class="sec path"><p class="kicker">From ' + esc(e.label) + (e.known ? '' : ' (not tested yet)') + ', ' + min + ' min a day</p><div class="rows">' + rows + '</div></section>';
 }
 const median = a => { a = a.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
 function numbersHTML(known) {
@@ -96,37 +96,37 @@ function numbersHTML(known) {
 }
 
 /* ---------- v4.2 units: list under the path, and the unit card #unit/<id> ---------- */
-const IELTS = '<span class="ielts">ielts</span>';
+const IELTS = '<span class="ielts">IELTS</span>';
 function unitsHTML() {
   const us = T.units || []; if (!us.length) return '';
   const cur = T.unit(), levels = ['B1', 'B2', 'C1'];
-  return '<section class="units" aria-label="units"><p class="kicker">units</p>' + levels.map(L => {
+  return '<section class="units" aria-label="Units"><p class="kicker">Units</p>' + levels.map(L => {
     const list = us.filter(u => u.level === L); if (!list.length) return '';
     const done = list.filter(u => T.unitDone(u.id)).length;
-    return '<details class="more"' + (cur && cur.level === L ? ' open' : '') + '><summary><b class="disp lvl">' + L.toLowerCase() + '</b>&nbsp;<span class="muted small tnum">' + done + '/' + list.length + '</span></summary><ul class="ulist">' +
+    return '<details class="more"' + (cur && cur.level === L ? ' open' : '') + '><summary><b class="disp lvl">' + L + '</b>&nbsp;<span class="muted small tnum">' + done + '/' + list.length + '</span></summary><ul class="ulist">' +
       list.map(u => { const p = T.unitPct(u.id) || 0, isCur = cur && cur.id === u.id;
-        return '<li><a class="urow' + (isCur ? ' cur' : '') + '" href="#unit/' + u.id + '"' + (isCur ? ' aria-current="true"' : '') + '><span class="un tnum">' + T.unitNum(u) + '</span><span class="ut">' + esc(u.title.replace(/:.*$/, '')) + '</span><b class="tnum">' + p + '%</b><span class="ubar" aria-hidden="true"><i style="--p:' + p / 100 + '"></i></span></a></li>'; }).join('') + '</ul></details>';
+        return '<li><a class="urow' + (isCur ? ' cur' : '') + '" href="#unit/' + u.id + '"' + (isCur ? ' aria-current="true"' : '') + '><span class="un tnum">' + T.unitNum(u) + '</span><span class="ut">' + esc(T.label(u.title.replace(/:.*$/, ''))) + '</span>' + (p ? '<b class="tnum">' + p + '%</b><span class="ubar" aria-hidden="true"><i style="--p:' + p / 100 + '"></i></span>' : '') + '</a></li>'; }).join('') + '</ul></details>';
   }).join('') + '</section>';
 }
 /* the unit on one screen: its four parts, how far each one has got, and one button for the next step.
    Grammar and words open in place, the question and the task start at once */
 function unitView(main) {
   const id = (location.hash.split('/')[1] || '').replace(/[^a-z0-9]/g, ''), u = T.unitById(id) || T.unit();
-  if (!u) { main.innerHTML = '<div class="empty">no units</div>'; return; }
+  if (!u) { main.innerHTML = '<div class="empty">No units</div>'; return; }
   const r = (T.S.units || {})[u.id] || {}, pct = T.unitPct(u.id), gs = T.unitGrammar(u).map(g => T.topicById[g]).filter(Boolean), cur = T.unit(), gram = g => (T.S.gram || {})[g.id] || {};
   const uq = T.unitQuestion(u), tried = u.qs.filter((q, i) => T.unitTries(u.id, 'q' + (i + 1))).length, tk = u.task;
-  const row = (k, name, sub) => '<span class="uh"><b class="disp">' + name + '</b><small>' + sub + '</small><b class="pct">' + (r[k] == null ? '' : r[k] + '%') + '</b></span><span class="ubar" aria-hidden="true"><i style="--p:' + (r[k] || 0) / 100 + '"></i></span>';
+  const row = (k, name, sub) => '<span class="uh"><b class="disp">' + name + '</b><small>' + sub + '</small><b class="pct">' + (r[k] == null ? '' : r[k] + '%') + '</b></span>' + (r[k] ? '<span class="ubar" aria-hidden="true"><i style="--p:' + r[k] / 100 + '"></i></span>' : '');
   const gNext = gs.find(g => !(gram(g).best >= 85)) || gs[0];
   /* the weakest part comes first; g, w, s, t as in the lesson */
-  const go = { g: gNext && ['grammar', () => T.start('grammar', { topic: gNext.id })], w: ['words', () => T.go('cards')], s: ['speaking', () => T.start('speak', { task: uq })], t: ['the task', () => T.startUnitTask(u)] };
+  const go = { g: gNext && ['Grammar', () => T.start('grammar', { topic: gNext.id })], w: ['Words', () => T.go('cards')], s: ['Speaking', () => T.start('speak', { task: uq })], t: ['The task', () => T.startUnitTask(u)] };
   const next = go[['g', 'w', 's', 't'].filter(k => go[k]).sort((a, b) => (r[a] || 0) - (r[b] || 0))[0]];
-  main.innerHTML = '<div class="row headrow"><a class="lnk back" href="#progress">← progress</a><p class="kicker">unit ' + Number(T.unitNum(u)) + ', ' + u.level.toLowerCase() + (cur && cur.id === u.id ? ', current' : '') + '</p></div>' +
-    '<h1 class="disp unit-h">' + esc(u.title) + '</h1><p class="unit-ru">' + esc(u.ru) + (pct == null ? '' : ' <b class="disp">' + pct + '%</b>') + '</p><div class="uparts">' +
-    (gs.length ? '<details class="part"><summary>' + row('g', 'grammar', gs.length + (gs.length === 1 ? ' topic' : ' topics')) + '</summary><div class="list">' + gs.map(g => '<button type="button" class="li tile" data-g="' + g.id + '"><span class="tx"><b>' + esc(g.title) + '</b><br><span class="small muted">' + esc(g.ru) + '</span></span>' + (gram(g).n ? T.pctHTML(gram(g).best || 0) : '') + '</button>').join('') + '</div></details>' : '') +
-    '<details class="part"><summary>' + row('w', 'words', u.words.length) + '</summary><div class="list">' + u.words.map(w => '<div class="li"><div class="tx"><b lang="en">' + esc(w[0]) + '</b><br><span class="small muted">' + esc(w[1]) + '</span></div>' + T.sayIcon(w[0]) + '</div>').join('') + '</div></details>' +
-    '<button type="button" class="part" id="usp">' + row('s', 'speaking', tried + ' of ' + u.qs.length + (uq.ielts ? ' ' + IELTS : '')) + '<span class="ask-l" lang="en">' + esc(uq.prompt) + '</span></button>' +
-    '<button type="button" class="part" id="utk">' + row('t', 'task', (tk.type === 'write' ? 'writing, ' : tk.type === 'interpret' ? 'interpreting, ' : 'speaking, ') + (tk.words ? tk.words[0] + '–' + tk.words[1] + ' words' : T.fmtTime(tk.limit))) + '<span class="ask-l">' + esc(tk.prompt) + '</span></button></div>' +
-    '<div class="row"><button type="button" class="btn full" id="unx">next: ' + next[0] + '</button></div>';
+  main.innerHTML = '<div class="row headrow"><a class="lnk back" href="#progress">← Progress</a><p class="kicker">Unit ' + Number(T.unitNum(u)) + ', ' + u.level + (cur && cur.id === u.id ? ', current' : '') + '</p></div>' +
+    '<h1 class="disp unit-h">' + esc(T.label(u.title)) + '</h1><p class="unit-ru">' + esc(u.ru) + (pct == null ? '' : ' <b class="disp">' + pct + '%</b>') + '</p><div class="uparts">' +
+    (gs.length ? '<details class="part"><summary>' + row('g', 'Grammar', gs.length + (gs.length === 1 ? ' topic' : ' topics')) + '</summary><div class="list">' + gs.map(g => '<button type="button" class="li tile" data-g="' + g.id + '"><span class="tx"><b>' + esc(g.title) + '</b><br><span class="small muted">' + esc(g.ru) + '</span></span>' + (gram(g).n ? T.pctHTML(gram(g).best || 0) : '') + '</button>').join('') + '</div></details>' : '') +
+    '<details class="part"><summary>' + row('w', 'Words', u.words.length) + '</summary><div class="list">' + u.words.map(w => '<div class="li"><div class="tx"><b lang="en">' + esc(w[0]) + '</b><br><span class="small muted">' + esc(w[1]) + '</span></div>' + T.sayIcon(w[0]) + '</div>').join('') + '</div></details>' +
+    '<button type="button" class="part" id="usp">' + row('s', 'Speaking', tried + ' of ' + u.qs.length + (uq.ielts ? ' ' + IELTS : '')) + '<span class="ask-l" lang="en">' + esc(uq.prompt) + '</span></button>' +
+    '<button type="button" class="part" id="utk">' + row('t', 'Task', (tk.type === 'write' ? 'Writing, ' : tk.type === 'interpret' ? 'Interpreting, ' : 'Speaking, ') + (tk.words ? tk.words[0] + '–' + tk.words[1] + ' words' : T.fmtTime(tk.limit))) + '<span class="ask-l">' + esc(tk.prompt) + '</span></button></div>' +
+    '<div class="row"><button type="button" class="btn full" id="unx">Next: ' + next[0] + '</button></div>';
   main.querySelector('.uparts').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) T.start('grammar', { topic: b.dataset.g }); });
   $('#usp', main).addEventListener('click', () => T.start('speak', { task: uq }));
   $('#utk', main).addEventListener('click', () => T.startUnitTask(u));
@@ -137,7 +137,7 @@ function unitView(main) {
 const TABS = { path: pathPage, numbers: numbersPage, skills: skillsPage };
 let tab = 'path';
 function render(main) {
-  main.innerHTML = T.hero({ title: 'progress' }) + '<div class="tabs" role="tablist">' + Object.keys(TABS).map(k => '<button role="tab" type="button" data-tab="' + k + '">' + k + '</button>').join('') + '</div><div id="pane" role="tabpanel"></div>';
+  main.innerHTML = T.hero({ title: 'progress' }) + '<div class="tabs" role="tablist">' + Object.keys(TABS).map(k => '<button role="tab" type="button" data-tab="' + k + '">' + T.cap1(k) + '</button>').join('') + '</div><div id="pane" role="tabpanel"></div>';
   const pane = $('#pane', main);
   const draw = () => { T.$$('.tabs button', main).forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab)); pane.innerHTML = ''; TABS[tab](pane); };
   $('.tabs', main).addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === tab) return; tab = b.dataset.tab; const go = T.flow(pane); draw(); go(); });
@@ -147,7 +147,7 @@ function pathPage(pane) { pane.innerHTML = pathHTML() + unitsHTML(); }
 
 function numbersPage(pane) {
   const known = Object.values(T.S.cards).filter(c => !c.off && T.known(c)).length;
-  if (!known && !Object.keys(T.S.days).some(dayActive)) { pane.innerHTML = '<div class="empty">no sessions yet<br><a class="lnk" href="#today">start today</a></div>'; return; }
+  if (!known && !Object.keys(T.S.days).some(dayActive)) { pane.innerHTML = '<div class="empty">No sessions yet<br><a class="lnk" href="#today">Start today</a></div>'; return; }
   pane.innerHTML = numbersHTML(known) + (T.strandsHTML ? T.strandsHTML() : '');
   calendar(pane);
 }
@@ -162,7 +162,7 @@ function calendar(pane) {
     if (act) rows.push([fmtD(d), m + ' min', String(c.review || 0), String(c.interpret || 0), String(c.speak || 0), String(c.write || 0)]);
   }
   sec.innerHTML = section('calendar', '<div class="calwrap"><div class="calday"><span>Mo</span><span></span><span>We</span><span></span><span>Fr</span><span></span><span>Su</span></div><div class="cal2" role="img" aria-label="Practice calendar, 12 weeks">' + cells + '</div></div>' +
-    '<div class="legend"><p class="calnote" aria-live="polite"></p><span>less <i class="sw l0"></i><i class="sw l1"></i><i class="sw l2"></i><i class="sw l3"></i> more</span></div>' +
+    '<div class="legend"><p class="calnote" aria-live="polite"></p><span>Less <i class="sw l0"></i><i class="sw l1"></i><i class="sw l2"></i><i class="sw l3"></i> More</span></div>' +
     (rows.length ? table(['Day', 'Time', 'Cards', 'Interpreting', 'Speaking', 'Writing'], rows.reverse()) : ''));
   pane.append(sec);
   const cal = $('.cal2', sec), note = $('.calnote', sec), tips = cal.querySelectorAll('[data-tip]'); let on = null;
@@ -186,11 +186,11 @@ function skillsPage(pane) {
   const types = {};
   Object.values(T.S.cards).filter(c => c.deck === 'mistake' && !c.off).forEach(c => { const t = String((c.data || {}).type || 'other').toLowerCase(), k = TYPE_RU[t] || (t.charAt(0).toUpperCase() + t.slice(1)); types[k] = (types[k] || 0) + 1; });
   const wrong = Object.keys(types).map(k => ({ k, v: types[k] })).sort((a, b) => b.v - a.v).slice(0, 8);
-  if (wrong.length) add('common mistakes', hbars(wrong) + '<p class="row"><a class="lnk" href="#mistakes">all mistakes</a></p>');
+  if (wrong.length) add('common mistakes', hbars(wrong) + '<p class="row"><a class="lnk" href="#mistakes">All mistakes</a></p>');
   /* the weakest topics first: they are the ones to repeat */
   const topics = (T.grammar || []).filter(g => (T.S.gram[g.id] || {}).n).map(g => ({ k: g.title, v: T.S.gram[g.id].best || 0 })).sort((a, b) => a.v - b.v);
   if (topics.length) add('grammar', hbars(topics.slice(0, 8), '%') + (topics.length > 8 ? '<details class="more"><summary>' + (topics.length - 8) + ' more</summary>' + hbars(topics.slice(8), '%') + '</details>' : ''));
-  if (!pane.firstChild) pane.innerHTML = '<div class="stage"><h2 class="disp">nothing to measure yet</h2><p>После пары устных ответов и упражнений здесь появятся темп речи, уровень, частые ошибки и темы по грамматике.</p><div class="row"><a class="btn full" href="#speak">speaking</a></div></div>';
+  if (!pane.firstChild) pane.innerHTML = '<div class="stage"><h2 class="disp">Nothing to measure yet</h2><p>После пары устных ответов и упражнений здесь появятся темп речи, уровень, частые ошибки и темы по грамматике.</p><div class="row"><a class="btn full" href="#speak">Speaking</a></div></div>';
 }
 T.views.progress = { render };
 T.views.unit = { render: unitView };

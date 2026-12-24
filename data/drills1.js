@@ -46,7 +46,7 @@ TTF.drills.push(
 ["write","wrote","written","писать"],["overhear","overheard","overheard","подслушать, случайно услышать"],["rewrite","rewrote","rewritten","переписывать"],["outgrow","outgrew","outgrown","перерасти"]
 ]},
 
-{id:"tns", title:"Tenses", ru:"Времена: раскройте скобки", color:"blue", topics:["pres","pp","ppc","nar","fut","pfut"], ins:"Поставьте глагол в нужную форму", items:[
+{id:"tns", title:"Tenses", ru:"Времена: раскрой скобки", color:"blue", topics:["pres","pp","ppc","nar","fut","pfut"], ins:"Поставь глагол в нужную форму", items:[
 ["gap","Look! It ___ (snow) again.","is snowing","Происходит прямо сейчас (Look!): Present Continuous."],
 ["gap","Water ___ (boil) at 100 degrees Celsius.","boils","Научный факт: Present Simple."],
 ["gap","The committee usually ___ (meet) on Tuesdays.","meets","Регулярное действие (usually): Present Simple, окончание -s."],
@@ -104,7 +104,7 @@ TTF.drills.push(
 ["mc","By the time the police arrived, the protesters ___.","had gone home|went home|have gone home",0,"Ушли раньше, чем приехала полиция: Past Perfect."]
 ]},
 
-{id:"artd", title:"Articles", ru:"Артикли a, an, the или ничего", color:"yellow", topics:["art","artp"], ins:"Вставьте a, an, the или — (если артикль не нужен)", items:[
+{id:"artd", title:"Articles", ru:"Артикли a, an, the или ничего", color:"yellow", topics:["art","artp"], ins:"Вставь a, an, the или — (если артикль не нужен)", items:[
 ["gap","___ European Union has its own parliament.","The|the","Названия союзов и организаций: the European Union, the UN."],
 ["gap","She is ___ economist at the World Bank.","an","Профессия в единственном числе — a/an; economist начинается с гласного звука."],
 ["gap","___ Russia is the largest country in the world.","—","Большинство названий стран — без артикля."],
@@ -116,7 +116,7 @@ TTF.drills.push(
 ["gap","There's ___ university in our town.","a","university начинается со звука [j], поэтому a, а не an."],
 ["gap","It took me ___ hour to get there.","an","h не читается: an hour."],
 ["gap","___ poor often suffer most in a crisis.","the","the + прилагательное = группа людей: the poor, the rich, the young."],
-["gap","___ information you sent me was very useful.","the","Конкретная информация (та, что вы прислали) — the."],
+["gap","___ information you sent me was very useful.","the","Конкретная информация (та, что ты прислал) — the."],
 ["gap","___ knowledge is power.","—","Неисчисляемое в общем смысле — без артикля."],
 ["gap","My grandmother is in ___ hospital with a broken leg.","—","in hospital, at school, in prison — когда речь о назначении места (как пациент, ученик)."],
 ["gap","He was sent to ___ prison for fraud.","—","to prison — как заключённый, без артикля."],
@@ -142,7 +142,7 @@ TTF.drills.push(
 ["gap","We need ___ unanimous decision.","a","unanimous начинается со звука [j]: a unanimous."],
 ["gap","___ United Kingdom consists of four nations.","the","Названия с Kingdom, Republic, States, Union — с the."],
 ["gap","___ Great Britain is an island.","—","Great Britain — без артикля."],
-["gap","I'm reading ___ book you recommended.","the","Конкретная книга (та, что вы посоветовали) — the."],
+["gap","I'm reading ___ book you recommended.","the","Конкретная книга (та, что ты посоветовал) — the."],
 ["gap","___ society needs clear rules.","—","Общество в общем смысле — без артикля."],
 ["gap","She works as ___ interpreter.","an","as + профессия: an interpreter."],
 ["gap","___ Thames runs through London.","the","Реки — с the."],

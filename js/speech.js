@@ -17,9 +17,9 @@ const LS = 'take-the-floor.stt';
 const CACHE = 'transformers-cache';
 
 T.STT_MODELS = {
-  'whisper-base': { key: 'whisper-base', id: 'onnx-community/whisper-base.en', kind: 'whisper', name: 'Whisper Base', size: '≈ 105 mb', note: 'recommended' },
-  'moonshine-base': { key: 'moonshine-base', id: 'onnx-community/moonshine-base-ONNX', kind: 'moonshine', name: 'Moonshine Base', size: '≈ 90 mb', note: 'fast' },
-  'whisper-small': { key: 'whisper-small', id: 'onnx-community/whisper-small.en', kind: 'whisper', name: 'Whisper Small', size: '≈ 280 mb', note: 'accurate, for computers' }
+  'whisper-base': { key: 'whisper-base', id: 'onnx-community/whisper-base.en', kind: 'whisper', name: 'Whisper Base', size: '≈ 105 MB', note: 'Recommended' },
+  'moonshine-base': { key: 'moonshine-base', id: 'onnx-community/moonshine-base-ONNX', kind: 'moonshine', name: 'Moonshine Base', size: '≈ 90 MB', note: 'Fast' },
+  'whisper-small': { key: 'whisper-small', id: 'onnx-community/whisper-small.en', kind: 'whisper', name: 'Whisper Small', size: '≈ 280 MB', note: 'Accurate, for computers' }
 };
 
 const ua = navigator.userAgent || '';
@@ -656,14 +656,14 @@ T.speech = {
 };
 
 /* ---------- download dialog ---------- */
-const fmtMB = b => (b / 1048576).toFixed(b > 104857600 ? 0 : 1).replace('.', ',') + ' mb';
+const fmtMB = b => (b / 1048576).toFixed(b > 104857600 ? 0 : 1).replace('.', ',') + ' MB';
 T.sttSetup = function (after) {
   if (T.inClaude || !canLocal) return;
   const m = curModel();
   T.modal('<h2 class="disp">Speech</h2>' +
     '<p style="margin-top:10px">Speech recognition model: <b>' + esc(m.name) + '</b> · ' + esc(m.size) + '</p>' +
     '<div class="prog" id="sp" hidden><i style="--p:0"></i></div><p class="small" id="ss" role="status" style="min-height:1.5em"></p>' +
-    '<div class="row end"><button class="btn ghost" type="button" data-close>later</button><button class="btn red" type="button" id="sgo">download model</button></div>', (box, close) => {
+    '<div class="row end"><button class="btn ghost" type="button" data-close>Later</button><button class="btn red" type="button" id="sgo">Download model</button></div>', (box, close) => {
     const go = T.$('#sgo', box), bar = T.$('#sp', box), st = T.$('#ss', box);
     const onP = e => {
       if (!box.isConnected) { T.off('stt', onP); return; }
@@ -690,21 +690,21 @@ T.sttPrefs = function (host) {
   const draw = async () => {
     if (!host.isConnected) return;
     const p = prefs(), m = curModel(), md = mode(), have = canLocal ? await isCached(m) : false;
-    const engSeg = '<div class="seg" data-stt="engine" style="flex-wrap:wrap">' + [['auto', 'auto'], ['groq', 'Groq'], ['gemini', 'Google'], ['local', 'in app'], ['web', 'browser']].filter(o => o[0] !== 'web' || canWeb).filter(o => o[0] !== 'local' || canLocal).filter(o => (o[0] !== 'groq' && o[0] !== 'gemini') || canCloud)
+    const engSeg = '<div class="seg" data-stt="engine" style="flex-wrap:wrap">' + [['auto', 'Auto'], ['groq', 'Groq'], ['gemini', 'Google'], ['local', 'In app'], ['web', 'Browser']].filter(o => o[0] !== 'web' || canWeb).filter(o => o[0] !== 'local' || canLocal).filter(o => (o[0] !== 'groq' && o[0] !== 'gemini') || canCloud)
       .map(o => '<button type="button" data-v="' + o[0] + '" aria-pressed="' + (p.engine === o[0]) + '">' + o[1] + '</button>').join('') + '</div>';
     const modelList = Object.keys(T.STT_MODELS).map(k => { const x = T.STT_MODELS[k]; return '<button type="button" class="opt" data-sttm="' + k + '" aria-pressed="' + (m.key === k) + '"><span style="flex:1"><b>' + esc(x.name) + '</b> · ' + esc(x.size) + '<br><span class="small muted">' + esc(x.note) + '</span></span>' + '</button>'; }).join('');
     const chosen = p.engine === 'groq' || p.engine === 'gemini' ? p.engine : '', ready = cloudNow();
     const gnote = !chosen || ready[0] === chosen ? '' : !keyOf(chosen) ? ' A key is needed: <a href="#ai">AI</a>.' : ' ' + NAME[chosen] + ' is unavailable.';
     const now = md === 'cloud' ? 'Now: <b>' + NAME[ready[0] || cloudAll()[0]] + '</b>' + (T.speech.usageText() ? '<br>Today: ' + esc(T.speech.usageText()) : '')
-      : md === 'local' ? 'Now: <b>' + esc(m.name) + '</b>' + (have ? (W.loaded && W.key === m.key ? ' · loaded' : ' · downloaded') : ' · <b>not downloaded</b>')
-      : md === 'web' ? 'Now: <b>browser</b>' : 'Speech recognition is unavailable.';
+      : md === 'local' ? 'Now: <b>' + esc(m.name) + '</b>' + (have ? (W.loaded && W.key === m.key ? ' · loaded' : ' · downloaded') : ' · <b>Not downloaded</b>')
+      : md === 'web' ? 'Now: <b>Browser</b>' : 'Speech recognition is unavailable.';
     const nowAll = now + gnote;
-    host.innerHTML = '<div class="prefrow"><div><h3>how to recognize speech</h3></div><div>' + engSeg + '</div></div>' +
-      (canLocal ? '<div class="prefrow" style="grid-template-columns:1fr"><div><h3>on-device model</h3></div><div class="opts">' + modelList + '</div></div>' : '') +
+    host.innerHTML = '<div class="prefrow"><div><h3>How to recognize speech</h3></div><div>' + engSeg + '</div></div>' +
+      (canLocal ? '<div class="prefrow" style="grid-template-columns:1fr"><div><h3>On-device model</h3></div><div class="opts">' + modelList + '</div></div>' : '') +
       '<p class="small" id="sttnow" style="margin:12px 0 10px">' + nowAll + '</p>' +
-      '<div class="row">' + (canLocal && !have ? '<button class="btn red sm" type="button" id="sttdl">download model</button>' : '') +
+      '<div class="row">' + (canLocal && !have ? '<button class="btn red sm" type="button" id="sttdl">Download model</button>' : '') +
       '<button class="btn sm" type="button" id="stttest">' + T.icon.mic + ' test recognition</button>' +
-      (canLocal && have ? '<button class="btn ghost sm" type="button" id="sttdel">delete model</button>' : '') + '</div>';
+      (canLocal && have ? '<button class="btn ghost sm" type="button" id="sttdel">Delete model</button>' : '') + '</div>';
   };
   host.addEventListener('click', e => {
     const b = e.target.closest('[data-stt] [data-v]');
@@ -713,7 +713,7 @@ T.sttPrefs = function (host) {
     if (mb) { savePrefs({ model: mb.dataset.sttm }); draw(); return; }
     if (e.target.closest('#sttdl')) { T.sttSetup(draw); return; }
     if (e.target.closest('#sttdel')) {
-      T.modal('<h2 class="disp">Delete model</h2><p style="margin-top:10px">Delete ' + esc(curModel().name) + ' from this device? You can download it again later.</p><div class="row end" style="margin-top:14px"><button class="btn ghost" data-close type="button">cancel</button><button class="btn" id="sdo" type="button">delete model</button></div>', (box, close) => {
+      T.modal('<h2 class="disp">Delete model</h2><p style="margin-top:10px">Delete ' + esc(curModel().name) + ' from this device? You can download it again later.</p><div class="row end" style="margin-top:14px"><button class="btn ghost" data-close type="button">Cancel</button><button class="btn danger" id="sdo" type="button">Delete model</button></div>', (box, close) => {
         T.$('#sdo', box).addEventListener('click', () => { close(); removeModel(curModel()).then(() => { T.toast('Model deleted'); draw(); }); });
       });
       return;
@@ -730,7 +730,7 @@ T.sttTest = function () {
   const phrase = T.pick(['The government has announced new sanctions against the regime.', 'I believe that diplomacy is more effective than military pressure.', 'Could you tell me where the nearest metro station is?', 'In my opinion, the election results reflect deep social divisions.']);
   T.modal('<h2 class="disp">Test</h2><p class="en"><b>' + esc(phrase) + '</b></p>' +
     '<div class="microw"><button class="mic" type="button" id="tmic" aria-label="Start speaking">' + T.icon.mic + '</button><div class="small" id="tst" role="status">' + esc(T.speech.label().replace(/^./, c => c.toUpperCase())) + '</div></div>' +
-    '<div class="partial" id="tpart"></div><div class="answer" id="tout" style="min-height:2em;margin:8px 0"></div><p class="small muted" id="tinfo"></p><div class="row end"><button class="btn ghost" type="button" data-close>close</button></div>', (box, close) => {
+    '<div class="partial" id="tpart"></div><div class="answer" id="tout" style="min-height:2em;margin:8px 0"></div><p class="small muted" id="tinfo"></p><div class="row end"><button class="btn ghost" type="button" data-close>Close</button></div>', (box, close) => {
     const mic = T.$('#tmic', box), st = T.$('#tst', box), out = T.$('#tout', box), part = T.$('#tpart', box), info = T.$('#tinfo', box);
     let text = '', t0 = 0;
     const target = {

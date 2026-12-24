@@ -90,7 +90,7 @@ listening: [
   ['C2', 'It would be disingenuous to pretend that the sanctions have had no effect; the real question is whether it is the effect their architects intended.', 'The speaker suggests that the sanctions…', ['may have had effects other than the intended ones.', 'had no effect at all.', 'worked exactly as planned.', 'should be lifted immediately.'], 0]
 ],
 speaking: [
-  { id: 's1', sec: 60, prompt: 'Tell me about yourself: what you study, what you are interested in and why you are learning English.', ru: 'Расскажите о себе: что вы изучаете, чем интересуетесь и зачем учите английский.' },
-  { id: 's2', sec: 90, prompt: 'Some people say that social media is bad for democracy. Do you agree? Give reasons and an example.', ru: 'Говорят, что соцсети вредят демократии. Согласны ли вы? Приведите доводы и пример.' }
+  { id: 's1', sec: 60, prompt: 'Tell me about yourself: what you study, what you are interested in and why you are learning English.', ru: 'Расскажи о себе: что ты изучаешь, чем интересуешься и зачем учишь английский.' },
+  { id: 's2', sec: 90, prompt: 'Some people say that social media is bad for democracy. Do you agree? Give reasons and an example.', ru: 'Говорят, что соцсети вредят демократии. Согласен ли ты? Приведи доводы и пример.' }
 ]
 };

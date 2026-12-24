@@ -12,7 +12,7 @@ const at = (x, y, w, h) => 'left:' + u(x) + ';top:' + u(y) + ';width:' + u(w) + 
 /* data-f: the kind of a shape (h a stripe across, v a bar, o a circle). From section to section shapes of a kind turn into each other (js/motion.js) */
 const band = (f, c, st) => '<i data-f="' + f + '" style="background:' + c + ';' + st + '"></i>';
 const low = (c, b, h) => band('h', c, 'left:0;right:0;bottom:' + u(b) + ';height:' + u(h));
-const bar = (c, bottom) => band('v', c, 'left:20px;width:22px;top:' + u(18) + ';bottom:' + u(bottom));
+const bar = (c, bottom) => band('v', c, 'left:var(--m);width:22px;top:' + u(18) + ';bottom:' + u(bottom));
 const disc = (x, y, d, c) => band('o', c, at(x, y, d, d) + ';border-radius:50%');
 const img = (n, x, y, w, ratio, rot) => '<img class="ob" alt="" draggable="false" decoding="sync" src="' + ART + n + '.webp" style="' + at(x, y, w, w * ratio) + ';--r:' + (rot || 0) + 'deg">';
 /* a scene: colours that fill the cover, then the board */
@@ -76,11 +76,13 @@ const POSTER = {
   book: () => scene(low(K, 34, 22) + bar(R, 56), disc(144, 8, 220, B) + img('book', 158, 6, 208, 540 / 480, 4)),
   shelf: () => scene(low(R, 0, 22) + bar(Y, 22), disc(144, 8, 220, Y) + img('book', 158, 6, 208, 540 / 480, 4)),
   pencil: () => scene(low(K, 34, 22) + bar(R, 56), disc(138, 4, 226, P) + img('pencil', 132, 0, 244, 1)),
-  steps: () => scene(low(K, 0, 22) + bar(B, 22), disc(150, 6, 218, Y) + img('steps', 148, 4, 222, 540 / 480))
+  steps: () => scene(low(K, 0, 22) + bar(Y, 22), disc(150, 6, 218, B) + img('steps', 148, 4, 222, 540 / 480)),
+  /* settings, the key, the level test, put-off tasks: only the title on its colour, no picture */
+  plain: () => ''
 };
 /* which poster a screen gets; the title plate colour goes with the poster */
-const SCREEN = { today: 'today', grammar: 'bricks', chunks: 'bricks', drills: 'pencil', write: 'pencil', words: 'type', cards: 'cards', review: 'cards', phrasebook: 'book', mistakes: 'book', texts: 'paper', refs: 'shelf', progress: 'steps', level: 'steps', skipped: 'steps', ai: 'steps', prefs: 'steps', summary: 'steps' };
-const PLATE = { today: 'k', mic: 'k', bricks: 'w', type: 'r', cards: 'w', paper: 'y', book: 'k', shelf: 'y', pencil: 'w', steps: 'k' };
+const SCREEN = { today: 'today', grammar: 'bricks', chunks: 'bricks', drills: 'pencil', write: 'pencil', words: 'type', cards: 'type', review: 'cards', phrasebook: 'book', mistakes: 'book', texts: 'paper', refs: 'shelf', progress: 'steps', level: 'plain', skipped: 'plain', ai: 'plain', prefs: 'plain', summary: 'steps' };
+const PLATE = { today: 'k', mic: 'k', bricks: 'w', type: 'r', cards: 'w', paper: 'y', book: 'k', shelf: 'y', pencil: 'w', steps: 'k', plain: 'k' };
 T.posterOf = name => SCREEN[name] || 'mic';
 T.cover = function (title, name, cls) {
   const p = T.posterOf(name), tear = p === 'today' && newDay();
@@ -110,9 +112,10 @@ function solid(d, c, attr) {
 const box = (x, y, w, h, r) => 'M' + (x + r) + ' ' + y + 'h' + (w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r + 'v' + (h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1-' + r + ' ' + r + 'h-' + (w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1-' + r + '-' + r + 'v-' + (h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + '-' + r + 'z';
 const TAB = {
   today: o => solid('M12 31a16 16 0 0 1 32 0z', o ? 'r' : 'g') + solid(box(5, 33, 46, 7, 2.5), 'k'),
+  /* a microphone: the head, the arch that holds it, the foot */
+  speaking: o => solid('M12 22h5.5v2a10.5 10.5 0 0 0 21 0v-2H44v2a16 16 0 0 1-13 15.7V42h7v5H18v-5h7v-2.3A16 16 0 0 1 12 24z', 'k') + solid(box(20.5, 4, 15, 27, 7.5), o ? 'r' : 'g'),
   grammar: o => solid('M28 11c-11 0-17 7-17 16s6 16 17 16h15V11h-9v3c-2-2-4-3-6-3zM27.5 20c4 0 6.5 3 6.5 7s-2.5 7-6.5 7-6.5-3-6.5-7 2.5-7 6.5-7z', o ? 'b' : 'g', 'fill-rule="evenodd"'),
   words: o => solid(box(9, 12, 11, 31, 2), o ? 'y' : 'g') + solid(box(22, 7, 11, 36, 2), o ? 'r' : 'k') + solid(box(34, 14, 10, 30, 2), o ? 'b' : 'g', 'transform="rotate(-13 40 40)"'),
-  cards: o => solid(box(22, 8, 23, 31, 4), o ? 'r' : 'g', 'transform="rotate(11 34 24)"') + solid(box(10, 11, 23, 31, 4), 'w', 'transform="rotate(-7 22 26)"') + '<circle cx="21" cy="27" r="5" fill="' + (o ? '#C8352A' : '#1D1B19') + '"/>',
   texts: o => solid(box(8, 9, 40, 33, 3), 'w') + '<path d="M13 15h30" stroke="#1D1B19" stroke-width="4"/><rect x="13" y="22" width="13" height="14" fill="' + (o ? '#C8352A' : '#8F887B') + '"/><path d="M30 24h13M30 29.5h13M30 35h13" stroke="#1D1B19" stroke-width="2"/>'
 };
 /* both states are drawn once and cross-fade */

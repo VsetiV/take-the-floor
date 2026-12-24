@@ -10,14 +10,14 @@ const day = ts => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', mon
 function draw(main) {
   const D = T.deferred().slice().sort((a, b) => a.ts - b.ts), ready = D.filter(d => !T.blocked(d.kind));
   main.innerHTML = T.hero({ title: 'skipped' }) + '<div class="stage">' + (D.length
-    ? '<p>' + (ready.length ? 'Отложенные задания ждут здесь без штрафа. Их можно сделать, когда получится говорить и слушать.' : 'Сейчас включён тихий режим, поэтому задания ждут.') + '</p><div class="row"><button type="button" class="btn full" id="sk-first"' + (ready.length ? '' : ' disabled') + '>do in order</button></div>'
-    : '<h2 class="disp">all done</h2><p>Сюда попадают задания, которые ты откладываешь кнопками «can’t speak» и «can’t listen».</p>') + '</div>' +
+    ? '<p>' + (ready.length ? 'Отложенные задания ждут здесь без штрафа. Их можно сделать, когда получится говорить и слушать.' : 'Сейчас включён тихий режим, поэтому задания ждут.') + '</p><div class="row"><button type="button" class="btn full" id="sk-first"' + (ready.length ? '' : ' disabled') + '>Do in order</button></div>'
+    : '<h2 class="disp">All done</h2><p>Сюда попадают задания, которые ты откладываешь кнопками «Can’t speak» и «Can’t listen».</p>') + '</div>' +
     (D.length ? '<div id="sk-list"></div>' : '');
   if (!D.length) return;
   T.moreList($('#sk-list', main), D, d => {
     const k = KIND[d.kind] || KIND.speak, name = esc(d.title || d.id);
-    return '<div class="li"><button type="button" class="tx" data-open="' + esc(d.id) + '"' + (T.blocked(d.kind) ? ' disabled' : '') + '><b class="three">' + name + '</b><span class="small muted">' + esc(VIEW[d.view] || d.view) + ', ' + k[0] + ', ' + day(d.ts) + '</span></button>' +
-      '<button type="button" class="btn ghost icon" data-drop="' + esc(d.id) + '" aria-label="remove: ' + name + '">' + T.icon.close + '</button></div>';
+    return '<div class="li"><button type="button" class="tx" data-open="' + esc(d.id) + '"' + (T.blocked(d.kind) ? ' disabled' : '') + '><b class="three">' + name + '</b><span class="small muted">' + esc(T.label(VIEW[d.view] || d.view)) + ', ' + k[0] + ', ' + day(d.ts) + '</span></button>' +
+      '<button type="button" class="btn ghost icon" data-drop="' + esc(d.id) + '" aria-label="Remove: ' + name + '">' + T.icon.close + '</button></div>';
   });
   $('#sk-first', main).addEventListener('click', () => T.openDeferred(ready[0]));
   $('#sk-list', main).addEventListener('click', e => {
@@ -26,7 +26,7 @@ function draw(main) {
     if (!x) return;
     const d = D.find(y => y.id === x.dataset.drop), li = x.closest('.li'), go = T.flow(li.parentNode, { out: li });
     T.undefer(d.id); li.remove(); go(); if (!T.deferred().length) T.turn('soft', () => draw(main));
-    T.toast('removed', { label: 'undo', fn: () => { T.S.deferred.push(d); T.save(); T.emit('deferred'); T.turn('soft', () => draw(main)); } });
+    T.toast('Removed', { label: 'undo', fn: () => { T.S.deferred.push(d); T.save(); T.emit('deferred'); T.turn('soft', () => draw(main)); } });
   });
 }
 T.views.skipped = { render: draw };

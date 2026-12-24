@@ -39,7 +39,7 @@ u05: { q: [
   ["Describe a news outlet or a channel you follow. You should say what it covers, how often you read it and why you like it.", 90, 2],
   ["How do you check whether a story is true?", 45, 0],
   ["Do people today know more about the world than their parents did? Why, or why not?", 60, 3]],
- t: { type: "interpret", limit: 60, prompt: "Скажите по-английски, как будто переводите другу новости: «Вчера правительство объявило о новых мерах. По данным агентства, они уже вступили в силу. Министр ещё не ответил на вопросы журналистов.»",
+ t: { type: "interpret", limit: 60, prompt: "Скажи по-английски, как будто переводите другу новости: «Вчера правительство объявило о новых мерах. По данным агентства, они уже вступили в силу. Министр ещё не ответил на вопросы журналистов.»",
   a: "Yesterday the government announced new measures. According to the agency, they have already come into force. The minister hasn't answered journalists' questions yet." } },
 u06: { q: [
   ["What are you doing this weekend?", 45, 1],
@@ -60,7 +60,7 @@ u08: { q: [
   ["Which city would you like to live in, and how is it better than yours?", 45, 1],
   ["Compare studying alone with studying in a group. Which works better for you?", 45, 0],
   ["Is it fair to compare countries by the size of their economies? What else should we look at?", 60, 3]],
- t: { type: "interpret", limit: 60, prompt: "Скажите по-английски: «Жизнь в столице намного дороже, чем в большинстве других городов, но зарплаты там выше. Чем больше город, тем труднее найти тихий район. Маленькие города не такие шумные, как большие.»",
+ t: { type: "interpret", limit: 60, prompt: "Скажи по-английски: «Жизнь в столице намного дороже, чем в большинстве других городов, но зарплаты там выше. Чем больше город, тем труднее найти тихий район. Маленькие города не такие шумные, как большие.»",
   a: "Life in the capital is much more expensive than in most other cities, but salaries are higher there. The bigger the city, the harder it is to find a quiet area. Small towns aren't as noisy as big cities." } },
 u09: { q: [
   ["What did you eat yesterday? Was it a healthy day?", 45, 1],
@@ -81,7 +81,7 @@ u11: { q: [
   ["How do people in your country find out about candidates?", 45, 0],
   ["What qualities does a good candidate need?", 60, 3],
   ["Should voting be compulsory? Give one argument for and one against, then say what you think.", 75, 3]],
- t: { type: "interpret", limit: 60, prompt: "Скажите по-английски: «Президента выбирают на четыре года. Кандидаты проводят кампании, а избиратели голосуют на участках. Результаты объявят завтра утром.»",
+ t: { type: "interpret", limit: 60, prompt: "Скажи по-английски: «Президента выбирают на четыре года. Кандидаты проводят кампании, а избиратели голосуют на участках. Результаты объявят завтра утром.»",
   a: "The president is elected for four years. The candidates run campaigns, and voters cast their votes at polling stations. The results will be announced tomorrow morning." } },
 u12: { q: [
   ["Have you ever complained about something you bought? What happened?", 45, 1],
@@ -103,14 +103,14 @@ u14: { q: [
   ["Describe a building or a public place that you like. You should say where it is, what it looks like, what people do there, and explain why you like it.", 90, 2],
   ["What makes an institution, such as a court or a university, trustworthy?", 60, 3],
   ["Do we expect too much from public figures? Explain your view.", 60, 3]],
- t: { type: "interpret", limit: 75, prompt: "Скажите по-английски: «Это эксперт, который консультирует правительство. Её доклад, который вышел в мае, обсуждали на встрече, где присутствовали послы. Люди, чьё мнение она изучала, живут в небольших городах.»",
+ t: { type: "interpret", limit: 75, prompt: "Скажи по-английски: «Это эксперт, который консультирует правительство. Её доклад, который вышел в мае, обсуждали на встрече, где присутствовали послы. Люди, чьё мнение она изучала, живут в небольших городах.»",
   a: "She is an expert who advises the government. Her report, which came out in May, was discussed at a meeting where ambassadors were present. The people whose opinions she studied live in small towns." } },
 u15: { q: [
   ["What is the best advice anyone has ever given you? What exactly did they say?", 60, 1],
   ["What did your teachers at school often tell you to do or not to do?", 45, 1],
   ["Tell me about a misunderstanding: what did one person say, and what did the other one think?", 60, 0],
   ["Should journalists publish what an official told them in private? Why, or why not?", 60, 3]],
- t: { type: "interpret", limit: 60, prompt: "Скажите по-английски: «Министр заявил, что переговоры продолжатся, и отрицал, что стороны разошлись во мнениях. Журналист спросил, когда пройдёт следующая встреча. Министр ответил, что дату пока не выбрали.»",
+ t: { type: "interpret", limit: 60, prompt: "Скажи по-английски: «Министр заявил, что переговоры продолжатся, и отрицал, что стороны разошлись во мнениях. Журналист спросил, когда пройдёт следующая встреча. Министр ответил, что дату пока не выбрали.»",
   a: "The minister said that the talks would continue and denied that the two sides had disagreed. A journalist asked when the next meeting would take place. The minister replied that they had not chosen a date yet." } },
 u16: { q: [
   ["What do you enjoy doing with other people, and what do you prefer to do alone?", 45, 1],
@@ -138,7 +138,7 @@ u19: { q: [
   ["How are decisions made in your group, family or team?", 45, 0],
   ["Why do states join international organisations if they lose some freedom?", 60, 3],
   ["Should any country have the right to block a decision of the majority? Give reasons.", 75, 3]],
- t: { type: "interpret", limit: 75, prompt: "Скажите по-английски: «Резолюция была принята большинством голосов, но договор ещё должен быть ратифицирован парламентами. Сейчас обсуждаются сроки. Считается, что он вступит в силу в следующем году.»",
+ t: { type: "interpret", limit: 75, prompt: "Скажи по-английски: «Резолюция была принята большинством голосов, но договор ещё должен быть ратифицирован парламентами. Сейчас обсуждаются сроки. Считается, что он вступит в силу в следующем году.»",
   a: "The resolution was adopted by a majority vote, but the treaty still has to be ratified by the parliaments. The timetable is being discussed now. It is believed that the treaty will come into force next year." } },
 u20: { q: [
   ["How much do you use your phone a day? Has the figure gone up or down?", 45, 1],
@@ -152,7 +152,7 @@ u21: { q: [
   ["Think of a famous unsolved question or mystery. What do you think must have happened?", 60, 0],
   ["What might your city look like in thirty years?", 60, 3],
   ["Is it dangerous when experts make predictions in public and turn out to be wrong? Why?", 60, 3]],
- t: { type: "interpret", limit: 75, prompt: "Скажите по-английски: «Он, наверное, опоздал на рейс. Он не мог получить наше письмо, иначе он бы уже ответил. Возможно, он сменил номер телефона. Надо было позвонить ему вчера.»",
+ t: { type: "interpret", limit: 75, prompt: "Скажи по-английски: «Он, наверное, опоздал на рейс. Он не мог получить наше письмо, иначе он бы уже ответил. Возможно, он сменил номер телефона. Надо было позвонить ему вчера.»",
   a: "He must have missed his flight. He can't have received our letter, otherwise he would have answered by now. He may have changed his phone number. We should have called him yesterday." } },
 u22: { q: [
   ["What do you like most about your neighbourhood? What annoys you?", 45, 1],
@@ -209,7 +209,7 @@ u29: { q: [
   ["Compare the words 'protester', 'activist' and 'rioter'. How does each one shape our opinion?", 60, 0],
   ["Is it possible to report the news without any bias at all?", 75, 3],
   ["Should schools teach children how the media work? What exactly would you teach?", 90, 3]],
- t: { type: "interpret", limit: 75, prompt: "Скажите по-английски: «Прочитав заголовок, многие не открывают статью. Заголовки, написанные ради кликов, вводят читателей в заблуждение. Не зная контекста, трудно судить о событии.»",
+ t: { type: "interpret", limit: 75, prompt: "Скажи по-английски: «Прочитав заголовок, многие не открывают статью. Заголовки, написанные ради кликов, вводят читателей в заблуждение. Не зная контекста, трудно судить о событии.»",
   a: "Having read the headline, many people don't open the article. Headlines written for clicks mislead readers. Without knowing the context, it is hard to judge an event." } },
 u30: { q: [
   ["What natural place near you would you hate to lose?", 45, 0],
@@ -230,7 +230,7 @@ u32: { q: [
   ["What will your country's biggest cities have achieved, or failed to achieve, by 2040?", 60, 3],
   ["Do military alliances make the world safer, or do they create new tensions?", 90, 3],
   ["Are cyberattacks as serious a threat as traditional weapons? Explain.", 75, 3]],
- t: { type: "interpret", limit: 75, prompt: "Скажите по-английски: «Страны, которые ещё не ратифицировали договор, должны сделать это до конца года; иначе переговоры окажутся под угрозой. К тому времени эксперты уже подготовят новый проект. Стороны вот-вот согласуют дату встречи.»",
+ t: { type: "interpret", limit: 75, prompt: "Скажи по-английски: «Страны, которые ещё не ратифицировали договор, должны сделать это до конца года; иначе переговоры окажутся под угрозой. К тому времени эксперты уже подготовят новый проект. Стороны вот-вот согласуют дату встречи.»",
   a: "The countries that have not yet ratified the treaty are to do so by the end of the year; otherwise the talks will be at risk. By then, the experts will have prepared a new draft. The two sides are about to agree on a date for the meeting." } },
 u33: { q: [
   ["Would you prefer an interesting job with a low salary or a boring one with a high salary?", 45, 1],

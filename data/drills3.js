@@ -2,7 +2,7 @@
 window.TTF = window.TTF || {};
 TTF.drills = TTF.drills || [];
 TTF.drills.push(
-{id:"vfd", title:"Verb patterns", ru:"to do, doing или do: инфинитив, герундий, Complex Object", color:"yellow", topics:["ger","inf","cobj","caus"], ins:"Поставьте глагол в нужную форму", items:[
+{id:"vfd", title:"Verb patterns", ru:"to do, doing или do: инфинитив, герундий, Complex Object", color:"yellow", topics:["ger","inf","cobj","caus"], ins:"Поставь глагол в нужную форму", items:[
 ["gap","I want ___ (study) abroad.","to study","want + to do."],
 ["gap","She enjoys ___ (read) detective stories.","reading","enjoy + -ing."],
 ["gap","They let us ___ (use) the library at night.","use","let somebody do — без to."],
@@ -53,7 +53,7 @@ TTF.drills.push(
 ["gap","I had my passport ___ (renew) last month.","renewed","have something done — кто-то сделал для меня."]
 ]},
 
-{id:"ordd", title:"Word order", ru:"Порядок слов: вопросы, наречия, инверсия", color:"red", topics:["q","adv","inv"], ins:"Соберите предложение из слов", items:[
+{id:"ordd", title:"Word order", ru:"Порядок слов: вопросы, наречия, инверсия", color:"red", topics:["q","adv","inv"], ins:"Собери предложение из слов", items:[
 ["ord","Could you tell me where the station is?","Косвенный вопрос: прямой порядок (the station is)."],
 ["ord","Do you know what time the meeting starts?","После Do you know … — прямой порядок, без does."],
 ["ord","I wonder why he resigned so suddenly.","I wonder why + подлежащее + сказуемое."],
@@ -130,7 +130,7 @@ TTF.drills.push(
 ["mc","Neither of the answers ___ correct.","is|are|be",0,"neither of — в формальном стиле единственное число."]
 ]},
 
-{id:"wfd", title:"Word formation", ru:"Словообразование: нужная форма слова", color:"yellow", topics:[], ins:"Образуйте нужное слово от слова в скобках", items:[
+{id:"wfd", title:"Word formation", ru:"Словообразование: нужная форма слова", color:"yellow", topics:[], ins:"Образуй нужное слово от слова в скобках", items:[
 ["gap","The ___ (decide) to leave the EU shocked many.","decision","decide → decision."],
 ["gap","Despite the crisis, the party showed remarkable ___ (unite).","unity","unite → unity (единство); union — союз."],
 ["gap","His ___ (succeed) as a lawyer surprised nobody.","success","succeed → success."],
@@ -240,7 +240,7 @@ TTF.drills.push(
 ["mc","We ran and got there just ___ to see the start of the ceremony.","in time|on time|at time",0,"in time — вовремя, успев к чему-то."]
 ]},
 
-{id:"phd", title:"Phrasal verbs", ru:"Фразовые глаголы: put off, look after, break out …", color:"blue", topics:["conf"], ins:"Вставьте нужное слово (частицу или предлог)", items:[
+{id:"phd", title:"Phrasal verbs", ru:"Фразовые глаголы: put off, look after, break out …", color:"blue", topics:["conf"], ins:"Вставь нужное слово (частицу или предлог)", items:[
 ["gap","The meeting has been put ___ until next week.","off","put off — отложить."],
 ["gap","Can you look ___ my cat while I'm away?","after","look after — присматривать."],
 ["gap","We've run ___ of milk.","out","run out of — закончиться."],
@@ -285,7 +285,7 @@ TTF.drills.push(
 ["gap","The new rules will be phased ___ over two years.","in","phase in — вводить постепенно."]
 ]},
 
-{id:"cmpd", title:"Comparison & adverbs", ru:"Степени сравнения, прилагательное или наречие", color:"yellow", topics:["cmp","adv"], ins:"Поставьте слово в нужную форму", items:[
+{id:"cmpd", title:"Comparison & adverbs", ru:"Степени сравнения, прилагательное или наречие", color:"yellow", topics:["cmp","adv"], ins:"Поставь слово в нужную форму", items:[
 ["gap","Moscow is ___ (big) than St Petersburg.","bigger","Короткое прилагательное: -er (удвоение g)."],
 ["gap","This is the ___ (good) book I've ever read.","best","good — better — the best."],
 ["gap","The situation is getting ___ (bad) every day.","worse","bad — worse — the worst."],

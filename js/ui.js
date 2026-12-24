@@ -29,9 +29,17 @@ T.navItems = [
   ['prefs', 'Settings', 'Настройки', 'you']
 ];
 T.navGroups = { home: '', speak: 'speak', practice: 'practice', vocab: 'vocabulary', read: 'read', you: 'you' };
-/* the bottom bar: five main sections; the rest is in the menu */
-T.tabItems = [['today', 'today'], ['grammar', 'grammar'], ['words', 'words'], ['cards', 'cards'], ['texts', 'read']];
-T.isTab = name => T.tabItems.some(t => t[0] === name);
+/* the bottom bar: five sections, [the first screen, name, its group in the menu]. On any screen of a group its icon is lit; the group «you» has only the menu.
+   «speaking» is the list of everything you do aloud (js/v-speak.js); the cards are a tab inside «words» (T.wordTabs) */
+T.tabItems = [['today', 'today', 'home'], ['speaking', 'speak', 'speak'], ['grammar', 'grammar', 'practice'], ['words', 'words', 'vocab'], ['texts', 'read', 'read']];
+/* screens that are in no group but belong to one */
+const HOME_OF = { speaking: 'speak', summary: 'home', unit: 'home' };
+T.groupOf = name => HOME_OF[name] || (T.navItems.find(n => n[0] === name) || [])[3] || '';
+T.tabOf = name => (T.tabItems.find(t => t[2] === T.groupOf(name)) || [])[0] || '';
+T.isTab = name => name === 'cards' || T.tabItems.some(t => t[0] === name);
+/* ordinary spelling for a name that is kept in small letters: a step of the plan, a type of task. Small letters stay on posters, in the menu and in the bottom bar */
+T.cap1 = s => { s = String(s == null ? '' : s); return s.charAt(0).toUpperCase() + s.slice(1); };
+T.label = s => T.cap1(String(s == null ? '' : s).replace(/\b(ai|ielts|english|russian|uk|us|un|eu)\b/gi, w => ({ english: 'English', russian: 'Russian' })[w.toLowerCase()] || w.toUpperCase()).replace(/\b([abc][12]\+?)(?![a-z0-9])/gi, w => w.toUpperCase()).replace(/(^|\s)i(?=\s|$)/g, '$1I'));
 T.views = {};
 
 /* ---------- icons ---------- */
@@ -57,22 +65,22 @@ T.hero = (o) => {
   return T.cover(title, name) + (o.extra ? '<div class="under">' + o.extra + '</div>' : '');
 };
 /* the colour of a section, shared by the poster and the top bar: the five tabs have their own, other screens take the colour of their menu group */
-const COVER = { today: 'blue', grammar: 'blue', words: 'yellow', cards: 'red', texts: 'ink', summary: 'sand', unit: 'sand' }, GROUP_COVER = { speak: 'red', practice: 'blue', vocab: 'yellow', read: 'ink', you: 'sand' };
+const COVER = { today: 'blue', speaking: 'red', grammar: 'blue', texts: 'ink', summary: 'sand', unit: 'sand' }, GROUP_COVER = { speak: 'red', practice: 'blue', vocab: 'yellow', read: 'ink', you: 'sand' };
 T.coverOf = name => COVER[name] || GROUP_COVER[(T.navItems.find(n => n[0] === name) || [])[3]] || 'ink';
 const wide = window.matchMedia('(min-width:640px)'), mouse = window.matchMedia('(hover:hover) and (pointer:fine)');
 /* the next thing to press gets the focus (for the keyboard and the screen reader; the keyboard of a phone goes away), without a ring where there is only a finger */
 T.aim = el => { if (el) el.focus({ preventScroll: true, focusVisible: mouse.matches }); };
 /* a message at the top edge, one at a time: it stays as long as it takes to read it, and it waits while the app is not on the screen; act: { label, fn }, a way to undo */
 T.toast = function (msg, act) {
-  const el = document.createElement('div'), far = -20, gone = () => T.motion.hide(el, far), time = (act ? 4500 : 2200) + msg.length * 45; el.className = 'toast'; el.textContent = msg;
-  if (act) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lnk inv'; b.textContent = act.label; b.addEventListener('click', () => { gone(); act.fn(); }); el.appendChild(b); }
+  const el = document.createElement('div'), far = -20, gone = () => T.motion.hide(el, far), time = (act ? 4500 : 2200) + msg.length * 45; el.className = 'toast'; el.textContent = T.cap1(msg);
+  if (act) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lnk inv'; b.textContent = T.cap1(act.label); b.addEventListener('click', () => { gone(); act.fn(); }); el.appendChild(b); }
   T.$$('.toast').forEach(t => T.motion.hide(t, far));
   (T.$('.notes') || document.body).appendChild(el); T.motion.show(el, far);
   const leave = () => { if (document.hidden) document.addEventListener('visibilitychange', () => setTimeout(leave, 1500), { once: true }); else gone(); }; setTimeout(leave, time);
 };
 /* words that were said but not handed in are not lost with the screen, nor with an app that the phone has closed in the background:
    T.unsaid = () => ({ view, intent }) or nothing, set while there is an answer in the works; a message offers the way back to it */
-const UNSAID = 'take-the-floor.unsaid', offer = w => { if (w && T.views[w.view]) setTimeout(() => T.toast('Your answer is kept.', { label: 'back to it', fn: () => T.start(w.view, w.intent) }), 600); };
+const UNSAID = 'take-the-floor.unsaid', offer = w => { if (w && T.views[w.view]) setTimeout(() => T.toast('Your answer is kept.', { label: 'Back to it', fn: () => T.start(w.view, w.intent) }), 600); };
 T.leave = () => { const u = T.unsaid; T.unsaid = null; offer(u && u()); };
 document.addEventListener('visibilitychange', () => {
   try { const w = document.hidden && T.unsaid && T.unsaid(); if (w) localStorage.setItem(UNSAID, JSON.stringify(w)); else localStorage.removeItem(UNSAID); } catch (e) { /* private mode */ }
@@ -113,8 +121,8 @@ T.modal = function (html, bind) {
   T.aim(box.querySelector('input,textarea') || box);
   return close;
 };
-T.sayIcon = (text, what) => T.canSpeak() ? '<button class="btn ghost icon" data-say="' + esc(text) + '" type="button" aria-label="' + esc(what || 'listen') + ': ' + esc(text) + '">' + T.icon.play + '</button>' : '';
-T.sayBtn = (text, label) => T.canSpeak() ? '<button class="btn ghost sm" data-say="' + esc(text) + '" type="button">' + T.icon.play + (label ? ' ' + esc(label) : ' Listen') + '</button>' : '';
+T.sayIcon = (text, what) => T.canSpeak() ? '<button class="btn ghost icon" data-say="' + esc(text) + '" type="button" aria-label="' + esc(what || 'Listen') + ': ' + esc(text) + '">' + T.icon.play + '</button>' : '';
+T.sayBtn = (text, label) => T.canSpeak() ? '<button class="btn ghost sm" data-say="' + esc(text) + '" type="button">' + T.icon.play + (label ? ' ' + esc(T.cap1(label)) : ' Listen') + '</button>' : '';
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-say]'); if (!b) return;
   e.preventDefault(); T.speak(b.getAttribute('data-say'), b.dataset.rate ? { rate: +b.dataset.rate } : null);
@@ -137,11 +145,11 @@ T.gradeRow = function (card, sug) {
 T.thinking = label => '<div class="thinking" role="status"><i></i><span>' + esc(label || (T.inClaude ? 'Claude' : 'AI') + ' is reading your answer…') + '</span></div>';
 T.copyText = async function (text) {
   try { await navigator.clipboard.writeText(text); T.toast('Copied'); return true; }
-  catch (e) { T.modal('<h2 class="disp">Copy</h2><p>Select the text and copy it by hand:</p><textarea readonly class="big" aria-label="text to copy">' + esc(text) + '</textarea><div class="row end" style="margin-top:12px"><button class="btn" data-close>close</button></div>'); return false; }
+  catch (e) { T.modal('<h2 class="disp">Copy</h2><p>Select the text and copy it by hand:</p><textarea readonly class="big" aria-label="Text to copy">' + esc(text) + '</textarea><div class="row end" style="margin-top:12px"><button class="btn" data-close>Close</button></div>'); return false; }
 };
 
 /* v3 skip: can't listen / can't speak. info = {id, view, ref, title}; the task is put in the queue (T.defer) and then() leaves it. */
-const DEFER = { listen: ['can\'t listen', 'headphones-off'], speak: ['can\'t speak', 'mic-off'] };
+const DEFER = { listen: ['Can\'t listen', 'headphones-off'], speak: ['Can\'t speak', 'mic-off'] };
 T.deferBtn = kind => '<button class="lnk defer" type="button" data-defer="' + kind + '" title="Skip without penalty: the task stays in Skipped">' +
   ((T.icoNames || []).indexOf(DEFER[kind][1]) >= 0 ? T.ico(DEFER[kind][1], 18) + ' ' : '') + DEFER[kind][0] + '</button>';
 T.deferBind = function (root, kind, info, then) {
@@ -166,7 +174,7 @@ T.halt = async b => { if (b.halting) return false; b.halting = true; try { await
 /* v4: the time and the limit in fixed-width digits, the limit smaller, so the timer never wraps or jumps */
 T.setTimerText = (tm, sec, limit) => { tm.innerHTML = '<b>' + T.fmtTime(sec) + '</b>' + (limit ? '<span class="lim"> / ' + T.fmtTime(limit) + '</span>' : ''); };
 /* shown when a recording could not be recognised: it is kept, one tap tries it again */
-const RERUN = '<button class="btn sm" type="button" data-rerun hidden style="justify-self:start">try again</button>';
+const RERUN = '<button class="btn sm" type="button" data-rerun hidden style="justify-self:start">Try again</button>';
 /* few free recordings left: say so in time */
 const leftSay = () => { const l = T.speech && !T.inClaude && T.speech.mode() === 'cloud' ? T.speech.left() : null; return l != null && l <= 20 ? 'Groq: ' + T.count(l, 'recording') + ' left today.' : ''; };
 /* recognised words go to the end of the field; its last line and the key under it stay in view */
@@ -176,8 +184,8 @@ T.speakBox = function (host, opts) {
   opts = opts || {};
   const el = document.createElement('div'); el.className = 'speakbox';
   el.innerHTML = '<div class="microw"><button class="mic" type="button" aria-label="Start speaking">' + T.icon.mic + '</button><div><div class="tm" aria-live="off">0:00</div><div class="hint st" role="status"></div></div></div>' + RERUN +
-    '<div class="partial" aria-live="polite"></div><textarea placeholder="' + esc(String(opts.placeholder || 'your words appear here, you can edit them')) + '" aria-label="Your answer"></textarea>' +
-    '<div class="row links"><button class="lnk" type="button" data-me hidden>' + T.icon.play + ' listen to yourself</button>' + (opts.again ? '<button class="lnk" type="button" data-again hidden>start over</button>' : '') + (opts.defer ? T.deferBtn('speak') : '') + '</div><p class="hint kb"></p>';
+    '<div class="partial" aria-live="polite"></div><textarea placeholder="' + esc(String(opts.placeholder || 'Your words appear here, you can edit them')) + '" aria-label="Your answer"></textarea>' +
+    '<div class="row links"><button class="lnk" type="button" data-me hidden>' + T.icon.play + ' Listen to yourself</button>' + (opts.again ? '<button class="lnk" type="button" data-again hidden>Start over</button>' : '') + (opts.defer ? T.deferBtn('speak') : '') + '</div><p class="hint kb"></p>';
   host.appendChild(el);
   if (opts.defer) T.deferBind(el, 'speak', opts.defer);
   const mic = T.$('.mic', el), tm = T.$('.tm', el), st = T.$('.st', el), ta = T.$('textarea', el), part = T.$('.partial', el), kb = T.$('.kb', el), me = T.$('[data-me]', el), over = T.$('[data-again]', el), skip = T.$('.defer', el);
@@ -265,7 +273,7 @@ T.speakBox = function (host, opts) {
 T.answerBox = function (host, opts) {
   opts = opts || {};
   const el = document.createElement('div'); el.className = 'ansbox';
-  el.innerHTML = '<div class="ansrow"><textarea rows="2" placeholder="' + esc(String(opts.placeholder || 'Say or type it in English').toLowerCase()) + '" aria-label="Your answer" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea><button class="mic sm" type="button" aria-label="Speak">' + T.icon.mic + '</button></div><div class="partial" aria-live="polite"></div><p class="hint"></p>' + RERUN + (opts.defer ? '<div class="row" style="margin-top:6px">' + T.deferBtn('speak') + '</div>' : '');
+  el.innerHTML = '<div class="ansrow"><textarea rows="2" placeholder="' + esc(String(opts.placeholder || 'Say or type it in English')) + '" aria-label="Your answer" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea><button class="mic sm" type="button" aria-label="Speak">' + T.icon.mic + '</button></div><div class="partial" aria-live="polite"></div><p class="hint"></p>' + RERUN + (opts.defer ? '<div class="row" style="margin-top:6px">' + T.deferBtn('speak') + '</div>' : '');
   host.appendChild(el);
   if (opts.defer) T.deferBind(el, 'speak', opts.defer);
   const ta = T.$('textarea', el), mic = T.$('.mic', el), part = T.$('.partial', el), hint = T.$('.hint', el);
@@ -317,7 +325,7 @@ const page = () => T.$('.page');
 /* a state that changes how the screen and the things around it look: home-lock, docked (the main button stands at the foot), insess, hascont, kb */
 T.state = (name, on) => [document.documentElement, document.body, page()].forEach(e => e.classList.toggle(name, !!on));
 function badge(id) {
-  const n = id === 'review' ? T.due().length : id === 'mistakes' && T.mistakesDue ? T.mistakesDue().length : id === 'skipped' && T.deferred ? T.deferred().length : 0;
+  const n = id === 'review' ? T.reviewToday() : id === 'mistakes' && T.mistakesDue ? T.mistakesDue().length : id === 'skipped' && T.deferred ? T.deferred().length : 0;
   return n ? '<span class="badge">' + n + '</span>' : '';
 }
 /* the menu: one sheet of colour per group with its object; the same list stands on the left on wide screens */
@@ -351,7 +359,7 @@ T.openMenu = () => openSheet(true);
 const brand = '<a class="brand" href="#today" aria-label="Take the Floor: today"><b>take the floor</b></a>';
 T.shell = function () {
   document.body.innerHTML = '<div class="app"><aside class="rail">' + brand + '<div class="navwrap"></div></aside>' +
-    '<div class="col"><div class="page"><header class="topbar">' + brand + '<button class="tbbtn" type="button" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="sheet">' + T.ico('menu', 26) + '</button></header>' +
+    '<div class="col"><div class="page"><header class="topbar">' + brand + '<span class="tbname" aria-hidden="true"></span><button class="tbbtn" type="button" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="sheet">' + T.ico('menu', 26) + '</button></header>' +
     '<main id="main" tabindex="-1"></main></div></div></div>' +
     '<i class="edge"></i><nav class="tabbar" aria-label="Main sections"></nav>' +
     '<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden="true"><i class="veil"></i><div class="sheethead"><b class="disp">menu</b><button class="tbbtn" type="button" id="sheetClose" aria-label="Close menu">' + T.ico('close', 26) + '</button></div><div class="sheetnav"></div></div>' +
@@ -372,6 +380,8 @@ T.shell = function () {
   });
   /* close on outside tap or scroll */
   document.addEventListener('click', e => { if (T.$('.wpop') && !e.target.closest('.wpop') && Date.now() - T.wordPopAt() > 80 && !(e.target.closest('#main') && T.wordAt && /[A-Za-z]{2,}/.test(T.wordAt(e.clientX, e.clientY) || ''))) T.closeWordPop(); }, true);
+  /* the name of the section takes the place of the name of the app as soon as its title has gone under the bar */
+  window.addEventListener('scroll', named, { passive: true }); window.addEventListener('resize', named);
   window.addEventListener('scroll', () => { if (T.$('.wpop') && !T.wordPopMoving()) T.closeWordPop(); }, { passive: true });
   T.$('#menuBtn').addEventListener('click', () => openSheet(true));
   T.$('#sheetClose').addEventListener('click', () => openSheet(false));
@@ -380,8 +390,11 @@ T.shell = function () {
   /* the bottom bar: neighbours fade into each other; a tap on the open section returns to its beginning */
   T.$('.tabbar').addEventListener('click', e => {
     const a = e.target.closest('a'); if (!a) return; e.preventDefault();
-    if (a.dataset.v !== currentName()) T.go(a.dataset.v, 'fade');
-    else if (trail[at].intent || trail[at].inner) T.go(a.dataset.v, 'pop');
+    /* from a screen inside the section back to its first screen: the same step back as the swipe, when it was opened from there */
+    const v = a.dataset.v, on = currentName();
+    if (v !== on && v === T.tabOf(on)) { if (trail[at - 1] && trail[at - 1].h === '#' + v) history.back(); else T.go(v, 'pop'); }
+    else if (v !== on) T.go(v, 'fade');
+    else if (trail[at].intent || trail[at].inner) T.go(v, 'pop');
     else window.scrollTo({ top: 0, behavior: T.calm() ? 'auto' : 'smooth' });
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && T.$('#sheet.open')) openSheet(false); });
@@ -454,22 +467,34 @@ function updateChrome() {
   ch = put(T.$('.tabbar'), 'tabs', tabsHTML()) || ch;
   if (ch) markNav();
 }
-function markNav() { const v = currentName(); T.$$('.nav a, .tabbar a, .snav a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); }
+function markNav() {
+  const v = currentName(), tab = T.tabOf(v);
+  T.$$('.nav a, .snav a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  T.$$('.tabbar a').forEach(a => { if (a.dataset.v === tab) a.setAttribute('aria-current', tab === v ? 'page' : 'true'); else a.removeAttribute('aria-current'); });
+}
+/* what the screen is called in the bar: what its title plate says, without the numbers beside it */
+const titleOf = name => (T.tabItems.find(t => t[0] === name) || [])[1] || String((T.navItems.find(n => n[0] === name) || [])[1] || name).toLowerCase();
+/* after every drawing (js/motion.js, T.turn). exer: an exercise, on a computer it stands in the middle of the free place (css) */
+T.dress = () => { const main = T.$('#main'), hero = T.$('.hero.cover', main); T.state('exer', !!T.$('#stage', main) && !(hero && hero.offsetHeight)); T.place(); named(); };
+function named() {
+  const p = page(), bar = p && T.$('.topbar', p); if (!bar || !bar.offsetHeight) return;
+  const plate = T.$('.plate', p); T.state('named', currentName() !== 'today' && !(plate && plate.offsetHeight && plate.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom + 2));
+}
 function render() {
   const name = currentName(), v = T.views[name], p = page(), main = T.$('#main');
   if (current && current.leave) { try { current.leave(); } catch (e) { console.error(e); } }
   T.stopSpeak(); T.dictStop();
   viewHandlers.forEach(h => T.off(h[0], h[1])); viewHandlers = []; T.keyFn = null; T.strandNow = null;
   T.$$('.modal').forEach(m => m.close()); if (T.closeWordPop) T.closeWordPop();
-  main.innerHTML = ''; T.state('docked', false);
+  main.innerHTML = ''; T.state('docked', false); T.$('.tbname', p).textContent = titleOf(name);
   current = v; p.dataset.cov = T.coverOf(name);
   try { v.render(main); } catch (e) { console.error(e); main.innerHTML = '<div class="note r">Something went wrong. Reload the page.</div>'; }
   const cover = T.$('.cover', main), bar = document.querySelector('meta[name=theme-color]'); p.dataset.p = cover ? cover.dataset.p : ''; if (bar) bar.content = { red: '#C8352A', blue: '#1E4FA3', yellow: '#E9B32A', ink: '#151413', sand: '#EADDC2' }[p.dataset.cov];
   /* v4.2: the home is exactly one screen and cannot scroll (phones only; CSS decides) */
   T.state('home-lock', name === 'today' && !!main.querySelector('.home'));
   if (T.afterRender) { try { T.afterRender(name); } catch (e) { console.error(e); } }
-  markNav();
-  const t = T.navItems.find(n => n[0] === name); document.title = 'Take the Floor' + (t && name !== 'today' ? ' · ' + t[1] : '');
+  T.dress(); markNav();
+  const t = T.navItems.find(n => n[0] === name); document.title = 'Take the Floor' + (t && name !== 'today' ? ' · ' + t[1] : name === 'speaking' ? ' · Speak' : '');
 }
 /* the same screen again, with something in it changed: it stays where it is scrolled */
 T.rerender = () => { T.intent = trail[at].intent; T.turn('soft', () => { const y = window.scrollY; render(); window.scrollTo(0, y); }); };

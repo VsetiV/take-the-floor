@@ -2,7 +2,7 @@
 window.TTF = window.TTF || {};
 TTF.drills = TTF.drills || [];
 TTF.drills.push(
-{id:"prepd", title:"Prepositions", ru:"Предлоги: глаголы, прилагательные, время и место", color:"red", topics:["prep"], ins:"Вставьте предлог (или —, если он не нужен)", items:[
+{id:"prepd", title:"Prepositions", ru:"Предлоги: глаголы, прилагательные, время и место", color:"red", topics:["prep"], ins:"Вставь предлог (или —, если он не нужен)", items:[
 ["gap","It all depends ___ the weather.","on","depend on."],
 ["gap","Are you interested ___ joining the debate club?","in","interested in + -ing."],
 ["gap","The minister was accused ___ corruption.","of","accuse somebody of something."],
@@ -57,7 +57,7 @@ TTF.drills.push(
 ["gap","He entered ___ the room quietly.","—","enter без предлога: enter the room."]
 ]},
 
-{id:"pasd", title:"Passive transformations", ru:"Пассив: перепишите предложение", color:"blue", topics:["pass","pas2"], ins:"Перепишите в пассиве", items:[
+{id:"pasd", title:"Passive transformations", ru:"Пассив: перепиши предложение", color:"blue", topics:["pass","pas2"], ins:"Перепиши в пассиве", items:[
 ["tx","They built the bridge in 1890.","The bridge was built in 1890.","Past Simple → was/were + V3."],
 ["tx","Someone has stolen my bike.","My bike has been stolen.","Present Perfect → has/have been + V3; someone опускается."],
 ["tx","People speak English all over the world.","English is spoken all over the world.","Present Simple → is/are + V3."],
@@ -73,11 +73,11 @@ TTF.drills.push(
 ["tx","They offered her a job at the embassy.","She was offered a job at the embassy.|A job at the embassy was offered to her.","Человек в роли подлежащего: She was offered …"],
 ["tx","Nurses look after the patients very well.","The patients are looked after very well (by nurses).|The patients are very well looked after (by nurses).","Глагол с предлогом: предлог остаётся после глагола — are looked after."],
 ["tx","Everyone laughed at his proposal.","His proposal was laughed at (by everyone).","Предлог at остаётся в конце."],
-["tx","People say that the minister is ill.","The minister is said to be ill.|It is said that the minister is ill.","It is said that … или He is said to …","Перепишите: It is said that … или The minister is said to …"],
-["tx","People believe that the economy is recovering.","The economy is believed to be recovering.|It is believed that the economy is recovering.","Длительное действие: to be + -ing.","Перепишите: It is believed … или The economy is believed …"],
-["tx","People think that the fire was started deliberately.","The fire is thought to have been started deliberately.|It is thought that the fire was started deliberately.","Действие в прошлом: to have been + V3.","Перепишите: It is thought … или The fire is thought …"],
-["tx","They expect that the talks will last two days.","The talks are expected to last two days.|It is expected that the talks will last two days.","be expected to + глагол.","Перепишите: It is expected … или The talks are expected …"],
-["tx","Journalists report that thousands have fled the city.","Thousands are reported to have fled the city.|It is reported that thousands have fled the city.","Предшествующее действие: to have + V3.","Перепишите: It is reported … или Thousands are reported …"],
+["tx","People say that the minister is ill.","The minister is said to be ill.|It is said that the minister is ill.","It is said that … или He is said to …","Перепиши: It is said that … или The minister is said to …"],
+["tx","People believe that the economy is recovering.","The economy is believed to be recovering.|It is believed that the economy is recovering.","Длительное действие: to be + -ing.","Перепиши: It is believed … или The economy is believed …"],
+["tx","People think that the fire was started deliberately.","The fire is thought to have been started deliberately.|It is thought that the fire was started deliberately.","Действие в прошлом: to have been + V3.","Перепиши: It is thought … или The fire is thought …"],
+["tx","They expect that the talks will last two days.","The talks are expected to last two days.|It is expected that the talks will last two days.","be expected to + глагол.","Перепиши: It is expected … или The talks are expected …"],
+["tx","Journalists report that thousands have fled the city.","Thousands are reported to have fled the city.|It is reported that thousands have fled the city.","Предшествующее действие: to have + V3.","Перепиши: It is reported … или Thousands are reported …"],
 ["tx","We must finish the report by Friday.","The report must be finished by Friday.","must + be + V3."],
 ["tx","You can't solve this problem quickly.","This problem can't be solved quickly.","can't + be + V3."],
 ["tx","They haven't published the results yet.","The results haven't been published yet.","Отрицание: haven't been + V3."],
@@ -95,7 +95,7 @@ TTF.drills.push(
 ["tx","Somebody should have told me.","I should have been told.","Модальный глагол в прошлом: should have been + V3."]
 ]},
 
-{id:"repd", title:"Reported speech", ru:"Косвенная речь: перескажите", color:"yellow", topics:["rep","repv"], ins:"Передайте в косвенной речи", items:[
+{id:"repd", title:"Reported speech", ru:"Косвенная речь: перескажи", color:"yellow", topics:["rep","repv"], ins:"Передай в косвенной речи", items:[
 ["tx","He said, “I live in Moscow.”","He said (that) he lived in Moscow.|He said (that) he lives in Moscow.","Сдвиг времён: live → lived (если это всё ещё правда, можно и lives)."],
 ["tx","She said, “I'm working on a new project.”","She said (that) she was working on a new project.","am working → was working."],
 ["tx","The minister said, “We have reached an agreement.”","The minister said (that) they had reached an agreement.","have reached → had reached; we → they."],
@@ -111,29 +111,29 @@ TTF.drills.push(
 ["tx","“Please sit down,” she said to the guests.","She asked the guests to sit down.|She told the guests to sit down.","ask somebody to do."],
 ["tx","“Close the door,” he told me.","He told me to close the door.","tell somebody to do."],
 ["tx","“Why did you vote for him?” she asked me.","She asked me why I had voted for him.|She asked me why I voted for him.","did you vote → I had voted."],
-["tx","“I'm sorry I'm late,” he said.","He apologised for being late.","apologise for + -ing.","Используйте глагол apologise"],
-["tx","“You should see a doctor,” she told him.","She advised him to see a doctor.","advise somebody to do.","Используйте глагол advise"],
-["tx","“I didn't take the money,” he said.","He denied taking the money.|He denied having taken the money.|He denied that he had taken the money.","deny + -ing.","Используйте глагол deny"],
-["tx","“I'll help you,” she said to me.","She offered to help me.|She promised to help me.","offer / promise + to do.","Используйте offer или promise"],
-["tx","“Let's postpone the vote,” the speaker said.","The speaker suggested postponing the vote.|The speaker suggested that they (should) postpone the vote.|The speaker suggested that we (should) postpone the vote.","suggest + -ing или suggest that … (should) do; не suggest to do.","Используйте глагол suggest"],
-["tx","“You stole my idea!” she said to him.","She accused him of stealing her idea.|She accused him of having stolen her idea.","accuse somebody of + -ing.","Используйте глагол accuse"],
-["tx","“I won't sign this document,” the minister said.","The minister refused to sign the document.|The minister refused to sign that document.","refuse to do.","Используйте глагол refuse"],
-["tx","“Don't touch the wires,” the engineer told us.","The engineer warned us not to touch the wires.","warn somebody not to do.","Используйте глагол warn"],
-["tx","“Yes, I made a mistake,” the president said.","The president admitted making a mistake.|The president admitted having made a mistake.|The president admitted (that) he had made a mistake.","admit + -ing или admit that …","Используйте глагол admit"],
+["tx","“I'm sorry I'm late,” he said.","He apologised for being late.","apologise for + -ing.","Используй глагол apologise"],
+["tx","“You should see a doctor,” she told him.","She advised him to see a doctor.","advise somebody to do.","Используй глагол advise"],
+["tx","“I didn't take the money,” he said.","He denied taking the money.|He denied having taken the money.|He denied that he had taken the money.","deny + -ing.","Используй глагол deny"],
+["tx","“I'll help you,” she said to me.","She offered to help me.|She promised to help me.","offer / promise + to do.","Используй offer или promise"],
+["tx","“Let's postpone the vote,” the speaker said.","The speaker suggested postponing the vote.|The speaker suggested that they (should) postpone the vote.|The speaker suggested that we (should) postpone the vote.","suggest + -ing или suggest that … (should) do; не suggest to do.","Используй глагол suggest"],
+["tx","“You stole my idea!” she said to him.","She accused him of stealing her idea.|She accused him of having stolen her idea.","accuse somebody of + -ing.","Используй глагол accuse"],
+["tx","“I won't sign this document,” the minister said.","The minister refused to sign the document.|The minister refused to sign that document.","refuse to do.","Используй глагол refuse"],
+["tx","“Don't touch the wires,” the engineer told us.","The engineer warned us not to touch the wires.","warn somebody not to do.","Используй глагол warn"],
+["tx","“Yes, I made a mistake,” the president said.","The president admitted making a mistake.|The president admitted having made a mistake.|The president admitted (that) he had made a mistake.","admit + -ing или admit that …","Используй глагол admit"],
 ["tx","“Can you help me?” she asked.","She asked (me) if I could help her.|She asked (me) whether I could help her.|She asked me to help her.","can → could; if / whether."],
 ["tx","“The Earth goes round the Sun,” the teacher said.","The teacher said (that) the Earth goes round the Sun.|The teacher said (that) the Earth went round the Sun.","Общеизвестный факт: сдвиг времён не обязателен."],
 ["tx","“I have been waiting for an hour,” he complained.","He complained (that) he had been waiting for an hour.","have been waiting → had been waiting."],
 ["tx","“Did you enjoy the lecture?” my friend asked me.","My friend asked me if I had enjoyed the lecture.|My friend asked me whether I had enjoyed the lecture.|My friend asked me if I enjoyed the lecture.","did you enjoy → I had enjoyed."],
 ["tx","“Who is in charge here?” the journalist asked.","The journalist asked who was in charge there.|The journalist asked who was in charge here.","Вопрос к подлежащему: who was in charge; here → there."],
-["tx","“Remember to lock the door,” Mum told me.","Mum reminded me to lock the door.","remind somebody to do.","Используйте глагол remind"],
+["tx","“Remember to lock the door,” Mum told me.","Mum reminded me to lock the door.","remind somebody to do.","Используй глагол remind"],
 ["tx","“I will never give up,” the candidate said.","The candidate said (that) he would never give up.|The candidate said (that) she would never give up.|The candidate said (that) they would never give up.","will → would."],
 ["tx","“How long have you lived here?” she asked him.","She asked him how long he had lived there.|She asked him how long he had been living there.","have lived → had lived; here → there."],
-["tx","“Well done! You've won!” the coach said to the team.","The coach congratulated the team on winning.|The coach congratulated the team on their victory.|The coach congratulated the team on their win.","congratulate somebody on + -ing.","Используйте глагол congratulate"],
+["tx","“Well done! You've won!” the coach said to the team.","The coach congratulated the team on winning.|The coach congratulated the team on their victory.|The coach congratulated the team on their win.","congratulate somebody on + -ing.","Используй глагол congratulate"],
 ["tx","“We're leaving now,” they said.","They said (that) they were leaving.|They said (that) they were leaving then.|They said (that) they were leaving now.","are leaving → were leaving; now → then."],
 ["tx","“Shall I open the window?” he asked.","He offered to open the window.|He asked if he should open the window.|He asked whether he should open the window.","Предложение помощи: offer to do."]
 ]},
 
-{id:"cndd", title:"Conditionals & wishes", ru:"Условные предложения и I wish", color:"red", topics:["cond","wish"], ins:"Поставьте глагол в нужную форму", items:[
+{id:"cndd", title:"Conditionals & wishes", ru:"Условные предложения и I wish", color:"red", topics:["cond","wish"], ins:"Поставь глагол в нужную форму", items:[
 ["gap","If it ___ (rain), we'll stay at home.","rains","Первый тип: if + Present Simple, will в главной части."],
 ["gap","If I ___ (be) you, I would apologise.","were|was","Совет: If I were you … (was — разговорный вариант)."],
 ["gap","If they ___ (call) an election tomorrow, the opposition would win.","called","Второй тип: if + Past Simple, would в главной части."],

@@ -22,7 +22,7 @@ S.start = function (opts) {
   S.armed = true;
   if (opts && opts.quick) {
     const rv = items().find(x => x.t === 'review'), keys = (rv && !rv.ok ? ['review'] : []).concat(T.blocked && T.blocked('speak') ? [] : [QUICK.t]);
-    if (!keys.length) return T.toast('quiet mode is on');
+    if (!keys.length) return T.toast('No speaking today: quiet mode is on.');
     T.S.session = { date: T.today(), keys, i: 0, quick: true };
     return open(0);
   }
@@ -44,7 +44,7 @@ function check() {
   if (cont || !b || b.i !== cur.i) return;
   const it = item(cur.keys[cur.i]); if (!it || !it.ok || (b.ok && !b.dirty)) return;
   const el = cont = document.createElement('div'), next = cur.keys[ahead(cur)]; el.className = 'contbar';
-  el.innerHTML = '<button type="button" class="btn">' + (next ? 'continue · ' + esc(next) : 'finish · summary') + '</button>';
+  el.innerHTML = '<button type="button" class="btn">' + (next ? 'Continue: ' + esc(T.label(next)) : 'Finish') + '</button>';
   el.firstChild.addEventListener('click', () => S.next());
   document.body.append(el); T.motion.show(el, 90); T.state('hascont', true);
 }
@@ -67,10 +67,10 @@ S.skip = function () {
   const cur = S.cur(); if (!cur) return;
   const from = cur.i; if (ahead(cur) >= cur.n) return S.end();
   S.next();
-  T.toast('step skipped', { label: 'undo', fn: () => { const c = S.cur(); if (c) reopen(from); } });
+  T.toast('Step skipped', { label: 'Undo', fn: () => { const c = S.cur(); if (c) reopen(from); } });
 };
 S.confirmEnd = function () {
-  T.modal('<h2 class="disp">end session?</h2><p class="muted">Your progress today stays saved.</p><div class="row end"><button type="button" class="btn ghost" data-close>keep going</button><button type="button" class="btn" data-ok>end session</button></div>',
+  T.modal('<h2 class="disp">End the session?</h2><p class="muted">Your progress today stays saved.</p><div class="row end"><button type="button" class="btn ghost" data-close>Keep going</button><button type="button" class="btn" data-ok>End session</button></div>',
     (box, close) => box.querySelector('[data-ok]').addEventListener('click', () => { close(); S.end(); }));
 };
 T.afterRender = function (name) {
@@ -79,17 +79,17 @@ T.afterRender = function (name) {
   const cur = S.cur(); if (!cur || name === 'summary') return;
   const s = T.S.session;
   if (S.armed || !s.h) { s.h = seg(); S.armed = false; T.save(); }
-  const bar = document.createElement('div'); bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'session');
+  const bar = document.createElement('div'); bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Session');
   if (seg() === s.h) {
     T.state('insess', true); soon(); if (!S.base) S.base = { i: cur.i, ok: false }; /* the app was opened again in the middle of a step */
     /* the bar already says what this is */
-    const k = $('h1.kicker', main); if (k && k.textContent === cur.keys[cur.i]) k.classList.add('sr');
+    const k = $('h1.kicker', main); if (k && k.textContent.toLowerCase() === cur.keys[cur.i]) k.classList.add('sr');
     bar.className = 'stepbar';
-    bar.innerHTML = '<span class="sb-n tnum">' + (cur.i + 1) + '/' + cur.n + '</span><span class="sb-t">' + esc(cur.keys[cur.i]) + '</span>' +
-      '<button type="button" class="lnk" data-next>' + (ahead(cur) < cur.n ? 'skip step' : 'summary') + '</button><button type="button" class="tbbtn sb-x" data-end aria-label="end session" title="end session">' + T.icon.close + '</button>';
+    bar.innerHTML = '<span class="sb-n tnum">' + (cur.i + 1) + '/' + cur.n + '</span><span class="sb-t">' + esc(T.label(cur.keys[cur.i])) + '</span>' +
+      '<button type="button" class="lnk" data-next>' + (ahead(cur) < cur.n ? 'Skip step' : 'Summary') + '</button><button type="button" class="tbbtn sb-x" data-end aria-label="End session" title="End session">' + T.icon.close + '</button>';
   } else if (name !== 'today') {
     bar.className = 'stepbar slim';
-    bar.innerHTML = '<button type="button" class="lnk" data-back>← back to plan</button>';
+    bar.innerHTML = '<button type="button" class="lnk" data-back>← Back to plan</button>';
   } else return;
   main.parentNode.insertBefore(bar, main);
   bar.addEventListener('click', e => {
@@ -115,18 +115,18 @@ S.gaps = function () {
   mis.forEach(x => { const k = x.data.type; by[k] = (by[k] || 0) + (x.data.dd === T.today() ? x.data.dn || 1 : 1); });
   Object.keys(by).sort((a, b) => by[b] - by[a]).filter(k => by[k] >= 3 && k !== 'other' && k !== 'style').slice(0, 1).forEach(k => {
     const tp = topicFor(k);
-    tips.push({ w: 40 + by[k] * 5, what: tp ? tp.title : 'mistakes', why: k + ': ' + T.count(by[k], 'mistake') + ' today', go: () => tp ? T.start('grammar', { topic: tp.id }) : T.go('mistakes') });
+    tips.push({ w: 40 + by[k] * 5, what: tp ? tp.title : 'Mistakes', why: T.cap1(k) + ': ' + T.count(by[k], 'mistake') + ' today', go: () => tp ? T.start('grammar', { topic: tp.id }) : T.go('mistakes') });
   });
   /* speech: tempo below 80 % of your usual, or many pauses */
   const sp = T.attemptsList('speak').filter(a => a.wpm && a.wpm < 260), today = sp.filter(a => a.created >= t0), before = sp.filter(a => a.created < t0).slice(-20);
   if (today.length && before.length >= 3) {
     const usual = median(before.map(a => a.wpm)), now = median(today.map(a => a.wpm));
-    if (now < usual * 0.8) tips.push({ w: Math.round((1 - now / usual) * 100) + 20, what: 'fast speaking', why: Math.round(now) + ' words a minute, usually ' + Math.round(usual), go: () => T.go('speak') });
+    if (now < usual * 0.8) tips.push({ w: Math.round((1 - now / usual) * 100) + 20, what: 'Fast speaking', why: Math.round(now) + ' words a minute, usually ' + Math.round(usual), go: () => T.go('speak') });
   }
   const pz = today.filter(a => a.pz != null && a.sec > 20).map(a => a.pz / (a.sec / 60));
-  if (pz.length && median(pz) > 8) tips.push({ w: 30, what: 'chunks', why: 'many long pauses in speaking', go: () => T.go('chunks') });
+  if (pz.length && median(pz) > 8) tips.push({ w: 30, what: 'Chunks', why: 'Many long pauses in speaking', go: () => T.go('chunks') });
   /* words: «не помню» on more than a quarter of the cards */
-  if ((c.gn || 0) >= 8 && (c.g1 || 0) / c.gn > 0.25) tips.push({ w: Math.round(c.g1 / c.gn * 100), what: 'review', why: 'forgot ' + c.g1 + ' of ' + T.count(c.gn, 'card'), go: () => T.go('review') });
+  if ((c.gn || 0) >= 8 && (c.g1 || 0) / c.gn > 0.25) tips.push({ w: Math.round(c.g1 / c.gn * 100), what: 'Review', why: 'Forgot ' + c.g1 + ' of ' + T.count(c.gn, 'card'), go: () => T.go('review') });
   return tips.sort((a, b) => b.w - a.w).slice(0, 3);
 };
 
@@ -143,13 +143,13 @@ function summary(main) {
   const ls = T.S.lastSession, own = ls && ls.date === T.today() ? ls.keys.map(item).filter(Boolean) : [], steps = own.length ? own : items();
   const left = steps.filter(x => !x.ok), n = steps.length - left.length, d = T.day(), acc = S.accuracy(), st = T.streak(), tips = S.gaps(), fresh = S.fresh; S.fresh = false;
   const nums = [[acc && acc.pct + '%', 'right answers'], [d.c.words, 'words said'], [Math.round((d.sec || 0) / 60), 'minutes'], [st, st === 1 ? 'day' : 'days in a row']].filter(x => x[0]), lead = nums.shift();
-  main.innerHTML = '<section class="fin">' + T.cover(!left.length ? 'done' : n ? n + ' of ' + steps.length + ' done' : 'not yet', 'summary') + '<div class="stage last">' +
-    (lead ? '<p class="kicker">today</p><p class="disp lead" id="lead">' + lead[0] + '</p><p class="muted">' + lead[1] + '</p>' : '') +
-    (nums.length ? '<div class="stats line">' + nums.map(x => '<div class="stat"><div class="num">' + x[0] + '</div><p>' + x[1] + '</p></div>').join('') + '</div>' : '') +
-    (left.length ? '<p class="left"><span class="muted">left:</span> ' + esc(left.map(x => x.t).join(', ')) + '</p>' : '') +
-    '<div class="row" id="acts">' + (left.length ? '<button type="button" class="btn" id="on">' + (n ? 'go on' : 'begin') + '</button>' : '<a class="btn" href="#today">home</a>') + '</div>' +
-    '<div class="row links">' + (left.length ? '<a class="lnk" href="#today">home</a>' : '') + '<a class="lnk" href="#progress">progress</a></div></div>' +
-    (tips.length ? '<section class="missed"><h2 class="disp">for tomorrow</h2><div class="list">' + tips.map((g, i) => '<button type="button" class="li tile" data-g="' + i + '"><span class="tx"><b>' + esc(g.what) + '</b><br><span class="small muted">' + esc(g.why) + '</span></span></button>').join('') + '</div></section>'
+  main.innerHTML = '<section class="fin">' + T.cover(!left.length ? 'done' : n ? n + ' of ' + steps.length + ' done' : 'not started', 'summary') + '<div class="stage last">' +
+    (lead ? '<p class="kicker">Today</p><p class="disp lead" id="lead">' + lead[0] + '</p><p class="muted">' + T.cap1(lead[1]) + '</p>' : '') +
+    (nums.length ? '<div class="stats line">' + nums.map(x => '<div class="stat"><div class="num">' + x[0] + '</div><p>' + T.cap1(x[1]) + '</p></div>').join('') + '</div>' : '') +
+    (left.length ? '<p class="left"><span class="muted">Left:</span> ' + esc(left.map(x => T.label(x.t)).join(', ')) + '</p>' : '') +
+    '<div class="row" id="acts">' + (left.length ? '<button type="button" class="btn" id="on">' + (n ? 'Go on' : 'Start') + '</button>' : '<a class="btn" href="#today">Home</a>') + '</div>' +
+    '<div class="row links">' + (left.length ? '<a class="lnk" href="#today">Home</a>' : '') + '<a class="lnk" href="#progress">Progress</a></div></div>' +
+    (tips.length ? '<section class="missed"><h2 class="disp">For tomorrow</h2><div class="list">' + tips.map((g, i) => '<button type="button" class="li tile" data-g="' + i + '"><span class="tx"><b>' + esc(g.what) + '</b><br><span class="small muted">' + esc(g.why) + '</span></span></button>').join('') + '</div></section>'
       : !left.length ? '<p class="good">No gaps today. Keep it up.</p>' : '') + '</section>';
   main.firstChild.addEventListener('click', e => {
     const b = e.target.closest('[data-g],#on'); if (!b) return;

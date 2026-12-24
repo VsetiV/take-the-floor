@@ -31,10 +31,10 @@ function interpretHome(main, st0) {
   const st = st0 || { topic: '', n: 8, open: false }, dom = T.set().domain || '', S = T.byDomain(T.sentences || [], dom);
   const seen = id => S.filter(s => s[1] === id && T.card('se:' + s[0])).length;
   const total = id => S.filter(s => s[1] === id).length;
-  const chips = [['', 'mix']].concat((T.grammar || []).map(g => [g.id, g.title + ' · ' + seen(g.id) + '/' + total(g.id)]));
-  const lineOf = () => [T.domName(dom), st.topic ? ((T.topicById[st.topic] || {}).title || st.topic).toLowerCase() : 'mix', st.n + ' phrases'].join(' · ');
+  const chips = [['', 'Mix']].concat((T.grammar || []).map(g => [g.id, g.title + ' · ' + seen(g.id) + '/' + total(g.id)]));
+  const lineOf = () => [T.domName(dom), st.topic ? ((T.topicById[st.topic] || {}).title || st.topic) : 'Mixed', st.n + ' phrases'].join(' · ');
   const sh = T.setupShell(main, { title: 'interpret', line: lineOf(), open: st.open, onToggle: v => { st.open = v; },
-    body: '<p class="kicker">topics</p><div id="domh">' + T.domainSeg() + '</div><p class="kicker">grammar topic</p><div class="chips" id="tp"></div><p class="kicker">phrases</p><div class="seg" id="sz"></div>' });
+    body: '<p class="kicker">Topics</p><div id="domh">' + T.domainSeg() + '</div><p class="kicker">Grammar topic</p><div class="chips" id="tp"></div><p class="kicker">Phrases</p><div class="seg" id="sz"></div>' });
   const tp = $('#tp', main), sz = $('#sz', main);
   const drawChips = () => { tp.innerHTML = chips.map(c => '<button type="button" class="chip" data-t="' + c[0] + '" aria-pressed="' + (st.topic === c[0]) + '">' + esc(c[1]) + '</button>').join(''); };
   const drawSeg = () => { sz.innerHTML = [5, 8, 12, 20].map(n => '<button type="button" data-n="' + n + '" aria-pressed="' + (st.n === n) + '">' + n + '</button>').join(''); };
@@ -56,7 +56,7 @@ function interpretRun(main, queue) {
     const s = queue[i], tp = T.topicById[s[1]] || {}, models = s[3].split('|'), id = 'se:' + s[0];
     head.at((i + 1) + ' / ' + queue.length, i / queue.length);
     const sheet = T.swap(stage, '<div class="stage task"><p class="kicker">' + esc(tp.title || s[1]) + '</p>' +
-      '<p class="prompt">' + esc(s[2]) + '</p><div id="ab"></div><p class="answer muted" id="begin" lang="en" hidden></p><div id="hint"></div><div class="row" id="acts"><button class="btn" id="chk" type="button">check</button><button class="btn ghost" id="tip" type="button">hint</button><button class="btn ghost" id="skip" type="button">don’t know</button></div><div id="out"></div></div>');
+      '<p class="prompt">' + esc(s[2]) + '</p><div id="ab"></div><p class="answer muted" id="begin" lang="en" hidden></p><div id="hint"></div><div class="row" id="acts"><button class="btn" id="chk" type="button">Check</button><button class="btn ghost" id="tip" type="button">Hint</button><button class="btn ghost" id="skip" type="button">Don’t know</button></div><div id="out"></div></div>');
     let busy = false, done = false, hints = 0;
     const box = T.answerBox($('#ab', stage), { onEnter: () => check(false), defer: { id: 'interp:' + s[0], view: 'interpret', ref: { sent: s[0] }, title: s[2], then: () => { T.keyFn = null; i++; show(); } } });
     $('#chk', stage).addEventListener('click', () => check(false));
@@ -103,7 +103,7 @@ function interpretRun(main, queue) {
         r1 = r; t1 = text;
         const h = r.hint ? { msg: r.hint, mask: '' } : T.hintFor(text, models);
         out.innerHTML = ''; $('#hint', stage).innerHTML = (r.err ? '<p class="small muted">' + esc(r.err) + '</p>' : '') + T.hintHTML(h);
-        box.lock(false); $('#acts', stage).hidden = false; $('#chk', stage).textContent = 'check again'; $('#skip', stage).textContent = 'show answer'; box.focus();
+        box.lock(false); $('#acts', stage).hidden = false; $('#chk', stage).textContent = 'Check again'; $('#skip', stage).textContent = 'Show answer'; box.focus();
         grow(); T.see($('#acts', stage)); return;
       }
       if (r1 && r.verdict === 'correct') r.hinted = true;
@@ -118,7 +118,7 @@ function interpretRun(main, queue) {
       if (text && r.verdict !== 'correct') h += '<p class="answer">' + T.diffHTML(text, target) + '</p>';
       if (r.note) h += '<div class="note">' + esc(r.note) + '</div>';
       if (r.err) h += '<p class="small muted">' + esc(r.err) + '</p>';
-      h += '<p class="kicker" style="margin-top:16px">' + (models.length > 1 ? 'model answers' : 'model answer') + '</p><div class="list">' + models.map(m => '<div class="li"><div class="tx en">' + esc(m) + '</div>' + T.sayIcon(m) + '</div>').join('') + '</div>' +
+      h += '<p class="kicker" style="margin-top:16px">' + (models.length > 1 ? 'Model answers' : 'Model answer') + '</p><div class="list">' + models.map(m => '<div class="li"><div class="tx en">' + esc(m) + '</div>' + T.sayIcon(m) + '</div>').join('') + '</div>' +
         T.gradeRow(T.card(id), sug);
       const out = $('#out', stage); out.innerHTML = h;
       const grade = g => {
@@ -157,12 +157,12 @@ T.views.interpret = {
 /* ================= Review ================= */
 function describe(c) {
   const k = c.id.slice(3), d = c.data || {};
-  if (c.deck === 'phrase') { const p = T.phraseById[k]; if (!p) return null; const cat = (T.phraseCats || {})[p[1]] || []; return { kick: 'phrase · ' + (cat[1] || ''), prompt: p[3], ans: [p[2]], show: p[2], ex: p[4], say: core(p[2]) + '. ' + p[4], mode: 'cov' }; }
-  if (c.deck === 'vocab') { const v = T.vocabById[k]; if (!v) return null; const tp = (T.vocabTopics || {})[v[1]] || []; return { kick: 'term · ' + (tp[1] || ''), prompt: v[3], ans: [v[2]], show: v[2], ex: v[4], say: v[2] + '. ' + v[4], mode: 'cov' }; }
-  if (c.deck === 'sent') { const s = T.sentenceById[k]; if (!s) return null; const m = s[3].split('|'); return { kick: 'translation · ' + ((T.topicById[s[1]] || {}).title || ''), prompt: s[2], ans: m, show: m.join('\n'), say: m[0], mode: 'sim' }; }
-  if (c.deck === 'mistake') return { kick: 'your mistake' + (d.type ? ' · ' + ((T.TYPE_RU || {})[String(d.type).toLowerCase()] || d.type) : '') + (d.n > 1 ? ' · ×' + d.n : ''), ask: 'the correct version', prompt: d.wrong, ans: [d.right], show: d.right, ex: d.why, ctx: d.ctx, say: d.right, mode: 'sim' };
-  if (c.deck === 'mine') return d.ru ? { kick: 'my phrase', prompt: d.ru, ans: [d.en], show: d.en, say: d.en, mode: 'cov' } : { kick: 'my phrase', ask: 'a sentence with this phrase', prompt: d.en, ans: [d.en], show: d.en, say: d.en, mode: 'free' };
-  if (c.deck === 'word') { const w = T.wordById && T.wordById[k]; if (!w) return null; return { kick: 'word · ' + T.wordListName(w), prompt: w[1], ans: [w[0]], show: w[0] + (w[2] && T.posLabel ? ' (' + T.posLabel(w[2]) + ')' : ''), say: w[0], mode: 'cov' }; }
+  if (c.deck === 'phrase') { const p = T.phraseById[k]; if (!p) return null; const cat = (T.phraseCats || {})[p[1]] || []; return { kick: 'Phrase · ' + (cat[1] || ''), prompt: p[3], ans: [p[2]], show: p[2], ex: p[4], say: core(p[2]) + '. ' + p[4], mode: 'cov' }; }
+  if (c.deck === 'vocab') { const v = T.vocabById[k]; if (!v) return null; const tp = (T.vocabTopics || {})[v[1]] || []; return { kick: 'Term · ' + (tp[1] || ''), prompt: v[3], ans: [v[2]], show: v[2], ex: v[4], say: v[2] + '. ' + v[4], mode: 'cov' }; }
+  if (c.deck === 'sent') { const s = T.sentenceById[k]; if (!s) return null; const m = s[3].split('|'); return { kick: 'Translation · ' + ((T.topicById[s[1]] || {}).title || ''), prompt: s[2], ans: m, show: m.join('\n'), say: m[0], mode: 'sim' }; }
+  if (c.deck === 'mistake') return { kick: 'Your mistake' + (d.type ? ' · ' + ((T.TYPE_RU || {})[String(d.type).toLowerCase()] || d.type) : '') + (d.n > 1 ? ' · ×' + d.n : ''), ask: 'The correct version', prompt: d.wrong, ans: [d.right], show: d.right, ex: d.why, ctx: d.ctx, say: d.right, mode: 'sim' };
+  if (c.deck === 'mine') return d.ru ? { kick: 'My phrase', prompt: d.ru, ans: [d.en], show: d.en, say: d.en, mode: 'cov' } : { kick: 'My phrase', ask: 'A sentence with this phrase', prompt: d.en, ans: [d.en], show: d.en, say: d.en, mode: 'free' };
+  if (c.deck === 'word') { const w = T.wordById && T.wordById[k]; if (!w) return null; return { kick: 'Word · ' + T.wordListName(w), prompt: w[1], ans: [w[0]], show: w[0] + (w[2] && T.posLabel ? ' (' + T.posLabel(w[2]) + ')' : ''), say: w[0], mode: 'cov' }; }
   return null;
 }
 T.describeCard = describe;
@@ -185,8 +185,8 @@ function interleave(cards) {
    opens the answer after the second, and grades the card from the result: first try Good (fast: Easy), after the hint Hard, otherwise Again. */
 function reviewRun(main, introduced, decks, opt) {
   opt = opt || {}; /* opt.ids: practise these cards now, due or not; opt.back: the section to return to */
-  /* a big backlog is cut to ~40 cards a day (60 on long days), the most overdue first; the rest wait for tomorrow */
-  const cap = T.planMinutes(T.set().minutes) >= 45 ? 60 : 40;
+  /* the portion of the day (T.reviewToday), the most overdue first; who asks for more after it gets another one */
+  const cap = T.reviewToday() || T.reviewCap();
   const dueNow = opt.ids ? opt.ids.map(id => T.S.cards[id]).filter(Boolean) : T.due().filter(c => !decks || decks.indexOf(c.deck) >= 0).sort((x, y) => x.due - y.due).slice(0, cap);
   const queue = interleave(dueNow.filter(c => describe(c))), times = {}, studied = new Set();
   let n = 0;
@@ -201,10 +201,10 @@ function reviewRun(main, introduced, decks, opt) {
     head.at(queue.length + ' left', Math.min(1, n / (n + queue.length)));
     if (isNew) return study(c, d);
     const sheet = T.swap(stage, '<div class="stage task"><p class="kicker">' + esc(d.kick) + '</p><p class="prompt">' + esc(d.prompt) + '</p>' + (d.ctx ? '<p class="small muted">Context: ' + esc(d.ctx) + '</p>' : '') +
-      '<div id="ab"></div><div id="hint"></div><div class="row" id="acts"><button class="btn" id="chk" type="button">check</button><button class="btn ghost" id="idk" type="button">don’t remember</button></div><div id="out"></div></div>');
+      '<div id="ab"></div><div id="hint"></div><div class="row" id="acts"><button class="btn" id="chk" type="button">Check</button><button class="btn ghost" id="idk" type="button">Don’t remember</button></div><div id="out"></div></div>');
     const t0 = Date.now();
     let tries = 0, busy = false, over = false;
-    const box = T.answerBox($('#ab', stage), { placeholder: d.ask || 'say or type it in english', onEnter: () => check(false) });
+    const box = T.answerBox($('#ab', stage), { placeholder: d.ask || 'Say or type it in English', onEnter: () => check(false) });
     $('#chk', stage).addEventListener('click', () => check(false));
     $('#idk', stage).addEventListener('click', () => check(true));
     T.keyFn = null;
@@ -229,25 +229,26 @@ function reviewRun(main, introduced, decks, opt) {
         const h = same ? { msg: 'Та же ошибка.', mask: '' } : T.hintFor(text, d.ans.map(core));
         const grow = T.flow(sheet);
         $('#hint', stage).innerHTML = T.hintHTML(h);
-        $('#chk', stage).textContent = 'check again'; box.focus();
+        $('#chk', stage).textContent = 'Check again'; box.focus();
         grow(); T.see($('#acts', stage)); return;
       }
       finish({ ok: false, text, ck, same });
     }
     function finish(r) {
       const grow = T.flow(sheet);
-      over = true; box.lock(true); $('#acts', stage).hidden = true;
+      over = true; box.lock(true); $('#acts', stage).hidden = true; $('#hint', stage).innerHTML = '';
       const fast = (Date.now() - t0) < (d.mode === 'sim' ? 15000 : 7000);
       const g = r.self ? 0 : r.ok ? (r.hinted ? 2 : fast && !(r.ck && r.ck.typo) ? 4 : 3) : 1;
+      const fix = r.ok || r.self || r.gave ? '' : r.ck ? r.ck.ans : d.ans[0]; /* the corrected answer is already on the screen: not twice */
       let h = '';
       if (r.self) { /* free task: no verdict, the person rates themselves */ }
       else if (r.ok) h += T.verdict('good', '✓ ' + (r.hinted ? 'correct on second try' : 'correct'), d.say) + T.typoHTML(r.ck && r.ck.fixes) + T.synHTML(r.ck && r.ck.syn);
       else if (r.gave) h += T.verdict('bad', 'answer', d.say);
-      else h += T.verdict('bad', '✗ ' + (r.same ? 'same mistake as before' : 'not quite'), d.say) + '<p class="answer">' + T.diffHTML(r.text, r.ck ? r.ck.ans : d.ans[0]) + '</p>';
-      h += '<div class="better">' + esc(d.show).replace(/\n/g, '<br>') + '</div>' + (d.ex ? '<p>' + esc(d.ex) + '</p>' : '');
+      else h += T.verdict('bad', '✗ ' + (r.same ? 'same mistake as before' : 'not quite'), d.say) + '<p class="answer">' + T.diffHTML(r.text, fix) + '</p>';
+      h += (fix && T.same(fix, d.show) ? '' : '<div class="better">' + esc(d.show).replace(/\n/g, '<br>') + '</div>') + (d.ex ? '<p>' + esc(d.ex) + '</p>' : '');
       if (g) {
         const iv = T.previewIvl(c, g);
-        h += '<details class="more"><summary>' + (iv ? 'next time in ' + T.ivlLabel(iv, true) : 'again in this session') + '</summary>' + T.gradeRow(c, g) + '</details>' + T.nextRow();
+        h += '<details class="more"><summary>' + (iv ? 'Next time in ' + T.ivlLabel(iv, true) : 'Again in this session') + '</summary>' + T.gradeRow(c, g) + '</details>' + T.nextRow();
       } else h += T.gradeRow(c, 3);
       const out = $('#out', stage); out.innerHTML = h;
       out.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) grade(+b.dataset.g); else if (e.target.closest('#nx')) grade(g); });
@@ -266,10 +267,10 @@ function reviewRun(main, introduced, decks, opt) {
   }
   /* first meeting with a card: look, listen, say it aloud; the test comes a few cards later */
   function study(c, d) {
-    T.swap(stage, '<div class="stage study"><p class="kicker">new · ' + esc(d.kick) + '</p>' +
+    T.swap(stage, '<div class="stage study"><p class="kicker">New · ' + esc(d.kick) + '</p>' +
       '<p class="prompt">' + esc(d.prompt) + '</p>' +
       '<div class="better">' + esc(d.show).replace(/\n/g, '<br>') + '</div>' + (d.ex ? '<p>' + esc(d.ex) + '</p>' : '') +
-      '<div class="row acts">' + T.sayBtn(d.say, 'listen') + '<button class="btn" type="button" id="nx">next</button></div></div>');
+      '<div class="row acts">' + T.sayBtn(d.say, 'listen') + '<button class="btn" type="button" id="nx">Next</button></div></div>');
     if (T.set().autoSpeak) T.speak(d.say);
     const go = () => { studied.add(c.id); queue.shift(); queue.splice(Math.min(queue.length, 3 + Math.floor(Math.random() * 2)), 0, c); show(); };
     $('#nx', stage).addEventListener('click', go); T.aim($('#nx', stage));
@@ -283,15 +284,15 @@ function reviewDone(main, head, n, back) {
   const cards = Object.values(T.S.cards).filter(c => !c.off), soon = cards.filter(c => c.due === T.todayNum() + 1).length, left = T.mistakesDue().length, fresh = T.wordOrder().some(id => !T.S.cards[id]);
   const plan = ['back to plan', '#today'], add = fresh && ['add 5 new phrases', () => { addNew(5); T.next(() => reviewRun(main, 0)); }];
   if (!head) { main.innerHTML = T.hero({ title: 'review' }) + '<div id="stage"></div>'; head = { stage: $('#stage', main), at() {}, begun() {} }; }
-  T.lastSheet(head, back === 'mistakes' ? { big: n || 'done', note: (n ? (n === 1 ? 'mistake' : 'mistakes') + ' reviewed' : '') + (left ? (n ? ', ' : '') + left + ' left today' : ''), acts: [['back to mistakes', '#mistakes'], plan] }
-    : { big: n || (cards.length ? 'all done' : 'no cards yet'), note: (n ? (n === 1 ? 'card' : 'cards') + ' reviewed, ' : cards.length ? 'nothing to repeat today, ' : '') + (cards.length ? soon + ' for tomorrow' : 'words, phrases and mistakes come here by themselves'), acts: n ? [plan, add] : [add || plan, add && plan, cards.length && ['interpret', () => T.start('interpret', { n: 8 })]] });
+  T.lastSheet(head, back === 'mistakes' ? { big: n || 'Done', note: (n ? (n === 1 ? 'mistake' : 'mistakes') + ' reviewed' : '') + (left ? (n ? ', ' : '') + left + ' left today' : ''), acts: [['back to mistakes', '#mistakes'], plan] }
+    : { big: n || (cards.length ? 'All done' : 'No cards yet'), note: (n ? (n === 1 ? 'card' : 'cards') + ' reviewed, ' : cards.length ? 'nothing to repeat today, ' : '') + (cards.length ? soon + ' for tomorrow' : 'words, phrases and mistakes come here by themselves'), acts: n ? [plan, add] : [add || plan, add && plan, cards.length && ['interpret', () => T.start('interpret', { n: 8 })]] });
 }
 
 T.views.review = { render(main) { const it = T.takeIntent(); if (it.ids || it.decks) reviewRun(main, 0, it.decks, it); else reviewRun(main, T.introduceNew()); } };
 
 /* ================= Phrasebook ================= */
 /* six tabs; in a tab the categories unfold, a search looks through all of them; + puts a phrase into review */
-const PB = [['disc', 'discussion'], ['talk', 'everyday'], ['media', 'media'], ['terms', 'terms'], ['words', 'words'], ['my', 'mine']];
+const PB = [['disc', 'Discussion'], ['talk', 'Everyday'], ['media', 'Media'], ['terms', 'Terms'], ['words', 'Words'], ['my', 'Mine']];
 let pbTab = 'disc';
 T.views.phrasebook = {
   render(main) {
@@ -303,16 +304,16 @@ T.views.phrasebook = {
       const b = e.target.closest('[data-learn]'); if (!b) return;
       const id = b.dataset.learn, c = T.card(id);
       if (c) { c.off = false; c.due = T.todayNum(); T.touch('cards', id); } else T.ensureCard(id, id.slice(0, 2) === 'ph' ? 'phrase' : 'vocab');
-      b.disabled = true; b.innerHTML = '✓'; T.toast('in review');
+      b.disabled = true; b.innerHTML = '✓'; T.toast('In review');
     });
     draw();
 
     function book() {
       const ph = ['disc', 'talk', 'media'].includes(pbTab), cats = ph ? T.phraseCats : T.vocabTopics, pre = ph ? 'ph:' : 'vo:', grp = ph ? pbTab : pbTab === 'terms' ? 'pol' : 'gen';
       const all = ((ph ? T.phrases : T.vocab) || []).filter(x => (ph ? T.phraseGroup : T.vocabGroup)(x) === grp), keys = Object.keys(cats).filter(k => all.some(x => x[1] === k));
-      const row = x => { const id = pre + x[0], c = T.card(id), end = !c || c.off ? '<button type="button" class="btn ghost icon" data-learn="' + esc(id) + '" aria-label="learn: ' + esc(x[2]) + '">' + T.icon.plus + '</button>' : '<span class="when small muted">' + (T.known(c) ? 'known' : 'learning') + '</span>';
+      const row = x => { const id = pre + x[0], c = T.card(id), end = !c || c.off ? '<button type="button" class="btn ghost icon" data-learn="' + esc(id) + '" aria-label="Learn: ' + esc(x[2]) + '">' + T.icon.plus + '</button>' : '<span class="when small muted">' + (T.known(c) ? 'Known' : 'Learning') + '</span>';
         return '<div class="li"><span class="tx"><b lang="en">' + esc(x[2]) + '</b><br><span class="small muted">' + esc(x[3]) + '</span><br><span class="small" lang="en">' + esc(x[4]) + '</span></span>' + T.sayIcon(core(x[2]) + '. ' + x[4]) + end + '</div>'; };
-      pb.innerHTML = '<input type="search" id="q" placeholder="search" aria-label="Search in English or Russian"><div id="lst"></div>';
+      pb.innerHTML = '<input type="search" id="q" placeholder="Search" aria-label="Search in English or Russian"><div id="lst"></div>';
       const lst = $('#lst', pb), cat = k => all.filter(x => x[1] === k);
       function fill(q) {
         const hits = q && all.filter(x => (x[2] + ' ' + x[3]).toLowerCase().includes(q)); lst.innerHTML = '';
@@ -325,14 +326,14 @@ T.views.phrasebook = {
     /* the learner's own phrases */
     function mine() {
       const L = Object.values(T.S.cards).filter(c => !c.off && c.deck === 'mine').sort((a, b) => b.created - a.created);
-      pb.innerHTML = '<div class="stage own"><p class="kicker">own phrase</p><input type="text" id="en" placeholder="in english" aria-label="In English" autocapitalize="off"><input type="text" id="ru" placeholder="перевод" aria-label="Translation"><button class="btn full" id="add" type="button">add to review</button></div><div id="ml"></div>';
+      pb.innerHTML = '<div class="stage own"><p class="kicker">Own phrase</p><input type="text" id="en" placeholder="In English" aria-label="In English" autocapitalize="off"><input type="text" id="ru" placeholder="перевод" aria-label="Translation"><button class="btn full" id="add" type="button">Add to review</button></div><div id="ml"></div>';
       const ml = $('#ml', pb);
-      if (L.length) T.moreList(ml, L, c => T.pair(c.data.en, c.data.ru, T.sayIcon(c.data.en) + '<button type="button" class="btn ghost icon" data-del="' + esc(c.id) + '" aria-label="Delete: ' + esc(c.data.en) + '">' + T.icon.close + '</button>')); else ml.innerHTML = '<div class="empty">your phrases will be here</div>';
-      $('#add', pb).addEventListener('click', () => { const en = $('#en', pb).value.trim(); if (!en) return $('#en', pb).focus(); T.addPhrase(en, $('#ru', pb).value.trim()); T.toast('in review'); const go = T.flow(ml); mine(); go(); });
+      if (L.length) T.moreList(ml, L, c => T.pair(c.data.en, c.data.ru, T.sayIcon(c.data.en) + '<button type="button" class="btn ghost icon" data-del="' + esc(c.id) + '" aria-label="Delete: ' + esc(c.data.en) + '">' + T.icon.close + '</button>')); else ml.innerHTML = '<div class="empty">Your phrases will be here</div>';
+      $('#add', pb).addEventListener('click', () => { const en = $('#en', pb).value.trim(); if (!en) return $('#en', pb).focus(); T.addPhrase(en, $('#ru', pb).value.trim()); T.toast('In review'); const go = T.flow(ml); mine(); go(); });
       ml.addEventListener('click', e => {
         const b = e.target.closest('[data-del]'), c = b && T.card(b.dataset.del); if (!c) return;
         const li = b.closest('.li'), off = on => { c.off = on; T.touch('cards', c.id); }, go = T.flow(ml, { out: li }); off(true); li.remove(); go();
-        T.toast('deleted', { label: 'undo', fn: () => { off(false); if (ml.isConnected) mine(); } });
+        T.toast('Deleted', { label: 'undo', fn: () => { off(false); if (ml.isConnected) mine(); } });
       });
     }
   }

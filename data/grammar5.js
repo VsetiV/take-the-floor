@@ -26,7 +26,7 @@ TTF.grammar.push(
   ["tr","Государство должно защищать права граждан.",["The state must protect the rights of its citizens.","The state should protect citizens' rights.","The state has to protect the rights of citizens."],"Must, should или has to."]
  ]},
 {id:"conf", title:"Confusing words", ru:"Слова-ловушки: make / do, say / tell и другие", color:"blue",
- lead:"Русским «делать», «говорить», «брать» в английском соответствуют разные слова. Запоминайте их вместе с типичными сочетаниями.",
+ lead:"Русским «делать», «говорить», «брать» в английском соответствуют разные слова. Запоминай их вместе с типичными сочетаниями.",
  sec:[
   ["Make или do","Make — создать результат: make a decision, a mistake, a plan, progress, money, a speech. Do — деятельность, работа: do homework, research, business, a favour, your best.",[["She made a mistake in the report.","Она сделала ошибку в отчёте."],["I need to do some research for my essay.","Мне нужно провести исследование для эссе."],["The two sides made progress at the talks.","Стороны добились прогресса на переговорах."]]],
   ["Say, tell, speak, talk","Say something (to someone); tell someone something, a story, the truth, a lie; speak a language, speak at a conference; talk to or about — разговаривать.",[["He said that he was tired.","Он сказал, что устал."],["She told me the truth.","Она сказала мне правду."],["The minister spoke at the conference.","Министр выступил на конференции."],["We talked about politics all night.","Мы всю ночь говорили о политике."]]],
@@ -74,7 +74,7 @@ TTF.grammar.push(
 {id:"caus", title:"Causatives", ru:"Каузатив: have something done, make, let", color:"red",
  lead:"«Я подстригся» по-английски — I had my hair cut: делал не я, а для меня. А «заставить» и «разрешить» — make и let, после них глагол без to.",
  sec:[
-  ["Have something done","Кто-то делает для вас, обычно за деньги: have + предмет + V3. Так же говорят о неприятностях.",[["I had my hair cut yesterday.","Я вчера подстригся (в парикмахерской)."],["We're having the flat repaired.","Нам делают ремонт в квартире."],["She had her bag stolen on the train.","У неё в поезде украли сумку."]]],
+  ["Have something done","Кто-то делает для тебя, обычно за деньги: have + предмет + V3. Так же говорят о неприятностях.",[["I had my hair cut yesterday.","Я вчера подстригся (в парикмахерской)."],["We're having the flat repaired.","Нам делают ремонт в квартире."],["She had her bag stolen on the train.","У неё в поезде украли сумку."]]],
   ["Get something done","То же, что have, но разговорнее; иногда — «добиться, чтобы сделали».",[["I need to get my phone fixed.","Мне нужно отдать телефон в ремонт."],["The campaign got the law changed.","Кампания добилась изменения закона."]]],
   ["Make и let + глагол без to","Make — заставить; let — разрешить, позволить. Без to!",[["My parents made me study every evening.","Родители заставляли меня заниматься каждый вечер."],["Let me help you.","Давай я помогу."],["The regime didn't let journalists enter the country.","Режим не пускал журналистов в страну."]]],
   ["Get someone to do и have someone do","Get someone to do — уговорить, попросить; have someone do — поручить.",[["I got my brother to help me move.","Я уговорил брата помочь с переездом."],["The professor had us read three articles.","Профессор велел нам прочитать три статьи."]]]

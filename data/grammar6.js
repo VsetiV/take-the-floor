@@ -54,7 +54,7 @@ TTF.grammar.push(
  ]},
 
 {id:"pfut", title:"Future Continuous & Future Perfect", ru:"Будущее: will be doing и will have done", color:"yellow",
- lead:"Кроме will и going to, в английском есть «будущее в процессе» и «будущее к сроку». Это пригодится, когда говорите о планах, дедлайнах и прогнозах.",
+ lead:"Кроме will и going to, в английском есть «будущее в процессе» и «будущее к сроку». Это пригодится, когда говоришь о планах, дедлайнах и прогнозах.",
  sec:[
   ["will be + -ing — процесс в момент будущего","Что будет происходить в определённый момент: this time tomorrow, at 8 o'clock, when you arrive.",[["This time tomorrow I'll be flying to Beijing.","Завтра в это время я буду лететь в Пекин."],["At ten the delegates will be discussing the resolution.","В десять делегаты будут обсуждать резолюцию."]]],
   ["will have + V3 — к сроку","Что будет сделано к определённому моменту: by Friday, by 2030, by the time.",[["By Friday we'll have finished the report.","К пятнице мы закончим доклад."],["By 2030 the country will have cut emissions by half.","К 2030 году страна сократит выбросы вдвое."]]],

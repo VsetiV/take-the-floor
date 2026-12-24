@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 const T = window.TTF, esc = T.esc, $ = T.$;
-const GROUPS = [['disc', 'seminar'], ['talk', 'everyday'], ['media', 'news']];
+const GROUPS = [['disc', 'Seminar'], ['talk', 'Everyday'], ['media', 'News']];
 const MONO = { pol: ['op', 'ev', 'cc', 'cn', 'hd', 'st'], g: ['op', 'fi', 'ex', 'fe', 'ad'] };
 const coreOf = p => T.chunkCore(p[2]);
 const usable = p => { const n = T.words(coreOf(p)); return n >= 2 && n <= 9; };
@@ -23,15 +23,15 @@ function home(main, st) {
   st = st || { grp: T.set().focus === 'gen' ? 'talk' : 'disc', open: false };
   const cnt = g => pool(g).length, gname = () => GROUPS.find(g => g[0] === st.grp)[1];
   const sh = T.setupShell(main, { title: 'chunks', line: gname() + ' · 8 phrases', open: st.open, onToggle: v => { st.open = v; },
-    body: '<p class="kicker">phrases</p><div class="chips" id="grp">' + GROUPS.map(g => '<button type="button" class="chip" data-g="' + g[0] + '" aria-pressed="' + (g[0] === st.grp) + '">' + esc(g[1]) + ' · ' + cnt(g[0]) + '</button>').join('') + '</div>' +
-      '<p class="kicker">another drill</p><div><button class="btn ghost sm" id="mono" type="button">monologue with chunks</button></div>' });
+    body: '<p class="kicker">Phrases</p><div class="chips" id="grp">' + GROUPS.map(g => '<button type="button" class="chip" data-g="' + g[0] + '" aria-pressed="' + (g[0] === st.grp) + '">' + esc(g[1]) + ' · ' + cnt(g[0]) + '</button>').join('') + '</div>' +
+      '<p class="kicker">Another drill</p><div><button class="btn ghost sm" id="mono" type="button">Monologue with chunks</button></div>' });
   $('#grp', main).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; st.grp = b.dataset.g; sh.setLine(gname() + ' · 8 phrases'); T.$$('#grp .chip', main).forEach(x => x.setAttribute('aria-pressed', String(x === b))); T.turn('soft', () => run(sh.host, pickSet(st.grp, 8), st)); });
   $('#mono', main).addEventListener('click', () => T.open(() => mono(main, null, st), { mono: true }));
   run(sh.host, pickSet(st.grp, 8), st);
 }
 
 function run(main, list, st) {
-  if (!list.length) { if (main.id === 'run') { main.innerHTML = '<div class="empty">no phrases here yet</div>'; return; } T.toast('No phrases here yet.'); return home(T.root(main), st); }
+  if (!list.length) { if (main.id === 'run') { main.innerHTML = '<div class="empty">No phrases here yet</div>'; return; } T.toast('No phrases here yet.'); return home(T.root(main), st); }
   let i = 0; const res = [], head = T.run(main, main.id === 'run' ? '' : 'chunks', finish), stage = head.stage;
   show();
 
@@ -39,19 +39,19 @@ function run(main, list, st) {
     if (i >= list.length) return finish();
     const p = list[i], w = words(p), fmt = i % 4 === 0 ? 'build' : i % 4 === 2 ? 'recall' : 'finish', target = coreOf(p);
     head.at((i + 1) + ' / ' + list.length, i / list.length);
-    let h = '<div class="stage task"><p class="kicker">' + (fmt === 'build' ? 'put the words in order' : fmt === 'recall' ? 'say the whole phrase' : 'finish the phrase') + '</p><p class="prompt' + (fmt === 'build' && p[3].length > 40 ? ' tight' : '') + '">' + esc(p[3]) + '</p>';
+    let h = '<div class="stage task"><p class="kicker">' + (fmt === 'build' ? 'Собери фразу из слов' : fmt === 'recall' ? 'Скажи фразу целиком' : 'Закончи фразу') + '</p><p class="prompt' + (fmt === 'build' && p[3].length > 40 ? ' tight' : '') + '">' + esc(p[3]) + '</p>';
     const cut = Math.max(1, Math.floor(w.length / 2)), start = w.slice(0, cut).join(' ');
     const order = fmt === 'build' && T.order(w);
     if (order) h += order.html;
     else if (fmt === 'recall') h += '<div id="ab"></div>';
     else h += '<p class="answer" lang="en" style="margin:0 0 6px"><b>' + esc(start) + '</b> …</p><div id="ab"></div>';
-    h += '<div id="hint"></div><div class="row" id="acts">' + (order ? '<button class="btn ghost" id="rst" type="button">reset</button>' : '<button class="btn" id="chk" type="button">check</button>') + '<button class="btn ghost" id="skip" type="button">skip</button></div><div id="out"></div></div>';
+    h += '<div id="hint"></div><div class="row" id="acts">' + (order ? '<button class="btn ghost" id="rst" type="button">Reset</button>' : '<button class="btn" id="chk" type="button">Check</button>') + '<button class="btn ghost" id="skip" type="button">Skip</button></div><div id="out"></div></div>';
     const sheet = T.swap(stage, h);
     let tries = 0, over = false, box = null; T.keyFn = null;
     /* the last word is the answer: there is nothing to press after it */
     if (order) order.on(sheet, () => check(false));
     else {
-      box = T.answerBox($('#ab', stage), { placeholder: fmt === 'recall' ? 'type or say the whole phrase in english' : 'finish in english', onEnter: () => check(false) });
+      box = T.answerBox($('#ab', stage), { placeholder: fmt === 'recall' ? 'Say or type the whole phrase' : 'Finish it in English', onEnter: () => check(false) });
       $('#chk', stage).addEventListener('click', () => check(false));
     }
     $('#skip', stage).addEventListener('click', () => check(true));
@@ -73,9 +73,9 @@ function run(main, list, st) {
         tries++;
         let hn;
         if (order) hn = order.hint(target);
-        else { hn = T.hintFor(said, [target]); box.focus(); $('#chk', stage).textContent = 'check again'; }
+        else { hn = T.hintFor(said, [target]); box.focus(); $('#chk', stage).textContent = 'Check again'; }
         $('#hint', stage).innerHTML = T.hintHTML(hn);
-        $('#skip', stage).textContent = 'show answer';
+        $('#skip', stage).textContent = 'Show answer';
         grow(); T.see($('#acts', stage)); return;
       }
       over = true; head.begun(); if (box) box.lock(true); else order.shut(); $('#acts', stage).hidden = true; $('#hint', stage).innerHTML = '';
@@ -119,11 +119,11 @@ function mono(main, qid, st, given) {
     const cats = MONO[T.isG(q) ? 'g' : 'pol'];
     T.shuffle(cats).forEach(c => { if (ch.length >= 3) return; const o = (T.phrases || []).filter(p => p[1] === c && usable(p) && ch.indexOf(p) < 0); if (o.length) ch.push(T.pick(o)); });
   }
-  const list = ch.map(p => ({ en: p[2], ru: p[3] })), back = { label: 'chunks', go: () => T.back(() => home(T.root(main), st)) };
+  const list = ch.map(p => ({ en: p[2], ru: p[3] })), back = { label: 'Chunks', go: () => T.back(() => home(T.root(main), st)) };
   const dinfo = { id: 'chunkmono:' + q[0], view: 'chunks', ref: { mono: q[0] }, title: 'Chunk monologue: ' + String(q[1]).slice(0, 110), then: back.go };
   const head = T.runOn(main, 'chunks', back), stage = head.stage, short = 'Say at least a couple of sentences.';
   head.at('speak', 0);
-  const sheet = T.swap(stage, '<div class="stage task"><div class="khead"><p class="kicker">one minute, all three chunks</p>' + T.sayIcon(q[1]) + '</div>' + T.prompt(q[1]) + T.bits(list) + '<div id="sb"></div><div class="row" id="acts"><button class="btn" id="done" type="button">done</button></div></div>');
+  const sheet = T.swap(stage, '<div class="stage task"><div class="khead"><p class="kicker">One minute, all three chunks</p>' + T.sayIcon(q[1]) + '</div>' + T.prompt(q[1]) + T.bits(list) + '<div id="sb"></div><div class="row" id="acts"><button class="btn" id="done" type="button">Done</button></div></div>');
   const box = T.speakBox($('#sb', sheet), { defer: dinfo, limit: 60, again: true, onInput: v => T.bitsTick($('.bits', sheet), list, v), onLimit: () => T.toast('Minute is up.') });
   let fin = false;
   $('#done', sheet).addEventListener('click', async () => {
@@ -133,8 +133,8 @@ function mono(main, qid, st, given) {
     const n = list.filter(t => T.chunkUsed(x.text, t.en)).length;
     const a = T.addAttempt({ kind: 'chunkmono', task: q[0], title: String(q[1]).slice(0, 160), text: x.text.slice(0, 4000), sec: x.sec, words: x.words, wpm: x.wpm, used: n });
     T.log('chunkmono'); T.log('words', x.words);
-    const res = T.swap(stage, '<div class="stage task"><p class="kicker">' + esc(q[1]) + '</p><h2 class="disp">' + (n === ch.length ? 'all chunks used' : n + ' of ' + ch.length + ' chunks used') + '</h2>' + T.fluStats(x) + T.bits(list, x.text) + '<div id="fb"></div>' +
-      '<div class="row" id="acts"><button class="btn" id="new" type="button">new question</button></div><div class="row links">' + (T.aiReady() ? '<button class="lnk" id="ai" type="button">feedback</button>' : '') + '<button class="lnk" id="again" type="button">same question again</button></div></div>');
+    const res = T.swap(stage, '<div class="stage task"><p class="kicker">' + esc(q[1]) + '</p><h2 class="disp">' + (n === ch.length ? 'All chunks used' : n + ' of ' + ch.length + ' chunks used') + '</h2>' + T.fluStats(x) + T.bits(list, x.text) + '<div id="fb"></div>' +
+      '<div class="row" id="acts"><button class="btn" id="new" type="button">New question</button></div><div class="row links">' + (T.aiReady() ? '<button class="lnk" id="ai" type="button">Feedback</button>' : '') + '<button class="lnk" id="again" type="button">Same question again</button></div></div>');
     $('#again', res).addEventListener('click', () => mono(main, q[0], st, ch)); $('#new', res).addEventListener('click', () => mono(main, null, st));
     const ai = $('#ai', res);
     if (ai) ai.addEventListener('click', () => { ai.remove(); T.feedbackFlow($('#fb', res), { mode: 'speak', task: q[1] + '\nThe learner had to use these phrases: ' + ch.map(p => p[2]).join('; '), text: x.text, sec: x.sec, words: x.words, wpm: x.wpm }, { onResult: fb => { a.level = fb.level; a.fb = fb; T.touch('attempts', a.id); } }); });

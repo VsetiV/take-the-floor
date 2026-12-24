@@ -10,7 +10,7 @@ const KEY = 'take-the-floor.aitalk';
 function load() { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); return x && x.v === 1 ? x : { v: 1 }; } catch (e) { return { v: 1 }; } }
 function keep(x) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({ v: 1 }, x))); } catch (e) { /* private mode */ } }
 /* topics from the app's own speaking questions (data/tasks.js, data/tasks-life.js) */
-const GROUPS = [['pol', 'politics'], ['life', 'daily life'], ['free', 'free talk']];
+const GROUPS = [['pol', 'Politics'], ['life', 'Daily life'], ['free', 'Free talk']];
 function topics(g) {
   const q = (T.questions || []).filter(x => (g === 'life') === T.isG(x)).map(x => ({ id: x[0], en: x[1] }));
   (T.debates || []).filter(d => (g === 'life') === T.isG(d)).forEach(d => q.push({ id: d.id, en: d.motion.replace(/^This house (believes that|would) /i, m => /would/i.test(m) ? 'We should ' : '').replace(/^./, c => c.toUpperCase()) }));
@@ -43,13 +43,13 @@ function home(main) {
   const st = load(), cur = st.cur && st.cur.mine && st.cur.mine.length ? st.cur : null; let g = GROUPS.some(x => x[0] === st.group) ? st.group : 'pol';
   const start = (tp, saved) => T.open(() => talk(main, tp, saved), { topic: tp.id });
   main.innerHTML = T.hero({ title: 'ai talk' }) +
-    (T.aiReady() ? '' : '<div class="note b"><p>' + esc(T.aiBlockMsg()) + '</p>' + (!T.inClaude && T.aiBlock() === 'no_key' ? '<div class="row"><a class="btn" href="#ai">connect for free</a></div>' : '') + '</div>') +
-    (cur ? '<div class="card" id="cur"><p class="kicker">unfinished, ' + T.count(cur.mine.length, 'turn') + '</p><p>' + esc(cur.tp.en || 'Free talk') + '</p><div class="row"><button class="btn" type="button" id="resume">go on</button><button class="btn ghost" type="button" id="drop">delete</button></div></div>' : '') +
+    (T.aiReady() ? '' : '<div class="note b"><p>' + esc(T.aiBlockMsg()) + '</p>' + (!T.inClaude && T.aiBlock() === 'no_key' ? '<div class="row"><a class="btn" href="#ai">Connect for free</a></div>' : '') + '</div>') +
+    (cur ? '<div class="card" id="cur"><p class="kicker">Unfinished, ' + T.count(cur.mine.length, 'turn') + '</p><p>' + esc(cur.tp.en || 'Free talk') + '</p><div class="row"><button class="btn" type="button" id="resume">Go on</button><button class="btn ghost" type="button" id="drop">Delete</button></div></div>' : '') +
     '<div class="seg" id="grp" role="group" aria-label="Topics">' + GROUPS.map(x => '<button type="button" data-g="' + x[0] + '" aria-pressed="' + (x[0] === g) + '">' + x[1] + '</button>').join('') + '</div><div id="tl"></div>';
   const tl = $('#tl', main);
   /* six topics at a time; others come in the place of these */
-  const draw = still => T.swap(tl, g === 'free' ? '<div class="stage"><p class="prompt" lang="en">Talk about anything: your studies, the news, your life.</p><div class="row"><button class="btn" type="button" data-free>start</button></div></div>'
-    : '<div><div class="opts">' + T.shuffle(topics(g)).slice(0, 6).map(t => '<button type="button" class="opt" data-t="' + esc(t.id) + '"><span lang="en">' + esc(t.en) + '</span><b aria-hidden="true">→</b></button>').join('') + '</div><button class="lnk" type="button" data-more>other topics</button></div>', { still });
+  const draw = still => T.swap(tl, g === 'free' ? '<div class="stage"><p class="prompt" lang="en">Talk about anything: your studies, the news, your life.</p><div class="row"><button class="btn" type="button" data-free>Start</button></div></div>'
+    : '<div><div class="opts">' + T.shuffle(topics(g)).slice(0, 6).map(t => '<button type="button" class="opt" data-t="' + esc(t.id) + '"><span lang="en">' + esc(t.en) + '</span><b aria-hidden="true">→</b></button>').join('') + '</div><button class="lnk" type="button" data-more>Other topics</button></div>', { still });
   draw(true);
   $('#grp', main).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b || b.dataset.g === g) return; g = b.dataset.g; T.$$('[data-g]', main).forEach(x => x.setAttribute('aria-pressed', x === b)); const s = load(); s.group = g; keep(s); draw(); });
   tl.addEventListener('click', e => {

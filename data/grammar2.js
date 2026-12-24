@@ -32,7 +32,7 @@ TTF.grammar.push(
   ['whose, where, when','',[['The politician whose speech we discussed has resigned.','Политик, чью речь мы обсуждали, ушёл в отставку.'],['1989 was the year when the Wall fell.','1989 — год, когда пала Стена.']]],
   ['Предлог в конце','В разговорной речи предлог уходит в конец: the country we talked about. Формально: the country about which we talked.',[]]
  ],
- traps:[['The treaty, that was signed in 1919, ...','The treaty, which was signed in 1919, ...','после запятой that нельзя'],['The man which leads the party ...','The man who leads the party ...','люди → who'],['The reform which it failed ...','The reform which failed ...','не повторяйте подлежащее (it)'],['Everything what he said ...','Everything that he said ...','everything / all + that, не what']],
+ traps:[['The treaty, that was signed in 1919, ...','The treaty, which was signed in 1919, ...','после запятой that нельзя'],['The man which leads the party ...','The man who leads the party ...','люди → who'],['The reform which it failed ...','The reform which failed ...','не повторяй подлежащее (it)'],['Everything what he said ...','Everything that he said ...','everything / all + that, не what']],
  ex:[
   ['mc','The politician ___ speech caused the scandal has resigned.',['who','whose','which'],1,'«чья речь» → whose.'],
   ['mc','Churchill, ___ was prime minister during the war, lost the election.',['that','who','which'],1,'Человек + запятые → who.'],
@@ -41,7 +41,7 @@ TTF.grammar.push(
   ['mc','The EU, ___ has 27 members, is a unique organisation.',['that','which','who'],1,'После запятой — which, не that.'],
   ['gap','1991 was the year ___ the Soviet Union collapsed.',['when','in which','that'],'Время → when.'],
   ['gap','The sanctions ___ were imposed in 2014 are still in force.',['that','which'],'Вещи без запятых → that / which.'],
-  ['gap','The country ___ we were talking about is Finland. (если слово не нужно, поставьте -)',['that','which','-','—'],'Дополнение в определяющем придаточном можно опустить.'],
+  ['gap','The country ___ we were talking about is Finland. (если слово не нужно, поставь -)',['that','which','-','—'],'Дополнение в определяющем придаточном можно опустить.'],
   ['fix','The man which proposed the reform is now in prison.',['The man who proposed the reform is now in prison.','The man that proposed the reform is now in prison.'],'Для людей — who (или that).'],
   ['fix','Moscow, that is the capital of Russia, is a huge city.',['Moscow, which is the capital of Russia, is a huge city.'],'С запятыми — which.'],
   ['tr','Это статья, на которую ссылаются все исследователи.',['This is the article that all researchers cite.','This is the article which all researchers cite.','This is the article all researchers cite.','This is the article that all researchers refer to.','This is the article all researchers refer to.','This is the article which all researchers refer to.'],'Определяющее придаточное; cite / refer to.']
@@ -69,7 +69,7 @@ TTF.grammar.push(
   ['tr','Что, по-вашему, стало главной причиной кризиса?',['What do you think was the main cause of the crisis?','What, in your opinion, was the main cause of the crisis?','In your opinion, what was the main cause of the crisis?'],'What do you think + was ... (без инверсии во второй части).']
  ]},
 {id:'prep', title:'Prepositions', ru:'Предлоги и управление', color:'yellow',
- lead:'Предлоги не переводятся дословно. Учите их вместе с глаголом или существительным: depend on, impact on, responsible for, interested in.',
+ lead:'Предлоги не переводятся дословно. Учи их вместе с глаголом или существительным: depend on, impact on, responsible for, interested in.',
  sec:[
   ['Глагол + предлог','depend on, rely on, focus on, insist on, agree with sb / on sth, result in, lead to, contribute to, participate in, consist of, benefit from.',[['The outcome depends on turnout.','Исход зависит от явки.'],['The crisis led to protests.','Кризис привёл к протестам.']]],
   ['Без предлога, хотя в русском он есть','discuss sth (не about), enter a country (не into), join an organisation, attend a meeting, influence / affect sth.',[['We discussed the problem.','Мы обсудили проблему.'],['Finland joined NATO in 2023.','Финляндия вступила в НАТО в 2023 году.']]],

@@ -65,8 +65,10 @@ const print = s => s.replace(/\.\.\./g, '…').replace(/"([^"]*)"/g, (m, x) => /
 const tied = s => { for (let i = 0; i < 2; i++) s = s.replace(/(^|[\s(«„"])([а-яё]{1,2}) (?=\S)/gi, (m, a, w) => /^(бы|ли|же|б|ж)$/i.test(w) ? m : a + w + '\u00a0'); return s.replace(/ (?=(?:[—–]|…|(?:бы|ли|же|б|ж)(?![а-яё])))/gi, '\u00a0'); };
 function typeset(root) {
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let n = root.nodeType === 3 ? root : w.nextNode(); n; n = w.nextNode()) if (/[а-яё—–…'"]|\.\.\./i.test(n.data) && n.parentNode && !/^(TEXTAREA|SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) { const s = tied(print(n.data)); if (s !== n.data) n.data = s; }
+  for (let n = root.nodeType === 3 ? root : w.nextNode(); n; n = w.nextNode()) if (/[а-яё—–…'"]|\.\.\./i.test(n.data) && n.parentNode && !/^(TEXTAREA|SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) { const s = tied(print(n.data)); if (s !== n.data) n.data = s; russian(n); }
 }
+/* the page is in English: a Russian text says so itself, for the screen reader */
+const russian = n => { const p = n.parentNode; if (/[а-яё]/i.test(n.data) && !p.closest('body [lang]') && n.data.replace(/[^а-яё]/gi, '').length > n.data.replace(/[^a-z]/gi, '').length) p.lang = 'ru'; };
 
 /* views need no hooks: a verdict that appears on screen is the signal */
 const seen = new WeakSet(); /* a still picture of a screen that is leaving repeats nothing */

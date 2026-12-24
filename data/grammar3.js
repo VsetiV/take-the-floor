@@ -3,7 +3,7 @@ window.TTF = window.TTF || {};
 TTF.grammar = TTF.grammar || [];
 TTF.grammar.push(
 {id:'ger', title:'Gerund or infinitive', ru:'-ing или to + глагол', color:'blue',
- lead:'После одних глаголов нужен -ing, после других — to + глагол. Здесь нет логики, которую можно вывести, — учите короткими списками и сразу в предложениях.',
+ lead:'После одних глаголов нужен -ing, после других — to + глагол. Здесь нет логики, которую можно вывести, — учи короткими списками и сразу в предложениях.',
  sec:[
   ['+ -ing','avoid, consider, deny, admit, suggest, risk, keep, finish, involve; после предлогов (by doing, before signing); look forward to, be used to, object to.',[['They avoided discussing the issue.','Они избегали обсуждения этого вопроса.'],['We look forward to working with you.','Мы с нетерпением ждём сотрудничества с вами.']]],
   ['+ to + глагол','decide, refuse, agree, promise, threaten, plan, hope, manage, fail, seem, tend, aim, afford, offer.',[['The government refused to negotiate.','Правительство отказалось вести переговоры.'],['He decided to run for parliament.','Он решил баллотироваться в парламент.']]],
@@ -48,14 +48,14 @@ TTF.grammar.push(
   ['tr','Кроме того, реформа не решила проблему коррупции.',['Moreover, the reform did not solve the problem of corruption.','In addition, the reform didn\'t solve the problem of corruption.','Furthermore, the reform did not solve the problem of corruption.','Moreover, the reform failed to solve the problem of corruption.','Moreover, the reform didn\'t solve the corruption problem.'],'Moreover / In addition / Furthermore + запятая.']
  ]},
 {id:'cmp', title:'Comparison', ru:'Сравнение', color:'red',
- lead:'Сравнение — основа анализа. Запомните усилители (much, far, even + -er), конструкцию the more..., the more... и as ... as.',
+ lead:'Сравнение — основа анализа. Запомни усилители (much, far, even + -er), конструкцию the more..., the more... и as ... as.',
  sec:[
   ['Формы','Короткие: -er / -est (larger, the largest); длинные: more / most (more complex, the most important); неправильные: good — better — best, bad — worse — worst.',[['China is growing faster than Europe.','Китай растёт быстрее Европы.'],['the most important treaty of the century','самый важный договор века']]],
   ['Усилители','much / far / a lot / even + сравнительная степень; slightly / a bit — немного. very со сравнительной степенью не используется.',[['Today\'s world is far more complex.','Сегодняшний мир гораздо сложнее.']]],
   ['Чем ..., тем ...','The + сравнительная степень ..., the + сравнительная степень ...',[['The higher the inequality, the stronger the populism.','Чем выше неравенство, тем сильнее популизм.']]],
   ['as ... as','as ... as — такой же, как; not as ... as — не такой, как.',[['The war was not as long as expected.','Война была не такой долгой, как ожидалось.']]]
  ],
- traps:[['more stronger','stronger / much stronger','не соединяйте more и -er'],['the most biggest','the biggest','одна форма превосходной степени'],['very more important','much more important','very не усиливает сравнительную степень'],['Than more people vote, than ...','The more people vote, the more ...','the ..., the ...']],
+ traps:[['more stronger','stronger / much stronger','не соединяй more и -er'],['the most biggest','the biggest','одна форма превосходной степени'],['very more important','much more important','very не усиливает сравнительную степень'],['Than more people vote, than ...','The more people vote, the more ...','the ..., the ...']],
  ex:[
   ['mc','Today\'s conflicts are ___ more complex than those of the past.',['very','much','more'],1,'Усилитель сравнительной степени — much / far.'],
   ['mc','___ the inequality, the stronger the populism.',['More high','The higher','Higher'],1,'The + -er ..., the + -er ...'],

@@ -4,7 +4,7 @@
 window.TTF = window.TTF || {};
 TTF.drills = TTF.drills || [];
 TTF.drills.push(
-{id:"g10d1", title:"Verb + preposition", ru:"depend on, result in, account for, consist of, comply with", color:"red", topics:["g10vp"], ins:"Вставьте нужный предлог", items:[
+{id:"g10d1", title:"Verb + preposition", ru:"depend on, result in, account for, consist of, comply with", color:"red", topics:["g10vp"], ins:"Вставь нужный предлог", items:[
 ["gap","The result depends ___ the turnout.","on","depend on."],
 ["gap","The strike resulted ___ a long delay.","in","result in — следствие."],
 ["gap","The delay resulted ___ poor planning.","from","result from — причина."],
@@ -27,7 +27,7 @@ TTF.drills.push(
 ["mc","She looked ___ the map for a long time.","at|on|to",0,"look at."]
 ]},
 
-{id:"g10d2", title:"Except, apart from, instead of, rather than", ru:"кроме, помимо, вместо, а не", color:"blue", topics:["g10exc"], ins:"Вставьте или выберите слово", items:[
+{id:"g10d2", title:"Except, apart from, instead of, rather than", ru:"кроме, помимо, вместо, а не", color:"blue", topics:["g10exc"], ins:"Вставь или выбери слово", items:[
 ["gap","All ministers came ___ the Finance Minister.","except|except for|apart from|aside from|but","Исключение — except."],
 ["gap","The street was empty ___ for two cars.","except|but","except for."],
 ["gap","___ English, she speaks Italian. (помимо)","besides|apart from|aside from|in addition to","Добавление — besides / apart from."],
@@ -50,7 +50,7 @@ TTF.drills.push(
 ["ord","She had no choice but to leave.","no choice but to."]
 ]},
 
-{id:"g10d3", title:"Cause and effect", ru:"because / because of, so, as a result, so that, due to", color:"yellow", topics:["g10cau"], ins:"Вставьте или выберите слово", items:[
+{id:"g10d3", title:"Cause and effect", ru:"because / because of, so, as a result, so that, due to", color:"yellow", topics:["g10cau"], ins:"Вставь или выбери слово", items:[
 ["gap","We stayed in ___ it was raining.","because|since|as","Предложение — because."],
 ["gap","We stayed in ___ of the rain.","because","because of + существительное."],
 ["gap","The delay was ___ to a technical problem.","due","be due to; owing to после be обычно не ставят."],
@@ -73,7 +73,7 @@ TTF.drills.push(
 ["mc","The decision ___ a crisis. (решение привело к кризису)","resulted in|resulted from|was resulted",0,"result in — следствие."]
 ]},
 
-{id:"g10d4", title:"Indirect questions", ru:"Could you tell me where … is? Do you know if …?", color:"blue", topics:["g10iq"], ins:"Вставьте слово или выберите фразу", items:[
+{id:"g10d4", title:"Indirect questions", ru:"Could you tell me where … is? Do you know if …?", color:"blue", topics:["g10iq"], ins:"Вставь слово или выбери фразу", items:[
 ["mc","Do you know ___ ?","what time it starts|what time does it start|what time is it start",0,"После Do you know — прямой порядок слов."],
 ["gap","Do you know what time it ___ ?","is","Прямой порядок."],
 ["gap","I wonder why he ___ (leave) so early.","left|has left","Прямой порядок, без did."],
@@ -96,7 +96,7 @@ TTF.drills.push(
 ["ord","Could you tell me what time it is?","Прямой порядок: it is."]
 ]},
 
-{id:"g10d5", title:"Present Perfect with time markers", ru:"since, for, yet, already, so far — и ago, in 2014, yesterday", color:"red", topics:["g10pp"], ins:"Вставьте нужную форму или маркер", items:[
+{id:"g10d5", title:"Present Perfect with time markers", ru:"since, for, yet, already, so far — и ago, in 2014, yesterday", color:"red", topics:["g10pp"], ins:"Вставь нужную форму или маркер", items:[
 ["gap","She ___ (be) a minister since 2019.","has been","since + Present Perfect."],
 ["gap","We have lived here ___ ten years.","for","for + отрезок."],
 ["gap","He has worked here ___ 2015.","since","since + точка."],
